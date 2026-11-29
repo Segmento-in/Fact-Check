@@ -1,6 +1,6 @@
 # Ubiquitous Language — Fact Checker (Frontend)
 
-Status: **v2.7** (2026-11-27). Split from the single v1 file. This file holds the **screens and what the User sees**. Pipeline terms live in the backend file.
+Status: **v2.8** (2026-11-29). Split from the single v1 file. This file holds the **screens and what the User sees**. Pipeline terms live in the backend file.
 
 - **Shared terms** (first section) are word-for-word identical in both files. Change one, change both.
 - Terms marked *(open)* are not decided yet.
@@ -13,6 +13,8 @@ Status: **v2.7** (2026-11-27). Split from the single v1 file. This file holds th
 | **Content** | Any text, post, article or link that enters the system to be checked, either submitted by a User or delivered by a Feed. | News, post, info, AI content |
 | **Content Kind** | What sort of Content the User says they are giving: Claim or text, Article link, Social post, or Headline. A hint that helps the pipeline. It never changes a Verdict, and the pipeline still checks the Content itself. | Tab, Mode, Tool, Type |
 | **Claim** | One single, checkable statement about the world, pulled out of Content. | Fact, news, statement, info |
+| **Claim Record** | A Claim with its original sentence, location, preceding context, Sensitive Domain tag and review flags; its ID is durable only when Claim storage is enabled and committed. | Claim row, claim object |
+| **Content ID** | The durable identifier of one saved Content and its extracted Claim Records; never a Verification Report ID. | Report ID, article ID |
 | **Source** | A site on the Trusted Source List that can give Evidence. | Blogs, news, website |
 | **Trusted Source List** | The hand-picked list of 8 Sources allowed to give Evidence. Nothing else ever counts as proof. | Whitelist, allowlist, source pool |
 | **Evidence** | A passage fetched from a real page of a Source, kept with its link, the page date and the date we fetched it. Never hand-written, seeded or recalled from an LLM's memory. | Proof (code and data), data, reference, snippet from memory |
@@ -145,7 +147,7 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 - **Feed vs Live Feed Page**: **Feed** is the stream (backend). **Live Feed Page** is the screen.
 - **Judge**: in v1 this meant Claude's role. Now **Judge** is the Groq LLM step. Claude's role is **Captain**.
 - **Verdict on a Feed Card**: decided 2026-11-20. A Verdict belongs to a Claim, so a Feed Card shows a **Claim Tally**.
-- **Claim Record / Evidence Record / Copy Group**: defined in the backend UL. The frontend contract types use the same names.
+- **Claim Record** and **Content ID** are shared terms above. **Evidence Record / Copy Group** remain defined in the backend UL; frontend integration is pending.
 - **Icon library** *(open, default lucide-react per the PRD)*: one family only.
 
 ## Live Feed quantity
@@ -159,3 +161,16 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 - Google News, NewsData.io and NewsAPI use the same Feed Cards as Hacker News and Medium. `source` remains the Feed name; optional `publisher` holds the Publisher label. The frontend prefers that label and retains its existing domain fallback.
 - Only Hacker News has a Feed Score. Publisher popularity, provider rankings, sentiment and API-generated summaries never become Verdicts, Confidence or Evidence.
 - The frontend environment file contains public Data Source and API URL settings only. Provider credentials belong only in the backend environment file.
+
+## Claim persistence boundary — 2026-11-29
+
+Local/dev storage is an opt-in backend capability using dedicated Fact Checker
+tables in the existing Pulse Appwrite database. Successful saved extraction
+commits exact Content, Claim Records and skipped statements together. Claims
+remain unverified; review flags are preserved. A Content ID is not a report ID.
+The existing stateless mode remains available with storage disabled. No
+Evidence Retrieval, Verdict, frontend integration or full Saved History is
+delivered by this storage slice. See backend/CLAIM_STORAGE.md for setup and
+bounds. The native user suite and one-Claim Appwrite save/read/restart/retry
+smoke passed on 2026-11-29; the backend validation record preserves the proof.
+This confirms local/dev Claim persistence, not truth or a Verification Report.

@@ -55,6 +55,19 @@ class Settings(BaseSettings):
     # Article Report Cache Settings
     ARTICLES_CACHE_TTL_SECONDS: int = 600
 
+    # Stage 2: Groq proposes Claims; local code checks all grounding.
+    GROQ_API_KEY: SecretStr | None = Field(default=None, repr=False)
+    GROQ_CLAIM_MODEL: str = "llama-3.3-70b-versatile"
+    CLAIM_TIMEOUT_SECONDS: float = Field(default=20.0, gt=0, le=60)
+
+    # Opt in only for the local/dev Claim persistence slice.
+    CLAIM_STORAGE_ENABLED: bool = False
+    APPWRITE_ENDPOINT: str = ""
+    APPWRITE_PROJECT_ID: str = ""
+    APPWRITE_DATABASE_ID: str = ""
+    APPWRITE_API_KEY: SecretStr | None = Field(default=None, repr=False)
+    CLAIM_STORAGE_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, le=30)
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

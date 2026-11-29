@@ -1,6 +1,6 @@
 # Ubiquitous Language — Fact Checker (Backend)
 
-Status: **v2.5** (2026-11-28). Split from the single v1 file and rebuilt from the 6-stage architecture ("factcheck architecture_v1.drawio"). This file holds the **pipeline terms**. Screen terms live in the frontend file.
+Status: **v2.7** (2026-11-29). Split from the single v1 file and rebuilt from the 6-stage architecture ("factcheck architecture_v1.drawio"). This file holds the **pipeline terms**. Screen terms live in the frontend file.
 
 - **Shared terms** (first section) are word-for-word identical in both files. Change one, change both.
 - Terms marked *(open)* are not decided yet.
@@ -14,6 +14,8 @@ Status: **v2.5** (2026-11-28). Split from the single v1 file and rebuilt from th
 | **Content** | Any text, post, article or link that enters the system to be checked, either submitted by a User or delivered by a Feed. | News, post, info, AI content |
 | **Content Kind** | What sort of Content the User says they are giving: Claim or text, Article link, Social post, or Headline. A hint that helps the pipeline. It never changes a Verdict, and the pipeline still checks the Content itself. | Tab, Mode, Tool, Type |
 | **Claim** | One single, checkable statement about the world, pulled out of Content. | Fact, news, statement, info |
+| **Claim Record** | A Claim with its original sentence, location, preceding context, Sensitive Domain tag and review flags; its ID is durable only when Claim storage is enabled and committed. | Claim row, claim object |
+| **Content ID** | The durable identifier of one saved Content and its extracted Claim Records; never a Verification Report ID. | Report ID, article ID |
 | **Source** | A site on the Trusted Source List that can give Evidence. | Blogs, news, website |
 | **Trusted Source List** | The hand-picked list of 8 Sources allowed to give Evidence. Nothing else ever counts as proof. | Whitelist, allowlist, source pool |
 | **Evidence** | A passage fetched from a real page of a Source, kept with its link, the page date and the date we fetched it. Never hand-written, seeded or recalled from an LLM's memory. | Proof (code and data), data, reference, snippet from memory |
@@ -61,7 +63,6 @@ Status: **v2.5** (2026-11-28). Split from the single v1 file and rebuilt from th
 | **Claim Normalisation** | Rewriting a vague Claim so it can be checked (for example "she" becomes the person's name). | Cleaning, rephrasing |
 | **Claim Fence** | Code that checks the rewrite: every name, number, date and "not" of the original sentence must still be in the Claim. If not, we keep the original words and send the Claim for review. | Claim validator |
 | **Check-worthiness Filter** | The step that drops opinions, jokes and plans. They are counted as skipped. | Claim filter, relevance gate (a Pulse term) |
-| **Claim Record** | The saved Claim: id, rewritten Claim, original sentence, its place in the Content, the sentence before it, and a Sensitive Domain tag. | Claim row, claim object |
 | **Seen Before** | An exact-match check that shows editors the old report of an identical Claim. An old Verdict is never reused before a fresh check. | Duplicate detection, cache hit |
 
 ## Stage 3: Finding Evidence
@@ -101,7 +102,7 @@ Status: **v2.5** (2026-11-28). Split from the single v1 file and rebuilt from th
 | **Editor Queue** | Where risky Claims wait, High Triage first. Daily limit starts at 20, a guess we tune. *(open)* | Moderation queue |
 | **Editor Review Desk** | The screen where an Editor sees the Claim, the proof and the Judge's quotes side by side, then confirms, changes (still needs real Evidence), adds a note or sends back. | Admin panel |
 | **Problems List** | The Editors' list of broken checks (Could Not Finish) and why. | Error log |
-| **Saved History** | One Postgres database for cache and history. Repeat Claims are found by exact match. Cached answers expire, and a cached Verdict still links to its Evidence. No vector store. | Cache, logs |
+| **Saved History** | Planned retained Verification Reports and Evidence for repeat-Claim review with expiring cached answers; current Content/Claim persistence alone is not Saved History. | Cache, logs |
 | **Test Set** | 30 to 50 Claims with right answers, half hidden from the Coding Agent. Cheap checks run on every GitHub push (saved passages, no live web, no Groq). Every Editor decision becomes a new test case. | Benchmark, fixtures |
 | **Scoreboard** | Counts of: missing Claims, right passage found, rejected quotes, wrong Verdicts, correct Not Enough Evidence, risky Claims sent to a human. Time, search calls and tokens are counted apart. Never a percent for the User. | Accuracy score |
 
@@ -218,3 +219,38 @@ Status: **v2.5** (2026-11-28). Split from the single v1 file and rebuilt from th
   available when the worker actually finishes.
 - Application extraction logs omit full URLs and exception messages. HTTPX INFO
   request logging is disabled to keep private query values out of backend logs.
+
+## Supplied Article Text: Claim Extraction slice
+
+- `POST /api/claims/extract` consumes already extracted text, without fetching a
+  link. Python creates sentence-sized Chunks and source locations; Groq proposes
+  Claims and classifications; the Claim Fence validates all proposals.
+- Claim Records keep exact source wording, the full original sentence, previous
+  sentence, zero-based place in Content, and half-open Unicode code-point
+  offsets. IDs are request-local with storage disabled; committed local/dev
+  storage returns durable Claim IDs and a Content ID, never report IDs.
+- Claim Normalisation is conservative in this slice: changed wording is rejected
+  and the original wording is flagged for review. Exact clause splits retain
+  full context and a review flag. Lost known polarity/condition cues or arbitrary
+  clipping restore the whole sentence. This is not semantic entailment checking.
+- Opinions, jokes, plans and other clearly non-checkable statements are returned
+  separately with reasons. Uncertain proposals and unclassified source words are
+  preserved for review. A failed provider call is Could Not Finish, never a
+  successful empty Claims list. An opinion-only input can legitimately succeed
+  with no Claims.
+- Sensitive Domain tags and check-worthiness are model proposals, not complete
+  risk detection or proof. No Evidence, Verdict, Confidence, Verification Report
+  or full Saved History is produced. See `CLAIM_EXTRACTION.md` for contract and limits.
+
+## Claim persistence boundary — 2026-11-29
+
+Local/dev storage is an opt-in backend capability using dedicated Fact Checker
+tables in the existing Pulse Appwrite database. Successful saved extraction
+commits exact Content, Claim Records and skipped statements together. Claims
+remain unverified; review flags are preserved. A Content ID is not a report ID.
+The existing stateless mode remains available with storage disabled. No
+Evidence Retrieval, Verdict, frontend integration or full Saved History is
+delivered by this storage slice. See backend/CLAIM_STORAGE.md for setup and
+bounds. The native user suite and one-Claim Appwrite save/read/restart/retry
+smoke passed on 2026-11-29; the backend validation record preserves the proof.
+This confirms local/dev Claim persistence, not truth or a Verification Report.
