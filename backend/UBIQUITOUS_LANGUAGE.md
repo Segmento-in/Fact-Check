@@ -1,6 +1,6 @@
 # Ubiquitous Language — Fact Checker (Backend)
 
-Status: **v2.7** (2026-11-29). Split from the single v1 file and rebuilt from the 6-stage architecture ("factcheck architecture_v1.drawio"). This file holds the **pipeline terms**. Screen terms live in the frontend file.
+Status: **v3.2** (2026-11-30). Split from the single v1 file and rebuilt from the 6-stage architecture ("factcheck architecture_v1.drawio"). This file holds the **pipeline terms**. Screen terms live in the frontend file.
 
 - **Shared terms** (first section) are word-for-word identical in both files. Change one, change both.
 - Terms marked *(open)* are not decided yet.
@@ -17,7 +17,11 @@ Status: **v2.7** (2026-11-29). Split from the single v1 file and rebuilt from th
 | **Claim Record** | A Claim with its original sentence, location, preceding context, Sensitive Domain tag and review flags; its ID is durable only when Claim storage is enabled and committed. | Claim row, claim object |
 | **Content ID** | The durable identifier of one saved Content and its extracted Claim Records; never a Verification Report ID. | Report ID, article ID |
 | **Source** | A site on the Trusted Source List that can give Evidence. | Blogs, news, website |
-| **Trusted Source List** | The hand-picked list of 8 Sources allowed to give Evidence. Nothing else ever counts as proof. | Whitelist, allowlist, source pool |
+| **Trusted Source List** | The reviewed list of 10 Sources eligible to supply Evidence; membership alone does not establish truth or independence. | Whitelist, allowlist, source pool |
+| **Discovery Page** | A background page used to find links to original Sources; its text is not Evidence. | Evidence page, proof |
+| **Search Anchor** | A short exact span of a saved Claim used in a Search Query; never an added fact or Evidence. | Added keyword, proof |
+| **Search Plan** | Up to two code-validated Search Queries proposed for one saved Claim; never a Claim rewrite or Evidence. | Research result, proof, Verdict |
+| **Candidate Page** | A page URL returned by a discovery provider and retained under the Trusted Source policy; not fetched or accepted as Evidence yet. | Evidence, proof, search snippet |
 | **Evidence** | A passage fetched from a real page of a Source, kept with its link, the page date and the date we fetched it. Never hand-written, seeded or recalled from an LLM's memory. | Proof (code and data), data, reference, snippet from memory |
 | **Stance** | How one piece of Evidence relates to a Claim: supports, opposes, supports only part, or says nothing. | Side, direction, refutes, neutral |
 | **Judge** | The Groq LLM step that gives a Stance and an exact quote for each passage. It never picks the Verdict. | LLM judge, verdict model, validator |
@@ -39,7 +43,7 @@ Status: **v2.7** (2026-11-29). Split from the single v1 file and rebuilt from th
 | --- | --- | --- |
 | 1 | **Content comes in and gets cleaned** | Takes pasted text, a link, or a Feed Article. Fetches, cleans, cuts into Chunks. |
 | 2 | **Find the Claims** | The LLM proposes Claims. Code checks them. Opinions are skipped. |
-| 3 | **Find the Evidence** | Searches only the Trusted Source List. Keeps the best 2 or 3 passages per Claim. |
+| 3 | **Find the Evidence** | Discovers pages, then keeps the best 2 or 3 passages per Claim only from the Trusted Source List. |
 | 4 | **Judge, then Code Fence** | The Judge gives a Stance and quote per passage. Code checks every answer. |
 | 5 | **Verdict and report** | Code sets the Verdict and Confidence. The Verification Report is built. |
 | 6 | **Human review and saved history** | Risky Claims go to an Editor. Everything is saved. |
@@ -70,7 +74,8 @@ Status: **v2.7** (2026-11-29). Split from the single v1 file and rebuilt from th
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
 | **Evidence Retrieval** | The stage that finds Evidence for one Claim, only from the Trusted Source List. | Search, crawling |
-| **Search Query** | Words that code picks from a Claim (names, numbers, places, dates) without filler words. Two per Claim. *(try and compare)* | Prompt, LLM question |
+| **Search Query** | A provider expression built by code from a saved Claim, using deterministic words or validated exact-text anchors; at most two forms per request, with live usefulness under evaluation. | Evidence, LLM answer |
+| **Query Planner** | The LLM step that proposes short Claim-text anchors for focused and broader searches; code checks grounding, retained roles and generic context, never truth or semantic entity identity. | Judge, autonomous researcher |
 | **Wikidata Helper** | Adds extra names and spellings to a Search Query. Adds nothing when unsure. Never Evidence. *(try and compare)* | Knowledge source |
 | **Lookalike Site** | A fake address that imitates a Source (for example `apnews.com.fake-site.com`). Thrown out. | Spoof, mirror |
 | **Copy Group** | The group of copies of one story. All copies share one id and count once. | Duplicate set, syndication |
@@ -254,3 +259,21 @@ delivered by this storage slice. See backend/CLAIM_STORAGE.md for setup and
 bounds. The native user suite and one-Claim Appwrite save/read/restart/retry
 smoke passed on 2026-11-29; the backend validation record preserves the proof.
 This confirms local/dev Claim persistence, not truth or a Verification Report.
+
+## Candidate Page search boundary - 2026-11-29
+
+The opt-in local/dev backend can search a saved Claim with NewsAPI. Results
+are Candidate Pages, never Evidence or Verification Reports. Claims needing
+review remain flagged and search pauses. A successful empty bounded search
+does not establish No Proof Found. Page capture, passages and frontend
+integration remain pending. See backend/EVIDENCE_SEARCH.md.
+
+## Wikipedia discovery boundary - 2026-11-30
+
+Wikipedia is a background Discovery Page provider, not an Evidence Source.
+Its official API can find matching pages and outbound URLs. Only original
+URLs on the same eight Trusted Sources become Candidate Pages; outward links
+are not all citations. Unknown publisher titles stay null. Discovery Page
+identity/title/URL is kept separately. No page capture or second Claim
+Extraction pass is delivered. DuckDuckGo HTML is parked after a real bot
+challenge; it is never treated as successful empty discovery.

@@ -8,6 +8,7 @@ ALLOWED_HOSTS = {"localhost", "127.0.0.1", "::1", "testserver"}
 def no_live_claim_storage(monkeypatch):
     # Tests that exercise Appwrite explicitly override these with dummy values.
     monkeypatch.setenv("CLAIM_STORAGE_ENABLED", "false")
+    monkeypatch.setenv("EVIDENCE_SEARCH_ENABLED", "false")
     monkeypatch.setenv("APPWRITE_API_KEY", "")
 
 

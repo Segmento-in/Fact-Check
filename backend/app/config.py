@@ -68,6 +68,12 @@ class Settings(BaseSettings):
     APPWRITE_API_KEY: SecretStr | None = Field(default=None, repr=False)
     CLAIM_STORAGE_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, le=30)
 
+    # Stage 3 discovery is opt-in and local/dev only.
+    EVIDENCE_SEARCH_ENABLED: bool = False
+    EVIDENCE_SEARCH_TIMEOUT_SECONDS: float = Field(default=15.0, gt=0, le=30)
+    GROQ_QUERY_MODEL: str | None = None
+    EVIDENCE_QUERY_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, le=30)
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

@@ -1,6 +1,6 @@
 # Backend deliberate limits
 
-Updated: 2026-11-29. Paths are relative to backend/.
+Updated: 2026-11-30. Paths are relative to backend/.
 
 | Location | Deliberate limit | Trigger and upgrade |
 | --- | --- | --- |
@@ -51,20 +51,104 @@ Offline HTTP fixtures do not verify live Appwrite compatibility, real
 transactions, configured scopes or remaining quota. The user-run smoke
 test in CLAIM_STORAGE.md remains required.
 
-Backend markers: 13. Markers without a revisit trigger: 0.
+## Candidate Page search slice
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/evidence_search.py: request slots | Three requests per process; no shared quota or search cache | Before public/multi-replica access, or repeated-search quota pressure: agree ownership/quota and measured cache policy |
+| app/evidence_search.py: query baseline | English phrase + keywords; no semantic/entity expansion | Held-out Candidate Page recall/relevance trial before unattended retrieval: compare query methods using actual usable URLs |
+| app/evidence_search.py: search pages | One NewsAPI page/query, up to 40 candidates; ephemeral results and exact URL deduplication only | After live coverage evaluation, or before resumable capture needs saved search provenance: decide pagination/provider coverage and persistence; Copy Groups belong to passage work |
+
+NewsAPI's development allowance, delay, archive window and news-focused index
+limit coverage. Search quality and accessible publisher text remain unproven
+until a live trial. A successful empty search is never No Proof Found. No
+automatic paid upgrade or fallback is introduced. See EVIDENCE_SEARCH.md.
+
+## Wikipedia background discovery slice
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/evidence_search.py: Wikipedia slot | One provider phase at a time per process; no cross-replica coordinator | Before replicas or measured rate pressure: add shared coordination/caching only as needed |
+| app/evidence_search.py: wikipedia_candidates | English; two queries, three pages/query, first 100 outbound links/lookup, 40 candidates; no continuation/persistence | Measured trusted-link recall failures or resumable capture requirements: reassess query/page limits and provenance storage |
+
+Only main-namespace pages and HTTPS outward links are used. Old HTTP citations,
+later link batches and pages outside the first three matches can be missed.
+The lookup is not an immutable Wikipedia revision or proof an outbound link is
+a citation/relevant Evidence. Live usefulness is unmeasured. Wikipedia text
+stays background and eligibility follows the current approved Source policy. DuckDuckGo
+HTML's confirmed challenge is a failed evaluation, not implemented code debt.
+
+## Bounded Query Planner slice
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/evidence_query.py: input and anchors | English extractive anchors only; 4,000 characters/256 tokens; no aliases or relative-date resolution | Held-out valid-plan/recall evaluation rejects useful Claims, or multilingual retrieval is approved: reassess bounded input and grounded expansion |
+| app/evidence_query.py: request budget | One Groq call, two queries, 2,048 completion tokens; no repair, fallback or persistence | Measured malformed-plan failures, or unattended retrieval needs durable budgets: evaluate bounded repair/recovery and audit storage |
+
+The existing deterministic baseline remains a comparison method. Both methods
+need held-out retrieval evaluation; shorter grounded queries do not guarantee
+relevance, publisher coverage or accessible text. Shared Groq/Feed quotas remain
+finite. Repeat searches may spend quota again. The prompt does not replace a
+search index, bypass DuckDuckGo's challenge, or change Source eligibility.
+
+## Query-quality correction
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/evidence_query.py: short-anchor rules and generic words | <=3 tokens/anchor; >=2 distinct anchors; broader subset keeps first two declared roles; small English generic/time-word guard, not entity recognition | Held-out false rejections, unhelpful accepted plans, or multilingual search: reassess rules using actual model and usable-page results |
+
+Model-proposed subject/context roles are not semantically certified by code.
+Do not grow the generic-word list without measured examples or add a new entity
+dependency to claim certainty. V1 live zero matches are recorded separately from
+v2 offline rule checks; live v2 and held-out usefulness remain unproven.
+
+## NewsData coverage slice
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/evidence_query.py: query budgets | NewsData capped at Free/Basic-compatible 100 characters for every plan | Measured useful-query rejections or reviewed plan limits change: revisit budget without truncation |
+| app/evidence_search.py: NewsData branch | Two broad first pages, ten items each; no domain batches/pagination/cache | Measured approved-page recall misses: evaluate bounded domain targeting or pagination before widening quota |
+
+Free-plan delays and missing provider coverage are external limits, not errors
+that prompts can repair. Source eligibility now includes two approved reporting
+publishers; it does not establish truth, topical authority or independence.
+Context checks are lexical, not a semantic role/entity guarantee. The original
+eight-site PDF label is superseded by the approved Source policy text; its
+editable diagram source was not available for an in-place diagram revision.
 
 ## Current marker audit
 
-- `app/claim_extraction.py:47` — five concurrent requests per process; add a shared client quota if replicas or traffic allow one client to starve others.
-- `app/claim_extraction.py:151` — replay committed requests only; add a durable in-progress lease if concurrent retries or crashes make duplicate model calls a measured quota problem.
-- `app/claim_extraction.py:160` — loopback-only development API; replace with authenticated ownership before public access, reverse proxies or multiple users.
-- `app/claim_extraction.py:193` — English-oriented boundaries, not an NLP parser; revisit when a multilingual/abbreviation evaluation set shows incorrect splits.
-- `app/claim_extraction.py:257` — extractive wording only; enable semantic normalisation only after a held-out entity/coreference fence evaluation passes.
-- `app/claim_extraction.py:308` — one bounded Article Text call, up to 100 sentences; add batching when representative articles exceed this limit.
-- `app/claim_storage.py:85` — append-only local/dev records, no retention/delete API; agree retention before sustained shared-project use or the first quota alert.
-- `app/claim_storage.py:86` — one Free-plan transaction, 1 Content + at most 99 Claims, payload <= 1 MiB; revisit when representative extractions exceed either bound.
-- `app/claim_storage.py:94` — Claim Records remain JSON, indexed only by Content; add typed columns when an approved query needs fields inside a Claim Record.
-- `app/claim_storage.py:110` — uncommitted staging relies on Appwrite's 60-second expiry; add explicit cleanup if pending transactions approach shared quota or require faster release.
-- `app/content_extraction.py:84` — worker capacity is per process; add a shared quota when using multiple API replicas or when one client can starve others.
-- `app/extraction/article_text.py:99` — static HTML only; consider an approved renderer when representative publisher failures justify its cost, keeping blocked pages as failures.
-- `app/extraction/safe_fetcher.py:105` — try one public IP, preferring IPv4; add validated address fallback when a real publisher fails because its first address is unavailable.
+- `app/claim_extraction.py:47` - five concurrent requests per process; add a shared client quota if replicas or traffic allow one client to starve others.
+- `app/claim_extraction.py:151` - replay committed requests only; add a durable in-progress lease if concurrent retries or crashes make duplicate model calls a measured quota problem.
+- `app/claim_extraction.py:160` - loopback-only development API; replace with authenticated ownership before public access, reverse proxies or multiple users.
+- `app/claim_extraction.py:193` - English-oriented boundaries, not an NLP parser; revisit when a multilingual/abbreviation evaluation set shows incorrect splits.
+- `app/claim_extraction.py:257` - extractive wording only; enable semantic normalisation only after a held-out entity/coreference fence evaluation passes.
+- `app/claim_extraction.py:308` - one bounded Article Text call, up to 100 sentences; add batching when representative articles exceed this limit.
+- `app/claim_storage.py:85` - append-only local/dev records, no retention/delete API; agree retention before sustained shared-project use or the first quota alert.
+- `app/claim_storage.py:86` - one Free-plan transaction, 1 Content + at most 99 Claims, payload <= 1 MiB; revisit when representative extractions exceed either bound.
+- `app/claim_storage.py:94` - Claim Records remain JSON, indexed only by Content; add typed columns when an approved query needs fields inside a Claim Record.
+- `app/claim_storage.py:110` - uncommitted staging relies on Appwrite's 60-second expiry; add explicit cleanup if pending transactions approach shared quota or require faster release.
+- `app/content_extraction.py:84` - worker capacity is per process; add a shared quota when using multiple API replicas or when one client can starve others.
+- `app/evidence_query.py:64` - conservative 100-character NewsData query budget for all plans; revisit on measured useful-query rejections or reviewed provider limit changes.
+- `app/evidence_query.py:66` - short-anchor/subset rules and an English generic/time-word backstop, not entity recognition; revisit on held-out false rejections, unhelpful accepted plans, or before multilingual search.
+- `app/evidence_query.py:81` - English extractive spans only, <=4,000 characters/256 tokens, no aliases/date resolution; revisit when held-out valid-plan/recall evaluation rejects useful Claims or before multilingual retrieval.
+- `app/evidence_query.py:84` - one Groq call, <=2 queries/2,048 completion tokens, no repair/fallback/persistence; revisit after measured malformed-plan failures or before unattended retrieval needs durable budgets.
+- `app/evidence_search.py:21` - three requests per process, no shared quota or search cache; revisit before public/multi-replica access or measured repeated-search quota pressure.
+- `app/evidence_search.py:23` - Wikipedia calls serialize per process; add shared coordination before replicas or measured rate pressure allow overlapping requests from this service.
+- `app/evidence_search.py:196` - two English queries, three pages/query, 100 outbound links/lookup and 40 candidates, without continuation or persistence; revisit after measured trusted-link recall failures or before resumable capture needs saved provenance.
+- `app/evidence_search.py:298` - English phrase + keyword baseline, no semantic expansion; revisit on a held-out Candidate Page recall/precision trial before unattended retrieval.
+- `app/evidence_search.py:307` - one NewsAPI page per query, at most 40 candidates, no persistence or Copy Groups; revisit after live coverage evaluation or before resumable page capture needs saved search provenance.
+- `app/evidence_search.py:330` - first 10 broad NewsData matches/query, no pagination or domain batches; revisit after measured approved-page recall misses before widening quota.
+- `app/extraction/article_text.py:99` - static HTML only; consider an approved renderer when representative publisher failures justify its cost, keeping blocked pages as failures.
+- `app/extraction/safe_fetcher.py:105` - try one public IP, preferring IPv4; add validated address fallback when a real publisher fails because its first address is unavailable.
+
+Backend markers: 23. Markers without a revisit trigger: 0.
+
+## Observed planner failure - 2026-11-30
+
+The live NewsData/LLM request triggered the existing measured-plan-failure
+revisit condition. Added fixed rule/query-index diagnostics before changing
+search semantics or increasing quota. The existing one-call/no-repair ceiling
+remains. Revisit role/subset/generic-word rules after the next actual diagnostic
+identifies the rejected shape; use held-out examples before relaxing them.
+No automatic retry, silent fallback or claim-specific production seed is added.

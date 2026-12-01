@@ -1,6 +1,6 @@
 # Tickets: durable Claims before Evidence Retrieval
 
-Work one Ticket at a time. Only Ticket 1 is approved for implementation. Later
+Work one Ticket at a time. Tickets 1, 2, 2a, 2b, 2b.1 and 2c are approved for implementation. Later
 items are a proposed roadmap, pending their own contracts and acceptance criteria.
 
 ## 1. Save and reload grounded Claim Records
@@ -27,13 +27,118 @@ reload them after a backend restart.
 Native user proof: **234 passed in 27.78s**. Detailed live output and limits:
 `backend/CLAIM_STORAGE_VALIDATION_2026-11-29.md`.
 
-## 2. Search Candidate Pages for one saved Claim — proposed
+## 2. Search Candidate Pages for one saved Claim
 
-**Blocked by:** Ticket 1.
+**Blocked by:** Ticket 1 (complete).
 
-**What it delivers:** One selected discovery provider returns candidate real URLs
-for a saved Claim under the current Trusted Source policy. Results are not Evidence.
-First provider needs an end-to-end evaluation; old search counts were not proof.
+**Status:** Installed locally; User's real NewsAPI empty-result smoke passed
+in 5.88s. Useful Candidate Page output and a native full-suite summary for this
+installed search version remain unreported. Public HTTP seam approved by User.
+
+**What it delivers:** POST /api/evidence/search loads one saved Claim, validates
+grounding and review readiness, and discovers Candidate Pages through NewsAPI.
+Only trusted HTTPS page URLs are retained. Results are not Evidence.
+
+- [x] Saved Content/Claim membership and grounding checked; caller cannot replace text or flags.
+- [x] Review-required Claims pause with unchanged context and no provider call.
+- [x] Deterministic baseline: at most two bounded literal queries; names, numbers, dates and negation preserved.
+- [x] Fixed domain policy, strict URL checks, exact URL deduplication; no page fetch.
+- [x] Empty success, partial/provider failure, quota denial, timeout and malformed replies distinct.
+- [x] Local/dev opt-in, bounded concurrency/download/deadline, no redirects/proxies or raw provider logs.
+- [x] Public behavior TDD, focused/full suite and separate correctness/security/complexity review.
+- [x] Both glossaries, limits/triggers and architecture note updated; code graph refreshed in validation copy.
+- [x] User installed delivery and verified one real successful empty NewsAPI search.
+- [ ] Record native full backend suite output after search installation.
+- [ ] Record real provider compatibility and usable trusted page URLs; do not claim live search quality from offline fixtures.
+
+NewsAPI uses existing configuration/dependencies; its development plan/window
+is not a production or all-domain retrieval solution. See the search contract
+and validation record. Capture, passages and orchestration remain separate.
+
+## 2a. Discover trusted publisher URLs through Wikipedia
+
+**Blocked by:** Saved Claims (Ticket 1) and existing stage-search contract (Ticket 2), both available.
+
+**Status:** Installed by User; current source includes the Wikipedia adapter and
+the User supplied a successful empty Wikipedia search. Native full-suite summary,
+elapsed time and useful trusted publisher URLs remain unreported.
+
+**What it delivers:** provider=wikipedia on the existing search endpoint finds
+background pages and original outbound URLs on the existing eight-site policy.
+Wiki page identity/title/URL is kept as discovery provenance; no Wiki Evidence.
+
+- [x] Reuse saved grounding, uncertainty, local access and public HTTP seam.
+- [x] Deterministic Wikipedia path needs no new key, dependency, table, model call or provider fallback.
+- [x] Bounded serial official API calls; strict page identity, URL and reply validation.
+- [x] Unknown publisher headlines stay null; outbound links are not called citations.
+- [x] Empty, malformed, partial, rate/denial/lag, timeout and cancellation paths checked.
+- [x] Meaningful red/green, full suite and correctness/security/complexity review recorded.
+- [x] Shared glossary, debt triggers, architecture note and isolated code graph updated.
+- [x] User reports installation; current source and successful empty Wiki response confirm the adapter.
+- [ ] Report native suite after Wikipedia installation.
+- [ ] Record elapsed time and useful trusted publisher URLs; empty responses are not retrieval-quality proof.
+
+See WIKIPEDIA_DISCOVERY_SPEC.md and its contract/validation record. DuckDuckGo
+HTML is parked after the confirmed User-run bot challenge, without bypass.
+
+## 2b. Plan bounded grounded searches for one saved Claim
+
+**Blocked by:** Saved Claims and the existing search endpoint (available).
+**Status:** V1 installed by User; live Groq/NewsAPI compatibility confirmed by
+a successful empty response. Useful retrieval remains unproven. Prompt v2 is
+tracked in 2b.1; a native full-suite summary remains unreported.
+
+**What it delivers:** Optional query_strategy=llm uses one Groq call to propose
+up to two grounded Search Queries. Python validates exact token spans, renders
+provider syntax and returns existing Candidate Pages plus filtering counts.
+Deterministic requests keep their original queries and spend no planner quota.
+
+- [x] Same saved-ID, local-access and review gates; no Claim rewrite.
+- [x] One bounded planner call; strict structure/grounding, explicit failure.
+- [x] Existing providers and eight-source policy; Wikipedia background only.
+- [x] Per-query reported-match, examined, filtered, duplicate and retained counts.
+- [x] Public HTTP red/green tests with external boundary fixtures only.
+- [x] Correctness/security and complexity review; glossaries, debt and architecture note.
+- [x] User installed v1 and supplied one live model/search response; both queries reported zero matches.
+- [ ] Native full suite and usable Candidate Page quality evaluation.
+
+See EVIDENCE_QUERY_PLANNER_SPEC.md and EVIDENCE_QUERY_PLANNER.md.
+
+## 2b.1. Keep short identifying context in LLM searches
+
+**Blocked by:** Installed Query Planner (2b, available).
+**Status:** Approved by User; implemented and offline-tested in guarded delivery.
+**What it delivers:** Prompt v2 and small query-shape checks reject long/generic
+fallbacks before search. A broader subset must keep the model's declared first
+two subject/context anchors. Original Claim and provider/source budgets remain.
+
+- [x] Observed wedding output reproduced through public HTTP before the fix.
+- [x] Short distinct anchors, retained broader context and equivalent-query quota checks.
+- [x] Explicit weak-plan failure; no automatic repair/fallback or new provider.
+- [x] Offline multi-shape checks; live held-out protocol provided separately.
+- [x] Correctness/security and complexity review, glossary, debt and architecture note.
+- [ ] User native installation/suite and actual v2 live response/quality trial.
+
+See EVIDENCE_QUERY_QUALITY_SPEC.md and EVIDENCE_QUERY_QUALITY_EVALUATION.md.
+
+## 2c. Restore approved regional-source coverage and add NewsData
+
+**Blocked by:** Existing saved Claim/search seam (available).
+**Status:** User approved regional Source expansion and confirmed NewsAPI free.
+Implemented/offline-tested; native install and actual live retrieval pending.
+**What it delivers:** Ten-source eligibility, independent generic-context guard,
+provider=newsdata with existing key, strict bounded metadata discovery and
+coverage_note explaining plan/index limits. One-command native live self-check.
+
+- [x] Actual public matching reports found; prior source/freshness limits recorded.
+- [x] New Source eligibility approved; parent/sibling/lookalikes stay ineligible.
+- [x] Observed context bug and new provider behavior demonstrated red -> green.
+- [x] No provider failure becomes empty success; no partial result/fallback.
+- [x] No secret inspection, new dependency, database write or frontend work.
+- [x] Correctness/security and complexity review, glossaries, debt, architecture note.
+- [ ] User-run native suite and actual new-provider Candidate Pages; no live success inferred from fixtures.
+
+See EVIDENCE_COVERAGE_SPEC.md and SOURCE_POLICY_2026-11-30.md.
 
 ## 3. Capture one allowed page safely — proposed
 
@@ -56,3 +161,12 @@ provenance, and group copies. No Stance or truth judgment.
 **What it delivers:** One saved Claim drives search, capture and passage selection;
 no-results, partial success and technical failure remain distinct. Internal Python
 services are composed directly, without calls to the backend's own HTTP endpoints.
+
+## Ticket: expose weak Search Plan validation failures - 2026-11-30
+
+Public seam: existing POST /api/evidence/search. External Groq, Appwrite and
+search HTTP mocked. Add fixed planner_issue.rule/query_index only on existing
+planner_weak_query errors; retain status, reason, no-search behavior and budgets.
+No raw model output or secrets. Exact curly-apostrophe Claim has a valid
+grounded offline path. Full proof and limits: PLANNER_DIAGNOSTICS_2026-11-30.md.
+Native installation and live model/search usefulness remain pending.

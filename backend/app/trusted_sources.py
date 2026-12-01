@@ -44,6 +44,17 @@ TRUSTED_SOURCES: List[TrustedSource] = [
         domain="factcheck.org",
         category="Fact-Check Org",
     ),
+    # Eligibility approved 2026-11-30; publisher membership is not proof or independence.
+    TrustedSource(
+        name="The Times of India",
+        domain="timesofindia.indiatimes.com",
+        category="News Reporting",
+    ),
+    TrustedSource(
+        name="Hindustan Times",
+        domain="hindustantimes.com",
+        category="News Reporting",
+    ),
 ]
 
 
