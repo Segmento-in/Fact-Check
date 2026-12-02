@@ -20,3 +20,32 @@
 18. NewsData.io, NewsAPI and Google News do not have Feed Scores. Their metadata and generated summaries never create Claims, Evidence, Confidence or Verdicts.
 19. Provider keys are backend-only settings (`NEWSDATA_API_KEY`, `NEWSAPI_API_KEY`). The frontend receives Article metadata, never provider credentials.
 20. Google News RSS story URLs may remain Google redirect URLs; their real Publisher is reported separately. RSS descriptions are never treated as Evidence.
+
+
+## Live evidence workflow — 2026-12-02
+
+The report-returning submitCheck contract above remains unavailable in live mode.
+Live Check Page uses the Data Source's optional evidence capability:
+
+1. POST /api/content/extract with {url}; retain actual Article Text/final URL.
+2. POST /api/claims/extract with {text} and UUID v4 Idempotency-Key; require the
+   actual saved content_id and Claim IDs. No second URL fetch for this step.
+3. POST /api/evidence/retrieve with saved content_id/claim_id, explicit provider,
+   query_strategy, acknowledge_review_warnings and known origin_url.
+
+Google/LLM defaults match the verified bounded pilot. Existing provider and
+query-strategy choices are explicit. Selection and option changes do not search.
+No automatic retries/fallback or all-Claim loop. Failed-save retry preserves exact
+key/text; changed input or a deliberately new extraction gets a new key.
+
+The browser checks used response fields, saved identity/unchanged review notes,
+Unicode code-point passage offsets and page/link metadata before displaying them.
+Links use HTTPS without credentials, noopener/noreferrer and no-referrer. The
+backend remains authoritative for Source policy, SSRF/redirect fences and access.
+No provider/Appwrite credentials enter the browser. Public mode/API URL settings
+are supplied at startup; existing actual environment files are not modified.
+
+Content and Evidence request limits still belong to the backend. Browser timeouts
+are 30s for Article extraction, 130s for Claim extraction/save, and 70s for source
+finding; a timeout preserves retry identity and never starts a retry automatically.
+No Stance, Verdict, Confidence or real report is fabricated from retrieval data.

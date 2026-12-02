@@ -95,7 +95,7 @@ search index, bypass DuckDuckGo's challenge, or change Source eligibility.
 
 | Location | Deliberate limit | Trigger and upgrade |
 | --- | --- | --- |
-| app/evidence_query.py: short-anchor rules and generic words | <=3 tokens/anchor; >=2 distinct anchors; broader subset keeps first two declared roles; small English generic/time-word guard, not entity recognition | Held-out false rejections, unhelpful accepted plans, or multilingual search: reassess rules using actual model and usable-page results |
+| app/evidence_query.py: short-anchor rules and generic words | <=3 tokens/anchor; >=2 distinct anchors; broader subset keeps both roles; context may lose three literal occurrence suffixes; small English generic/time-word guard, not entity recognition | Held-out false rejections, unhelpful accepted plans, or multilingual search: reassess rules using actual model and usable-page results |
 
 Model-proposed subject/context roles are not semantically certified by code.
 Do not grow the generic-word list without measured examples or add a new entity
@@ -107,7 +107,7 @@ v2 offline rule checks; live v2 and held-out usefulness remain unproven.
 | Location | Deliberate limit | Trigger and upgrade |
 | --- | --- | --- |
 | app/evidence_query.py: query budgets | NewsData capped at Free/Basic-compatible 100 characters for every plan | Measured useful-query rejections or reviewed plan limits change: revisit budget without truncation |
-| app/evidence_search.py: NewsData branch | Two broad first pages, ten items each; no domain batches/pagination/cache | Measured approved-page recall misses: evaluate bounded domain targeting or pagination before widening quota |
+| app/evidence_search.py: NewsData branch | One broader expression, two five-domain batches, ten items each; no pagination/cache | Measured approved-page recall misses: evaluate bounded domain targeting or pagination before widening quota |
 
 Free-plan delays and missing provider coverage are external limits, not errors
 that prompts can repair. Source eligibility now includes two approved reporting
@@ -152,3 +152,183 @@ search semantics or increasing quota. The existing one-call/no-repair ceiling
 remains. Revisit role/subset/generic-word rules after the next actual diagnostic
 identifies the rejected shape; use held-out examples before relaxing them.
 No automatic retry, silent fallback or claim-specific production seed is added.
+
+
+## Missing-reference warning correction - 2026-12-01
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/claim_extraction.py: reference warning | Bounded English lexical cues, not complete coreference, speaker resolution or semantic context certification | Held-out missed or falsely flagged references, and before widening search readiness: evaluate context-aware detection without unsupported rewrites |
+
+This correction adds only `my`, `him`, `them`, `hers` and `theirs` to the
+existing whole-word cues. It does not certify an antecedent, remove blanket
+partial/restoration warnings, fix heading/poll classification, or rewrite saved
+flags. Schema-1 historical reads/replays remain immutable. The existing 23
+markers above remain; this new marker brings the current total to 24, all with
+revisit triggers. The code graph is refreshed in the isolated code snapshot;
+no semantic documentation/PDF re-extraction is claimed.
+
+## C1.2 debt review and corrections - 2026-12-01
+
+Closed narrow problems: restored full sentences no longer receive a misleading
+partial-span label; `classified` now names model-proposal coverage clearly;
+an available model tag no longer disappears when the merged record's first tag
+was null. Genuine classification gaps and all review blocking remain.
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/claim_extraction.py: same-span domain merge | Keep the first non-null model tag; no resolution of conflicting non-null tags | Before automated triage: agree conflict representation and record semantics without silently changing historical Claims |
+
+Current backend markers: 25; no marker lacks a revisit trigger. One marker
+makes an existing limitation explicit; marker count is not a debt-reduction
+metric. Conflicting tags, semantic coreference, atomic assertion identity and
+overlapping restored assertions remain open. No source deletion based solely
+on span containment, blanket flag clearing or speculative framework is added.
+Separate correctness/security and ponytail-review results are included in the
+delivery proof. The latter found no avoidable application lines to remove.
+
+## Bounded retrieval review - 2026-12-01
+
+Closed concrete debt: original model selections are now auditable after sentence
+restoration; duplicate saved-load/grounding/review-gate code is shared by discovery
+and retrieval; capture reuses the established Safe Fetcher/held-worker lifecycle
+rather than introducing a second downloader. The observed widget leak is fixed
+at its measured DOM boundary. Optional malformed metadata no longer discards text.
+
+| Deliberate limit | Revisit trigger |
+| --- | --- |
+| One measured TOI poll class token, not complete widget detection | Publisher DOM changes or a captured widget survives; retain real poll reporting |
+| Explicit current-page metadata only, bounded JSON-LD; dates may be null | Measured missing publisher dates; never infer from modified dates/URL |
+| English lexical overlap, 400 sentences, 1200 characters/window | Held-out passage precision/recall misses before unattended retrieval; compare BM25 |
+| First three serial captures, total 60 seconds, request-local records only | Measured candidate-order misses or approved durable/resumable Evidence contract |
+| Exact text/final-URL copies only; all independence unproven | Syndication/reworded-copy evaluation before any independent-source count or Verdict |
+| Optional origin is caller-known, otherwise explicit unknown | Approved origin provenance storage contract; do not guess the first appearance |
+
+Existing semantic coreference, atomic assertion identity/overlap, conflicting
+non-null Sensitive Domain tags and public/shared quotas remain open. Acknowledged
+warnings are never resolved or made eligible for judging by this Ticket.
+No dependency, generic provider/ranking framework, automatic retry, LLM passage
+rewriting or Evidence database schema was introduced. Separate review records
+preserve actual findings and limits; marker counts do not measure debt reduction.
+
+Current backend markers: 29; markers lacking a revisit trigger: 0.
+
+## HT measured-component revisit - 2026-12-01
+
+Observed capture contamination triggered the existing publisher-parser revisit.
+Closed the two demonstrated component leaks using native pruning, without a
+custom cleanup layer, broad text blacklist or new dependency. The existing
+component marker now covers measured TOI and HT UI signatures. Revisit when
+those DOM markers change or boilerplate survives; preserve genuine reporting
+and ordinary links. Parser cleanliness and lexical passage quality are separate.
+Weak E2, semantic quote context and the zero-match NewsAPI request remain open.
+
+### Current backend marker inventory
+
+The following replaces older line-number inventories for current code. Each
+marker states its deliberate ceiling/simplification and upgrade trigger.
+
+
+- `app/claim_extraction.py:47` - ponytail: five concurrent requests per process; add a shared client quota if replicas or traffic allow one client to starve others.
+- `app/claim_extraction.py:179` - ponytail: replay committed requests only; add a durable in-progress lease if concurrent retries or crashes make duplicate model calls a measured quota problem.
+- `app/claim_extraction.py:189` - ponytail: loopback-only development API; replace with authenticated ownership before public access, reverse proxies or multiple users.
+- `app/claim_extraction.py:222` - ponytail: English-oriented boundaries, not an NLP parser; revisit when a multilingual/abbreviation evaluation set shows incorrect splits.
+- `app/claim_extraction.py:268` - ponytail: keep the first non-null tag; agree conflicting-tag representation before automated triage.
+- `app/claim_extraction.py:295` - ponytail: extractive wording only; enable semantic normalisation only after a held-out entity/coreference fence evaluation passes.
+- `app/claim_extraction.py:308` - ponytail: lexical reference cues, not coreference; revisit on held-out missed or falsely flagged references before widening search readiness.
+- `app/claim_extraction.py:348` - ponytail: one bounded Article Text call, up to 100 sentences; add batching when representative articles exceed this limit.
+- `app/claim_storage.py:85` - ponytail: append-only local/dev records, no retention/delete API; agree retention before sustained shared-project use or the first quota alert.
+- `app/claim_storage.py:86` - ponytail: one Free-plan transaction, 1 Content + at most 99 Claims, payload <= 1 MiB; revisit when representative extractions exceed either bound.
+- `app/claim_storage.py:94` - ponytail: Claim Records remain JSON, indexed only by Content; add typed columns when an approved query needs fields inside a Claim Record.
+- `app/claim_storage.py:110` - ponytail: uncommitted staging relies on Appwrite's 60-second expiry; add explicit cleanup if pending transactions approach shared quota or require faster release.
+- `app/content_extraction.py:87` - ponytail: worker capacity is per process; add a shared quota when using multiple API replicas or when one client can starve others.
+- `app/evidence_passages.py:83` - ponytail: English exact-token overlap, 400 sentences and 1200-character windows; revisit with held-out relevance/recall results before unattended retrieval.
+- `app/evidence_query.py:65` - ponytail: conservative 100-character NewsData query budget for all plans; revisit on measured useful-query rejections or reviewed provider limit changes.
+- `app/evidence_query.py:67` - ponytail: short-anchor/subset rules and an English generic/time-word backstop, not entity recognition; revisit on held-out false rejections, unhelpful accepted plans, or before multilingual search.
+- `app/evidence_query.py:82` - ponytail: English extractive spans only, <=4,000 characters/256 tokens, no aliases/date resolution; revisit when held-out valid-plan/recall evaluation rejects useful Claims or before multilingual retrieval.
+- `app/evidence_query.py:85` - ponytail: one Groq call, <=2 queries/2,048 completion tokens, no repair/fallback/persistence; revisit after measured malformed-plan failures or before unattended retrieval needs durable budgets.
+- `app/evidence_retrieval.py:144` - ponytail: first three candidates, serial capture, 60-second ceiling and no durable state; revisit after held-out recall misses or an approved resumable-retrieval contract.
+- `app/evidence_search.py:21` - ponytail: three requests per process, no shared quota or search cache; revisit before public/multi-replica access or measured repeated-search quota pressure.
+- `app/evidence_search.py:23` - ponytail: Wikipedia calls serialize per process; add shared coordination before replicas or measured rate pressure allow overlapping requests from this service.
+- `app/evidence_search.py:213` - ponytail: two English queries, three pages/query, 100 outbound links/lookup and 40 candidates, without continuation or persistence; revisit after measured trusted-link recall failures or before resumable capture needs saved provenance.
+- `app/evidence_search.py:323` - ponytail: English phrase + keyword baseline, no semantic expansion; revisit on a held-out Candidate Page recall/precision trial before unattended retrieval.
+- `app/evidence_search.py:332` - ponytail: one NewsAPI page per query, at most 40 candidates, no persistence or Copy Groups; revisit after live coverage evaluation or before resumable page capture needs saved search provenance.
+- `app/evidence_search.py:355` - ponytail: first 10 broad NewsData matches/query, no pagination or domain batches; revisit after measured approved-page recall misses before widening quota.
+- `app/extraction/article_text.py:100` - ponytail: static HTML only; consider an approved renderer when representative publisher failures justify its cost, keeping blocked pages as failures.
+- `app/extraction/article_text.py:107` - ponytail: measured publisher UI components only; revisit if DOM markers change or boilerplate survives, preserving reported text and ordinary links.
+- `app/extraction/page_metadata.py:65` - ponytail: 64 KiB/100 JSON-LD objects, explicit current-page publication only; revisit on measured missing publisher dates, never infer from modified dates or URLs.
+- `app/extraction/safe_fetcher.py:107` - ponytail: try one public IP, preferring IPv4; add validated address fallback when a real publisher fails because its first address is unavailable.
+
+Backend markers: 29. Markers without a revisit trigger: 0.
+
+## Event-query broadening - 2026-12-02
+
+The existing short-anchor marker now also bounds three lower-case occurrence
+suffixes: ` took place`, ` occurred`, ` happened`. Only the second role may
+retain a shorter exact prefix; the identifying role and other retained anchors
+stay unchanged. Trigger: measured useful-plan rejection or multilingual search.
+No new marker count, dependency, fallback or quota is introduced. Historical
+line-number inventories above describe their earlier snapshots. Live usefulness
+still needs a non-origin page; the first measured NewsData attempt retained only
+the original TOI article. See the dated broadening validation for the current audit.
+
+
+## NewsData Source targeting - 2026-12-02
+
+The measured first-page rejection/only-origin results triggered the existing
+domain-targeting revisit condition. Its active marker now limits NewsData to
+one broader validated expression, two groups of five approved domains and ten
+results per group. Upgrade trigger: measured approved-page misses or before
+Source policy exceeds ten. Fail rather than silently truncate/add requests.
+Historical line inventories describe old snapshots; current validation contains
+the latest source-comment audit. No new source marker or dependency introduced.
+Remaining limits: indexed/first-page coverage, exact wording, language, weak
+lexical passages and unproven source independence. No generic prompt extension
+or further provider work is included. Revisit only with measured acceptance gaps.
+
+
+## Observed opaque provider failures - 2026-12-02
+
+Three actual provider_unavailable503s triggered bounded diagnostics before any
+further query/domain changes. NewsData status, failed scope and a fixed failure
+kind are retained; raw bodies/messages/codes are deliberately not exposed. This
+does not repair a rejected filter or establish quota pressure. Revisit after an
+actual observed provider_issue identifies the failure class; do not add retries
+or expose arbitrary upstream text. No new source marker/dependency introduced.
+
+
+## Experimental Google protocol - 2026-12-02
+
+| File | Shortcut | Ceiling | Revisit trigger |
+| --- | --- | --- | --- |
+| app/evidence_google_news.py | Undocumented public link-resolution format; no resolver cache/browser/retry | One RSS query, first40items, three page reads, one batch; existing deadlines | Observed protocol/rate changes or before production access |
+
+Publisher hints cannot certify a page; only decoded URLs passing the unchanged
+Source fence become Candidate Pages. Index completeness/first-page caps, English
+exact wording, weak lexical passages and source independence remain open limits.
+No third-party decoder package/proxy/retry defaults were imported. Anonymous
+protocol proof is local evaluation input, not a runtime cache or seeded Evidence.
+Native/client support and actual end-to-end usefulness require the live check.
+
+
+## Bounded phrase menu — 2026-12-02
+
+| File | Shortcut | Ceiling | Revisit trigger |
+| --- | --- | --- | --- |
+| app/evidence_query.py | Enumerate contiguous exact phrases without semantic ranking | At most765 choices from256tokens, <=3tokens/80characters each; one existing model call | Measured prompt-size/latency failures or before multilingual planning |
+
+This removes the model's offset/token-counting task, not semantic query mistakes.
+The menu increases possible prompt size; deadlines/completion/response bounds are
+unchanged. Unknown choices fail without repair. Do not claim fixtures prove live
+model quality or broaden prompts blindly after failure. All prior debt remains.
+
+
+## Google plan/execution alignment — 2026-12-02
+
+The existing one-model-call planner marker now names Google's one-query limit
+separately from other providers' two-query ceiling. No new marker or framework
+was needed. The redundant Google focused/broader task is removed, without
+loosening grounding or automatically salvaging rejected model output. The same
+observed malformed-plan or unattended-budget trigger remains. Numbered phrase
+menus, English semantic limitations and undocumented Google protocol debt remain;
+one-query instructions do not guarantee useful model choices or indexed coverage.

@@ -1,6 +1,8 @@
 """Trusted sources list and domain verification utilities."""
 
 from typing import List
+import re
+from urllib.parse import urlsplit, urlunsplit
 from app.models import TrustedSource
 
 TRUSTED_SOURCES: List[TrustedSource] = [
@@ -84,4 +86,25 @@ def is_trusted_domain(host: str) -> bool:
             return True
 
     return False
+
+
+
+def candidate_url(value):
+    if not isinstance(value, str) or any(c.isspace() or ord(c) <= 32 or ord(c) == 127 for c in value) or "\\" in value:
+        return None
+    try:
+        parts = urlsplit(value)
+        if (parts.scheme != "https" or parts.username is not None or parts.password is not None
+                or parts.port not in (None, 443) or parts.path in ("", "/")):
+            return None
+        host = parts.hostname or ""
+        if len(host) > 253 or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", host):
+            return None
+        domain = next((source.domain for source in TRUSTED_SOURCES
+                       if host == source.domain or host.endswith("." + source.domain)), None)
+        if domain is None:
+            return None
+        return urlunsplit(("https", host, parts.path, parts.query, "")), domain
+    except ValueError:
+        return None
 

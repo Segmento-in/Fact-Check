@@ -85,10 +85,12 @@ class SafeFetcher:
         *,
         resolver: Callable[[str, int], Awaitable[list[str]]] = resolve_addresses,
         client_factory: Callable[..., httpx.AsyncClient] = httpx.AsyncClient,
+        url_validator: Callable[[str], httpx.URL] = validate_article_url,
     ):
         self.settings = settings
         self._resolve = resolver
         self._client_factory = client_factory
+        self._validate_url = url_validator
 
     async def _public_address(self, url: httpx.URL) -> str:
         host = url.host.rstrip(".")
@@ -107,7 +109,7 @@ class SafeFetcher:
 
     async def fetch_html(self, value: str, *, deadline: float | None = None) -> FetchedHTML:
         try:
-            url = validate_article_url(value)
+            url = self._validate_url(value)
             for hop in range(MAX_REDIRECTS + 1):
                 _check_deadline(deadline)
                 address = await self._public_address(url)
@@ -141,7 +143,7 @@ class SafeFetcher:
                                     ord(char) < 32 or ord(char) == 127 for char in location
                                 ):
                                     raise ValueError("Invalid redirect")
-                                redirected = validate_article_url(str(url.join(location)))
+                                redirected = self._validate_url(str(url.join(location)))
                             except (ValueError, httpx.InvalidURL) as error:
                                 raise FetchFailure("blocked_url") from error
                             if url.scheme == "https" and redirected.scheme != "https":

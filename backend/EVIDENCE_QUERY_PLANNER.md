@@ -217,3 +217,84 @@ Do not advise deterministic NewsData for this long Claim: its current baseline
 exceeds the 100-character budget. Next live check: install this patch, restart
 the local backend, repeat the same request once and inspect planner_issue.
 No new key, table, dependency, glossary meaning or endpoint is introduced.
+
+## Current extension: bounded event prefix - 2026-12-02
+
+Prompt v4 and code now allow the second context anchor in a broader query to
+retain its exact prefix while removing only a trailing lowercase ` took place`,
+` occurred` or ` happened`. The identifying first anchor stays unchanged;
+remaining anchors must be unchanged optional anchors from the focused query.
+All grounding, token boundaries, generic-context checks, lengths and two-query
+budgets remain. Existing proper subsets and equivalent-query dedup still work.
+The broader_query_drops_roles_or_adds_anchors diagnostic also covers invalid
+shortening attempts. See QUERY_EVENT_BROADENING_2026-12-02.md for the observed
+origin-only live result, exact contract, HTTP proof and remaining live limits.
+This section supersedes older whole-anchor-only subset wording above. It does
+not authorize arbitrary subspans, Claim rewriting, extra calls or fallback.
+
+
+## Execution of NewsData plans - 2026-12-02
+
+Planning schema, prompt v4 and validation are unchanged by Source targeting.
+NewsData executes only the last/broader validated query in two five-domain
+batches, at most ten results each. A one-query plan uses its one query twice.
+The response queries list contains the executed expression once; two diagnostics
+point to index0 and disclose different source_domains. This is not two model
+calls or automatic retry. Other providers retain their existing query execution.
+Earlier one-diagnostic-per-query statements are historical for NewsData: its
+diagnostic now describes each executed query/filter request. No unexecuted
+focused query is presented as searched. See EVIDENCE_SEARCH.md.
+
+
+## Google execution option - 2026-12-02
+
+The same grounded planner/deterministic baseline now supports provider=google_news.
+Prompt v4 is unchanged. Google rendering uses space-separated quoted exact
+anchors, with a local500character limit. The last/broader validated expression
+is executed once; one Groq call at most, no repair/retry/fallback. Feed and link
+resolution do not call an LLM. Existing planner input/role/word/span checks and
+default409/explicit warning acknowledgement remain unchanged. Google is only
+discovery; fetched eligible publisher text supplies Evidence. No truth label.
+
+
+## Numbered phrase choices — current v5 contract, 2026-12-02
+
+Supersedes the historical free-offset proposal format above. Existing public
+search/retrieve inputs and returned queries are unchanged. Python enumerates
+up to765 exact contiguous 1–3-token phrases, each <=80characters with no ASCII
+quotes, backslash or Unicode control/format characters. The untrusted user JSON
+contains claim_text and phrases:[{id,text}]; positions remain local to Python.
+The model selects integer IDs in queries:[{anchors:[id,...]}], never positions
+or replacement prose. These IDs exist only for this request, not saved Claim IDs.
+Unknown/negative/non-integer IDs, legacy offset objects and extra fields fail
+as planner_invalid_response before any provider call. No silent translation of
+legacy model output exists in the application. Long phrases are not offered;
+the old anchor_too_many_tokens label remains a defensive validator label, not
+the expected diagnosis for an unknown choice in v5. Other weak-query labels,
+roles, broader-query rules, dedup and rendered-provider limits remain unchanged.
+
+Input4000characters/256tokens, one Groq call,2048completion tokens,64KiB reply,
+existing deadlines/capacity remain. The menu can enlarge outgoing prompt size;
+no assertion of reduced latency/cost or reliable model choices. No semantic
+ranking, alias expansion, retry/repair/fallback, storage rewrite or added provider.
+See PLANNER_PHRASE_CHOICES_2026-12-02.md for actual red/green/full proof and
+installed Google results that motivated this change. A valid plan does not
+prove relevance, independence or truth; live usefulness remains a separate check.
+
+
+## Google single-query alignment — current v6, 2026-12-02
+
+Google already executes one broad query. Its model instructions and advertised
+JSON schema now require exactly one query too. The general phrase-selection,
+grounding, meaningful subject/context, distinct-anchor, byte and provider-length
+checks remain. Python independently rejects any Google plan with another count
+as planner_invalid_response before discovery; it never discards or salvages an
+unexpected second query. No unvalidated query or automatic retry is used.
+
+Other providers retain their one-or-two-query schema and focused/broader rules,
+including the existing permitted event-prefix shortening. Their query execution
+and request ceilings are unchanged. The phrase menu and model response still
+use request-local integer IDs introduced in v5. No HTTP caller, saved record or
+configuration migration is needed. Google still makes at most one planning call,
+one RSS query, three Google page reads and one resolution batch, then the existing
+bounded publisher capture/passage path. See GOOGLE_SINGLE_QUERY_2026-12-02.md.

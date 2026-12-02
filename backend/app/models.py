@@ -40,6 +40,8 @@ class ExtractionResult(BaseModel):
     text: str = ""
     word_count: int = 0
     final_url: Optional[str] = None
+    page_date: Optional[str] = Field(default=None, exclude_if=lambda value: value is None)
+    canonical_url: Optional[str] = Field(default=None, exclude_if=lambda value: value is None)
 
 
 # Domain contract types

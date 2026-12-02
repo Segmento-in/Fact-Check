@@ -76,3 +76,23 @@ The eight-source restriction or provider coverage may still yield no matches
 after better queries. Do not weaken URL policy or invent Evidence to improve
 counts. Preserve actual live results and evaluate both plan usability and
 Candidate Page relevance separately.
+
+
+## v5 selection boundary — 2026-12-02
+
+The same short-anchor/role/broadening policy now operates on Python-generated
+phrase choices. The model selects integer IDs; free offsets are not accepted.
+An unoffered long/unsafe phrase cannot be selected; an unknown ID is malformed,
+not a weak-plan quality rule. Existing HTTP callers and saved schemas are unchanged.
+See EVIDENCE_QUERY_PLANNER.md current v5 section. This does not settle semantic
+relevance, classifier readiness or independent Source corroboration.
+
+
+## Provider query counts — 2026-12-02
+
+Google's existing single broad query has a matching exactly-one-query model
+schema and runtime count check. Its sole query must retain a declared identifying
+subject/topic and meaningful event/context. A focused/broader relationship is
+checked only when a provider permits a second query; other providers retain the
+existing pair policy. Unexpected Google pairs fail before provider calls, even
+if individually valid or identical. No model-output salvage or warning override.

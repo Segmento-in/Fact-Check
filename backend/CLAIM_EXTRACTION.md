@@ -70,9 +70,10 @@ negation, as well as paraphrases whose meaning code cannot establish safely.
 Pronouns/demonstratives are retained and flagged `unresolved_reference`.
 
 Distinct exact clauses separated by semicolons, `and` or `but` can be returned
-separately, always with the full source sentence and `partial_sentence_context`.
-Arbitrary clipped substrings, or splits that lose known polarity/condition cues,
-restore the entire sentence with `context_restored`. Review candidates are not
+separately, with the full source sentence retained as context and
+`partial_sentence_context` on each returned partial span. Arbitrary clipped
+substrings, or splits that lose known polarity/condition cues, restore the
+entire sentence with `context_restored` instead of a partial-span warning. Review candidates are not
 certified self-contained Claims. A bounded cue list is not semantic entailment.
 
 ## Failures and bounds
@@ -157,3 +158,58 @@ Original text and records can be read after restart through
 extraction. Five request slots now cover extraction and storage/read work.
 The user's working Groq model override is preserved; this Ticket does not
 change the configured model or rebuild Claim Extraction.
+
+
+## Missing-reference correction - 2026-12-01
+
+New extractions additionally flag whole-word, case-insensitive `my`, `him`,
+`them`, `hers` and `theirs` as `unresolved_reference`. This closes demonstrated
+missing warnings for a quoted speaker's family and object/possessive references.
+Exact Claim wording, offsets, preceding context and existing warnings remain.
+This is a bounded lexical check, not complete coreference or a speaker resolver;
+even an apparently local antecedent is not certified. Absence of a warning
+does not establish context sufficiency. Other missing references, heading/poll
+classification and restoration/coverage semantics remain separate work.
+
+Saved schema-1 records and exact-key retries retain their historical flags;
+no backfill, changed IDs, schema migration or implicit re-extraction occurs.
+Newly flagged Claims keep the existing 409 search gate before planner/provider
+calls. Sensitive Domain alone still does not cause that gate. Validation and
+the approved narrow contract: CLAIM_REFERENCE_VALIDATION_2026-12-01.md.
+
+## Precise restoration warnings and available tags - 2026-12-01
+
+New extractions use `partial_sentence_context` only for returned spans shorter
+than their original sentence. Whole-sentence restoration keeps `context_restored`
+and all genuine uncertainty, rewrite, reference and classification-gap warnings.
+Coverage measures the original model proposals, not all text retained through
+restoration: copied-back words can remain `unclassified_text`. Restoration alone
+does not invent a gap if the proposals classified all source words.
+
+When exact same-span records merge, an empty Sensitive Domain can be filled by
+an available non-null model tag. A later null cannot erase it. Conflicting
+non-null tags retain the historical first non-null value; agree a conflict
+representation before automated triage. No inferred tag or complete risk claim.
+
+Saved schema-1 reads and committed retries retain historical flags/tags. No
+backfill or silent re-extraction. The existing 409 search gate stays unchanged,
+including when `context_restored` is the only warning. This correction does not
+make the original Satna Claim ready for search. No new schema, dependency, model
+call, provider, review override or later Evidence stage is introduced.
+Contract and actual proof: CLAIM_CONTEXT_VALIDATION_2026-12-01.md.
+
+## Proposal provenance, schema 2 - 2026-12-01
+
+New successful extraction returns schema_version=2. Each Claim has
+proposal_spans: original exact quote, absolute half-open Unicode start/end,
+original claim/uncertain kind and proposed Sensitive Domain. A restored sentence
+retains all contributing original spans. Unclassified fallback has an explicit
+empty list; no model proposal is invented. Rejected model rewrites/raw drafts
+are not returned. These spans preserve provenance, not certified atomic facts.
+
+Saved reads validate every schema-2 span against immutable Content and the
+returned Claim bounds, rejecting missing/changed/overlapping provenance.
+Schema-1 records/retries stay unchanged with no proposal_spans field or rewrite.
+Existing grounding, warning reasons, IDs, transaction and quota bounds remain.
+Default search 409 remains; the later explicitly approved request-local warning
+acknowledgement is documented in EVIDENCE_RETRIEVAL.md. It is not review approval.

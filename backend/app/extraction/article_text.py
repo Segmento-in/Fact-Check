@@ -90,6 +90,7 @@ class ArticleTextExtractor:
     async def extract_html(
         self, content_bytes: bytes, final_url: str, *, limit_text: bool = True,
         include_tables: bool = False,
+        include_metadata: bool = False,
     ) -> ExtractionResult:
         """Reuse main-text parsing after HTML has already been fetched safely."""
         # Run synchronous trafilatura extraction in a separate thread
@@ -103,6 +104,14 @@ class ArticleTextExtractor:
                     include_comments=False,
                     include_tables=include_tables,
                     favor_precision=True,
+                    # ponytail: measured publisher UI components only; revisit if DOM markers change or boilerplate survives, preserving reported text and ordinary links.
+                    prune_xpath=[
+                        '//*[contains(concat(" ", normalize-space(@class), " "), " timeline_pollWrapper_as ")]',
+                        '//section[@aria-label="About the Author"][contains(concat(" ", normalize-space(@class), " "), " aboutAuthorSlider ")]',
+                        '//p[contains(concat(" ", normalize-space(@class), " "), " content ")]'
+                        '[count(*)=1][count(text()[normalize-space()])=1][normalize-space(text()[1])="Also read:"]'
+                        '[a[@data-vars-link-type="Manual"][contains(concat(" ", normalize-space(@class), " "), " backlink ")]]',
+                    ],
                 )
 
             extracted_text = await asyncio.to_thread(
@@ -135,10 +144,16 @@ class ArticleTextExtractor:
                 final_url=final_url,
             )
 
+        metadata = {}
+        if include_metadata:
+            from app.extraction.page_metadata import read_page_metadata
+            page_date, canonical_url = await asyncio.to_thread(read_page_metadata, bytes(content_bytes), final_url)
+            metadata = {"page_date": page_date, "canonical_url": canonical_url}
         return ExtractionResult(
             status="ok",
             text=text,
             word_count=word_count,
             final_url=final_url,
+            **metadata,
         )
 

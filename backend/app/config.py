@@ -70,6 +70,8 @@ class Settings(BaseSettings):
 
     # Stage 3 discovery is opt-in and local/dev only.
     EVIDENCE_SEARCH_ENABLED: bool = False
+    EVIDENCE_CAPTURE_ENABLED: bool = False
+    EVIDENCE_RETRIEVAL_TIMEOUT_SECONDS: float = Field(default=60.0, gt=0, le=60)
     EVIDENCE_SEARCH_TIMEOUT_SECONDS: float = Field(default=15.0, gt=0, le=30)
     GROQ_QUERY_MODEL: str | None = None
     EVIDENCE_QUERY_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, le=30)

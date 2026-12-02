@@ -58,6 +58,8 @@ class ContentExtractionResponse(BaseModel):
     word_count: int = 0
     final_url: str | None = None
     message: str
+    page_date: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    canonical_url: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 def clean_article_text(value: str) -> str:
@@ -77,10 +79,11 @@ def result(status: ContentExtractionStatus, **fields) -> ContentExtractionRespon
 
 
 class ContentExtractionService:
-    def __init__(self, settings: Settings, fetcher: SafeFetcher | None = None):
+    def __init__(self, settings: Settings, fetcher: SafeFetcher | None = None, *, include_metadata: bool = False):
         self.settings = settings
         self.fetcher = fetcher if fetcher is not None else SafeFetcher(settings)
         self.extractor = ArticleTextExtractor(settings=settings)
+        self.include_metadata = include_metadata
         # ponytail: worker capacity is per process; add a shared quota when using multiple API replicas or when one client can starve others.
         self._slots = asyncio.Semaphore(max(1, settings.ARTICLES_MAX_CONCURRENT_EXTRACTIONS))
         self._workers: set[asyncio.Task] = set()
@@ -113,6 +116,7 @@ class ContentExtractionService:
                 return result("timeout")
             extracted = await self.extractor.extract_html(
                 page.content, page.final_url, limit_text=False, include_tables=True,
+                include_metadata=self.include_metadata,
             )
             if asyncio.get_running_loop().time() >= deadline:
                 return result("timeout")
@@ -126,7 +130,8 @@ class ContentExtractionService:
                 return result("too_long", final_url=page.final_url)
             word_count = len(text.split())
             status = "ok" if word_count >= self.settings.ARTICLE_MIN_WORDS else "too_short"
-            return result(status, text=text, word_count=word_count, final_url=page.final_url)
+            return result(status, text=text, word_count=word_count, final_url=page.final_url,
+                          page_date=extracted.page_date, canonical_url=extracted.canonical_url)
         except FetchFailure as error:
             return result(error.status)
         except TimeoutError:

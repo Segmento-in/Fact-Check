@@ -1,6 +1,6 @@
 # Ubiquitous Language — Fact Checker (Frontend)
 
-Status: **v3.3** (2026-11-30). Split from the single v1 file. This file holds the **screens and what the User sees**. Pipeline terms live in the backend file.
+Status: **v3.4** (2026-12-02). Split from the single v1 file. This file holds the **screens and what the User sees**. Pipeline terms live in the backend file.
 
 - **Shared terms** (first section) are word-for-word identical in both files. Change one, change both.
 - Terms marked *(open)* are not decided yet.
@@ -21,7 +21,7 @@ Status: **v3.3** (2026-11-30). Split from the single v1 file. This file holds th
 | **Search Anchor** | A short exact span of a saved Claim used in a Search Query; never an added fact or Evidence. | Added keyword, proof |
 | **Search Plan** | Up to two code-validated Search Queries proposed for one saved Claim; never a Claim rewrite or Evidence. | Research result, proof, Verdict |
 | **Candidate Page** | A page URL returned by a discovery provider and retained under the Trusted Source policy; not fetched or accepted as Evidence yet. | Evidence, proof, search snippet |
-| **Evidence** | A passage fetched from a real page of a Source, kept with its link, the page date and the date we fetched it. Never hand-written, seeded or recalled from an LLM's memory. | Proof (code and data), data, reference, snippet from memory |
+| **Evidence** | A passage fetched from a real page of a Source, kept with its link, an explicit page date or null, and UTC fetch time. Never hand-written, seeded or recalled from an LLM's memory. | Proof (code and data), data, reference, snippet from memory |
 | **Stance** | How one piece of Evidence relates to a Claim: supports, opposes, supports only part, or says nothing. | Side, direction, refutes, neutral |
 | **Judge** | The Groq LLM step that gives a Stance and an exact quote for each passage. It never picks the Verdict. | LLM judge, verdict model, validator |
 | **Verdict** | The final label on a Claim, set by our code from the Stances. Four kinds: Supported, Refuted, Mixed, Not Enough Evidence. The User sees plain words, never these names. | Result, answer, fact-or-hype |
@@ -35,6 +35,9 @@ Status: **v3.3** (2026-11-30). Split from the single v1 file. This file holds th
 | **Triage** | An internal priority (High, Medium, Low) that sorts the editor queue. The User never sees it. | Risk score, severity |
 | **Editor** | A person who reviews risky Claims. After they confirm or change one, the User sees "checked by a person". | Admin, moderator |
 | **Could Not Finish** | A check that stopped. The User sees a plain reason and a Try again button. Never a Verdict. | Error, failed verdict |
+| **Proposal Span** | An original exact model proposal with absolute text offsets, kind and proposed Sensitive Domain; provenance only, not a certified complete assertion. | Normalised fact, approved Claim |
+| **Captured Page** | Actual cleaned text fetched from an eligible Source, with requested/final URLs, explicit publication date or null, and UTC fetch time; no truth or independence judgment. | Search snippet, generated Evidence |
+| **Discovery Acknowledgement** | Explicit request-local acceptance of unresolved review warnings for discovery and retrieval; it changes no saved Claim and grants no approval for judging or a Verdict. | Review resolution, truth approval |
 
 ## Screens (routes)
 
@@ -151,7 +154,7 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 - **Feed vs Live Feed Page**: **Feed** is the stream (backend). **Live Feed Page** is the screen.
 - **Judge**: in v1 this meant Claude's role. Now **Judge** is the Groq LLM step. Claude's role is **Captain**.
 - **Verdict on a Feed Card**: decided 2026-11-20. A Verdict belongs to a Claim, so a Feed Card shows a **Claim Tally**.
-- **Claim Record** and **Content ID** are shared terms above. **Evidence Record / Copy Group** remain defined in the backend UL; frontend integration is pending.
+- **Claim Record** and **Content ID** are shared terms above. **Evidence Record / Copy Group** remain defined in the backend UL; the live passage view is connected, while judging and real reports remain pending.
 - **Icon library** *(open, default lucide-react per the PRD)*: one family only.
 
 ## Live Feed quantity
@@ -196,3 +199,32 @@ are not all citations. Unknown publisher titles stay null. Discovery Page
 identity/title/URL is kept separately. No page capture or second Claim
 Extraction pass is delivered. DuckDuckGo HTML is parked after a real bot
 challenge; it is never treated as successful empty discovery.
+
+## Approved retrieval boundary - 2026-12-01
+
+Shared terminology above covers Proposal Spans, Captured Pages and request-local
+Discovery Acknowledgement. Frontend integration remains pending. No Stances,
+Verdicts, Confidence, reports, editor actions or history are delivered by these
+backend contracts. Architecture stages and Source eligibility remain unchanged.
+
+
+## Live selected-Claim evidence view — 2026-12-02
+
+In live mode the Check Page accepts an Article URL, displays saved Claims and
+lets the User select exactly one Claim for explicit evidence finding. Original
+sentence, preceding context, proposal text and review notes remain visible.
+Discovery Acknowledgement is request-local and never clears warnings or approves
+judging. A warning-free Claim is still unverified. Sensitive Domain alone does
+not require acknowledgement.
+
+The evidence finding result displays real captured passages, publisher links,
+an explicit publication date or missing-date label, and fetch time. Partial,
+empty and failed searches are distinct. It is separate from a Verification
+Report; no Stance, Verdict, Confidence, report ID or independent-source tally is
+created. Sample Data remains illustrative and separate from the live view.
+
+New intended Claim Extraction gets a new UUID v4 request key. Deliberate retry
+after an uncertain save keeps the exact text/key and does not fetch the Article
+again. Source finding uses only returned saved Content/Claim IDs. Screen state
+is in memory; stored Claims remain durable after a screen refresh, but a resume
+screen is a separate Ticket. Shared definitions above remain unchanged.

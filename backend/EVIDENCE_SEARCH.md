@@ -204,3 +204,101 @@ filtering can still yield no_candidates. That is not a Verdict.
 See EVIDENCE_COVERAGE_SPEC.md and its dated validation record. No actual native
 backend live result is claimed from offline fixtures or the assistant's web
 search. The new live self-check creates no Claims and does not judge them.
+
+## Approved request-local discovery acknowledgement - 2026-12-01
+
+acknowledge_review_warnings is a strict boolean, false by default. A flagged
+saved Claim still returns 409 before planning/provider work unless the caller
+explicitly supplies true. An acknowledged result returns the original Claim,
+all warnings and review_warnings_acknowledged=true. This is request-local:
+no flags/text/identity are changed, no review is resolved and no judging/Verdict
+eligibility is granted. Sensitive Domain alone still does not cause 409.
+
+The saved load/grounding/gate and discovery logic are shared Python services.
+POST /api/evidence/retrieve composes them directly, with the same provider/model
+budgets and shared three-request capacity. No self-HTTP calls, fallback or retries.
+Completed queries, diagnostics, coverage note and failed-plan rule/index remain
+available through the retrieval envelope. Capture/passages contracts and limits:
+EVIDENCE_RETRIEVAL.md. Existing no-acknowledgement calls retain their behavior.
+
+
+## Current NewsData Source targeting - 2026-12-02
+
+The measured origin-only result triggered the domain-targeting debt condition.
+NewsData now executes the last/broader validated expression across all ten
+approved domains, in two disjoint five-domain `source_url` batches. Ten results
+per batch, at most two provider requests. A single-query plan uses that query
+for both batches. Deterministic/LLM input validation remains unchanged, including
+the 100-character query limit. NewsAPI and Wikipedia retain their query behavior.
+
+`queries` contains only the executed expression. Each batch adds a diagnostic
+with query_index=0 and optional source_domains listing its requested filter.
+Other providers omit source_domains. Candidate query_indexes refer to queries;
+the same index can occur in two diagnostics with different Source filters.
+Counts remain provider-reported totals, not unique or independent Evidence.
+The existing filtered_urls count combines unsafe/ineligible URLs and missing
+titles; it does not identify the exact rejection rule for each page.
+
+Returned URLs/titles still pass local Source policy and dedup. Source targeting
+is no guarantee of indexing, relevance or policy compliance by the provider.
+No pagination, retry, fallback, new key/package/table/write or extra model call.
+If either batch fails, return technical failure, not a complete empty search or
+partial successful discovery. A future policy outside 1..10 domains is refused
+with source_policy_limit503 before planning/search; review the budget first.
+This section supersedes earlier NewsData broad-first-page wording. See the
+dated Source-targeting spec/validation. Origin exclusion and warning gates stay.
+
+
+## Safe NewsData failure facts - 2026-12-02
+
+provider_unavailable identifies provider work, not Groq planning. Groq429 is
+planner_rate_limited; neither a backend503 alone nor provider_unavailable proves
+a rate limit. After three actual NewsData failures with hidden upstream status,
+NewsData failures now include optional provider_issue: provider=newsdata,
+request_index0or1, source_domains, nullable http_status, and fixed failure_kind
+http_error|error_response|timeout|transport_error|invalid_response. http_status
+is the upstream value when observed, not the backend's status. Unknown stays
+null; no inferred429. HTTP200 JSON errors are 200/error_response. Malformed JSON
+may have unknown status because the provider reader did not return a parsed reply.
+
+This detail appears inside retrieval.discovery without losing the original
+saved Claim. Successful results/other providers omit it. Existing reasons,
+statuses, failed-discovery empty arrays, privacy/access gates and budgets remain.
+No raw upstream body/message/code/header, exception text, URL/key or model draft
+is returned or logged by the diagnostic. No new provider call, retry/fallback,
+domain change or query relaxation. See PROVIDER_DIAGNOSTICS_2026-12-02.md.
+
+
+## Experimental Google News discovery - 2026-12-02
+
+Explicit provider=google_news reuses existing saved IDs/query strategy/warning
+acknowledgement. It is a discovery option, not a new trusted Source. No API key,
+new package or automatic provider fallback. Existing providers stay available.
+Validate the original deterministic/planner queries normally, then execute only
+the last/broader expression. Use existing GOOGLE_NEWS_LANGUAGE/COUNTRY/EDITION
+settings; the500character query ceiling is an application bound.
+
+One RSS query(<=512KiB), accept<=100items/examine first40; retain/resolve at most
+three eligible entries. Google homepage Publisher metadata is only a prefilter.
+For wrappers, rebuild a fixed news.google.com/rss/articles URL from a validated
+opaque ID, one serial HTML read/link(<=1MiB), then one batch resolution POST
+(<=512KiB). No redirects/proxies/CAPTCHA bypass/cache/retry/positional fallback.
+The undocumented wire format can change. Stop on missing/duplicate/unknown IDs,
+malformed protocol or a challenge; no partial discovery presented as complete.
+
+Actual publisher URLs pass the existing shared Source URL fence, now located in
+trusted_sources and re-exported by evidence_search for compatibility. The fence's
+behavior is unchanged. Publisher fetch and every redirect still use Safe Fetcher.
+Optional Candidate discovery_url is the actual Google wrapper page read; it is
+not Evidence. RSS dates/headlines never replace fetched passages or page dates.
+
+For Google, provider_matches is the returned RSS item count, not an index total;
+discovery_pages_examined counts Google page reads, not publisher captures. The
+one executed expression is returned with index0; counts/coverage are bounded and
+do not prove relevance, independence or truth. Caps can omit useful results.
+Google failures retain safe provider_issue with provider=google_news, stage,
+nullable status/request slot and fixed failure_kind. Slots0=feed,1..3=pages,4=batch
+are fixed operations, not a count of requests made. Phase timeout uses discovery
+stage/null slot/status when the exact subrequest is unknown. No raw signatures,
+responses, exception text or credentials exposed by the diagnostic. NewsData's
+existing diagnostic shape remains unchanged. See GOOGLE_NEWS_DISCOVERY_2026-12-02.md.

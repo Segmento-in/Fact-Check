@@ -91,12 +91,22 @@ class TextLocation(StrictModel):
     sentence_end: int
 
 
+class ProposalSpan(StrictModel):
+    quote: str = Field(min_length=1, max_length=20_000)
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+    kind: Literal["claim", "uncertain"]
+    sensitive_domain: Domain | None
+
+
 class ClaimRecord(TextLocation):
     id: str
     claim_text: str
     sensitive_domain: Domain | None
     needs_review: bool
     review_reasons: list[str]
+    proposal_spans: list[ProposalSpan] | None = Field(default=None, max_length=100,
+                                                    exclude_if=lambda spans: spans is None)
 
 
 class SkippedStatement(TextLocation):
@@ -111,12 +121,13 @@ class ClaimExtractionResponse(StrictModel):
     claims: list[ClaimRecord]
     skipped_statements: list[SkippedStatement]
     content_id: str | None = None
+    schema_version: Literal[2] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class SavedClaimsResponse(ClaimExtractionResponse):
     text: str
     model_name: str = Field(min_length=1, max_length=200)
-    schema_version: Literal[1]
+    schema_version: Literal[1, 2]
 
     @model_validator(mode="after")
     def validate_saved_grounding(self):
@@ -137,6 +148,23 @@ class SavedClaimsResponse(ClaimExtractionResponse):
                 raise ValueError("Saved text is not grounded")
             if isinstance(record, ClaimRecord) and record.needs_review != bool(record.review_reasons):
                 raise ValueError("Inconsistent review flags")
+            if isinstance(record, ClaimRecord):
+                if self.schema_version == 1:
+                    if record.proposal_spans is not None:
+                        raise ValueError("Legacy schema cannot contain new provenance")
+                    continue
+                if record.proposal_spans is None:
+                    raise ValueError("Schema 2 requires explicit provenance")
+                if not record.proposal_spans and (record.claim_text != record.original_sentence
+                                                  or "unclassified_text" not in record.review_reasons):
+                    raise ValueError("Missing model proposal provenance")
+                previous_end = record.start
+                for span in sorted(record.proposal_spans, key=lambda item: item.start):
+                    if (not previous_end <= span.start < span.end <= record.end
+                            or self.text[span.start:span.end] != span.quote
+                            or span.quote != span.quote.strip()):
+                        raise ValueError("Saved proposal span is not grounded")
+                    previous_end = span.end
         return self
 
 
@@ -152,7 +180,8 @@ def replay_claims(saved, text):
     saved = checked_saved(saved)
     if saved["text"] != text:
         return failure("idempotency_conflict", "Idempotency-Key already belongs to different Article Text.", 409)
-    data = {k: v for k, v in saved.items() if k not in {"text", "model_name", "schema_version"}}
+    excluded = {"text", "model_name"} | ({"schema_version"} if saved["schema_version"] == 1 else set())
+    data = {k: v for k, v in saved.items() if k not in excluded}
     return JSONResponse(content=data, headers={"Cache-Control": "no-store"})
 
 
@@ -219,7 +248,8 @@ def grounded_records(proposal: Proposal, chunks: list[dict]) -> dict:
     claims, skipped = [], []
     for chunk in chunks:
         original = chunk["text"]
-        covered = bytearray(len(original))
+        # Restoring context does not classify words omitted from model proposals.
+        classified = bytearray(len(original))
 
         def fields_for(quote, offset):
             return {"original_sentence": original,
@@ -229,36 +259,43 @@ def grounded_records(proposal: Proposal, chunks: list[dict]) -> dict:
                     "end": chunk["start"] + offset + len(quote),
                     "sentence_start": chunk["start"], "sentence_end": chunk["end"]}
 
-        def keep_claim(quote, offset, domain, reasons):
+        def keep_claim(quote, offset, domain, reasons, proposal_span=None):
             fields = fields_for(quote, offset)
             for existing in claims:
                 if existing["start"] == fields["start"] and existing["end"] == fields["end"]:
                     existing["review_reasons"] = sorted(set(existing["review_reasons"] + reasons))
                     existing["needs_review"] = bool(existing["review_reasons"])
+                    # ponytail: keep the first non-null tag; agree conflicting-tag representation before automated triage.
+                    if existing["sensitive_domain"] is None:
+                        existing["sensitive_domain"] = domain
+                    if proposal_span is not None:
+                        existing["proposal_spans"].append(proposal_span)
                     return
             claims.append(ClaimRecord(
                 id=f"claim-{len(claims) + 1}", claim_text=quote,
                 sensitive_domain=domain, needs_review=bool(reasons),
-                review_reasons=reasons, **fields,
+                review_reasons=reasons, proposal_spans=[proposal_span] if proposal_span is not None else [], **fields,
             ).model_dump())
 
         for item in by_id[chunk["sentence_id"]].items:
             offset = original.find(item.quote)
             if not item.quote.strip() or item.quote != item.quote.strip() or offset < 0 or original.find(item.quote, offset + 1) >= 0:
                 raise ValueError("Quote must locate one exact source span")
-            if any(covered[offset:offset + len(item.quote)]):
+            if any(classified[offset:offset + len(item.quote)]):
                 raise ValueError("Proposed statements must not overlap")
-            covered[offset:offset + len(item.quote)] = b"\1" * len(item.quote)
+            classified[offset:offset + len(item.quote)] = b"\1" * len(item.quote)
             if item.kind in {"opinion", "joke", "plan", "other"}:
                 skipped.append({**fields_for(item.quote, offset), "text": item.quote, "reason": item.kind})
             else:
+                proposal_span = ProposalSpan(quote=item.quote, start=chunk["start"] + offset,
+                    end=chunk["start"] + offset + len(item.quote), kind=item.kind,
+                    sensitive_domain=item.sensitive_domain).model_dump()
                 reasons = ["ambiguous_statement"] if item.kind == "uncertain" else []
                 if item.claim_text != item.quote:
                     # ponytail: extractive wording only; enable semantic normalisation only after a held-out entity/coreference fence evaluation passes.
                     reasons.append("unsupported_normalisation")
                 quote = item.quote
                 if quote != original:
-                    reasons.append("partial_sentence_context")
                     # Retain the whole sentence if a clipped span loses a polarity/condition cue.
                     cue = r"\b(?:not|no|never|neither|nor|without|unless|except|if|only|allegedly|reportedly)\b|\b\w+n['\u2019]t\b"
                     lost_cues = Counter(m.group().casefold() for m in re.finditer(cue, original, re.I)) - Counter(m.group().casefold() for m in re.finditer(cue, quote, re.I))
@@ -266,13 +303,16 @@ def grounded_records(proposal: Proposal, chunks: list[dict]) -> dict:
                     if lost_cues or quote not in clauses:
                         quote, offset = original, 0
                         reasons.append("context_restored")
-                if re.search(r"\b(?:he|she|it|they|his|her|its|their|this|that|these|those)\b", quote, re.I):
+                    else:
+                        reasons.append("partial_sentence_context")
+                # ponytail: lexical reference cues, not coreference; revisit on held-out missed or falsely flagged references before widening search readiness.
+                if re.search(r"\b(?:my|he|she|it|they|him|them|his|her|hers|its|their|theirs|this|that|these|those)\b", quote, re.I):
                     reasons.append("unresolved_reference")
-                keep_claim(quote, offset, item.sensitive_domain, reasons)
-        if any(not all(covered[m.start():m.end()]) and m.group().casefold() not in {"and", "but", "also"}
+                keep_claim(quote, offset, item.sensitive_domain, reasons, proposal_span)
+        if any(not all(classified[m.start():m.end()]) and m.group().casefold() not in {"and", "but", "also"}
                for m in re.finditer(r"[^\W_]+", original)):
             keep_claim(original, 0, None, ["unclassified_text"])
-    return {"status": "ok", "reason": None,
+    return {"status": "ok", "reason": None, "schema_version": 2,
             "message": "Claims extracted. They have not been fact-checked.",
             "claims": claims, "skipped_statements": skipped}
 

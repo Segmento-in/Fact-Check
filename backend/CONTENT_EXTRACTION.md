@@ -188,3 +188,40 @@ make the initial bulk implementation a strict TDD exercise.
 Deliberate limits and revisit triggers are tracked in [PONYTAIL_DEBT.md](PONYTAIL_DEBT.md).
 The diff was reviewed for correctness, resource lifetimes, logging privacy,
 test coupling and unnecessary abstractions before publishing the follow-up.
+
+## Measured poll-widget boundary correction - 2026-12-01
+
+The User supplied the actual TOI article HTML (articleshow/136286414.cms).
+The minimized article-plus-widget DOM reproduces the leaked activity counter
+through POST /api/content/extract. Native trafilatura prune_xpath excludes the
+interactive component identified by its timeline_pollWrapper_as class token.
+No story/number/phrase blacklist, dependency or browser bypass is added. A separate
+fixture preserves genuine reported poll results (63%, 27%, 1200 adults).
+This measured component rule is not complete widget detection; revisit if its
+DOM marker changes or captured widgets survive. Previously saved Content is not
+rewritten. Capture reuses the same text cleaner with optional declared metadata;
+ordinary Article extraction does not gain that metadata work by default.
+
+## Measured HT biography and related-link correction - 2026-12-01
+
+The User's live capture returned the separate author biography and an inline
+related-story promotion. Their supplied 476781-byte HT HTML was read directly;
+the measured components are retained in a 19977-byte source-derived fixture.
+Two independent public HTTP reds preceded their two small pruning corrections.
+
+The author section must match both the aboutAuthorSlider class token and
+aria-label="About the Author". The related promotion must be a content-class
+paragraph with only one child (a backlink-class anchor carrying Manual link-type
+metadata) and exactly one non-empty direct text node, labelled Also read:.
+Trailing reported text or additional child content prevents that rule matching.
+The article-body parent is never removed. No headline/URL/name/number blacklist,
+paragraph-length cutoff, LLM cleanup, dependency or custom HTML parser is added.
+
+Native trafilatura pruning is shared by Content extraction and eligible capture.
+Controls retain genuine first-person reporting, normal links, quoted reading
+recommendations, names, numbers, dates, negation and surrounding reporting.
+The complete supplied page additionally retains its headline, quoted reporting,
+explicit publication date and canonical URL. These are measured DOM signatures,
+not complete boilerplate detection: revisit when markers change or contamination
+survives. Existing saved Content/Claims are never silently rewritten.
+Actual isolated proof and limits: HT_BOUNDARIES_VALIDATION_2026-12-01.md.

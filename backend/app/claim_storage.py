@@ -94,7 +94,7 @@ class ClaimStore:
         # ponytail: Claim Records remain JSON, indexed only by Content; add typed columns when an approved query needs fields inside a Claim Record.
         content = {"text": text, "result_json": json.dumps(metadata, ensure_ascii=False),
                    "claim_count": len(data["claims"]), "model_name": self.config.GROQ_CLAIM_MODEL,
-                   "schema_version": 1, "$permissions": []}
+                   "schema_version": 2, "$permissions": []}
         operations = [{"action": "create", "databaseId": self.config.APPWRITE_DATABASE_ID,
                        "tableId": CONTENT_TABLE, "rowId": content_id, "data": content}]
         operations += [{"action": "create", "databaseId": self.config.APPWRITE_DATABASE_ID,
@@ -135,7 +135,7 @@ class ClaimStore:
         try:
             if (type(row["claim_count"]) is not int or not 0 <= row["claim_count"] <= 99
                     or row["$id"] != content_id or row["$permissions"] != []
-                    or row["schema_version"] != 1 or type(row["schema_version"]) is not int
+                    or row["schema_version"] not in (1, 2) or type(row["schema_version"]) is not int
                     or len(result["rows"]) != row["claim_count"] or result["total"] != row["claim_count"]):
                 raise ValueError()
             records = []

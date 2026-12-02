@@ -28,7 +28,7 @@ async def test_generic_context_reports_rule_without_exposing_rejected_plan(plann
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("queries,rule,index", [
-    ([["Shamsher’s sons, Mehtab and Faiz", "weddings"]], "anchor_too_many_tokens", 0),
+    ([["Shamsher’s sons, Mehtab and Faiz", "weddings"]], None, None),
     ([["Mehtab", "Mehtab"]], "too_few_distinct_anchors", 0),
     ([["around", "five months ago"]], "generic_query", 0),
     ([["Mehtab", "weddings", "Faiz"], ["Mehtab", "Faiz"]],
@@ -40,7 +40,12 @@ async def test_each_shape_failure_identifies_rule_and_query_without_search(plann
     planner["plan"] = plan_for(CLAIM, queries)
     response = await search({**request, "provider": "newsdata", "query_strategy": "llm"})
     assert response.status_code == 502
-    assert response.json()["planner_issue"] == {"rule": rule, "query_index": index}
+    if rule is None:
+        # An overlong phrase is not offered; an unknown choice is malformed.
+        assert response.json()["reason"] == "planner_invalid_response"
+        assert "planner_issue" not in response.json()
+    else:
+        assert response.json()["planner_issue"] == {"rule": rule, "query_index": index}
     assert response.json()["status"] == "could_not_finish" and response.json()["queries"] == []
     assert response.headers["cache-control"] == "no-store"
     assert len(planner["plans"]) == 1 and planner["newsdata_calls"] == []
@@ -52,8 +57,7 @@ async def test_exact_live_claim_accepts_grounded_name_and_event_with_curly_apost
     planner["plan"] = plan_for(CLAIM, [["Shamsher’s", "weddings", "Mehtab", "Faiz"], ["Shamsher’s", "weddings"]])
     response = await search({**request, "provider": "newsdata", "query_strategy": "llm"})
     assert response.status_code == 200
-    assert response.json()["queries"] == [
-        '"Shamsher’s" AND "weddings" AND "Mehtab" AND "Faiz"', '"Shamsher’s" AND "weddings"']
+    assert response.json()["queries"] == ['"Shamsher\u2019s" AND "weddings"']
     assert response.json()["claim"]["claim_text"] == CLAIM
     assert "planner_issue" not in response.json()
     assert len(planner["plans"]) == 1 and len(planner["newsdata_calls"]) == 2

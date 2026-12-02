@@ -232,7 +232,7 @@ async def test_corrupt_saved_claims_never_bypass_grounding_or_return_server_erro
 
     def corrupt(table, row):
         if table == "fact_checker_content" and damage == "future_schema":
-            row["schema_version"] = 2
+            row["schema_version"] = 3
         if table == "fact_checker_claims":
             if damage == "bad_json":
                 row["record_json"] = "{broken"

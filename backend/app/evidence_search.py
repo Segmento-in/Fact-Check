@@ -3,7 +3,7 @@ import asyncio
 import json
 import re
 from typing import Literal
-from urllib.parse import unquote, urlsplit, urlunsplit
+from urllib.parse import unquote, urlsplit
 
 import httpx
 from fastapi import APIRouter, Request
@@ -16,7 +16,8 @@ from app.claim_extraction import ClaimRecord, StrictModel, checked_saved, is_loc
 from app.claim_storage import ClaimStore, StorageError
 from app.config import Settings
 from app.evidence_query import QUERY_CHAR_LIMITS, TOKEN_PATTERN, PlanError, planned_queries
-from app.trusted_sources import TRUSTED_SOURCES
+from app.trusted_sources import TRUSTED_SOURCES, candidate_url
+from app.evidence_google_news import GoogleDiscoveryError, GoogleProviderIssue, google_candidates
 
 # ponytail: three requests per process, no shared quota or search cache; revisit before public/multi-replica access or measured repeated-search quota pressure.
 _search_slots = asyncio.Semaphore(3)
@@ -25,19 +26,24 @@ _wikipedia_slot = asyncio.Semaphore(1)
 
 
 class SearchRoute(APIRoute):
+    validation_message = "Supply saved Content ID, Claim ID, a supported provider and query strategy."
+    @staticmethod
+    def failure(*args, **kwargs):
+        return failed(*args, **kwargs)
+
     def get_route_handler(self):
         handler = super().get_route_handler()
 
         async def bounded(request):
             if not is_local_request(request):
-                return failed("local_only", "Evidence discovery is available only on the local development backend.", 403)
+                return self.failure("local_only", "Evidence discovery is available only on the local development backend.", 403)
             if _search_slots.locked():
-                return failed("busy", "Evidence discovery is busy. Try again shortly.", 503)
+                return self.failure("busy", "Evidence discovery is busy. Try again shortly.", 503)
             await _search_slots.acquire()
             try:
                 return await handler(request)
             except RequestValidationError:
-                return failed("invalid_request", "Supply saved Content ID, Claim ID, a supported provider and query strategy.", 422)
+                return self.failure("invalid_request", self.validation_message, 422)
             finally:
                 _search_slots.release()
         return bounded
@@ -47,7 +53,7 @@ router = APIRouter(prefix="/api/evidence", tags=["Evidence discovery"], route_cl
 NEWSAPI_URL = "https://newsapi.org/v2/everything"
 NEWSDATA_URL = "https://newsdata.io/api/2/news"
 WIKIPEDIA_URL = "https://en.wikipedia.org/w/api.php"
-SearchProvider = Literal["newsapi", "wikipedia", "newsdata"]
+SearchProvider = Literal["newsapi", "wikipedia", "newsdata", "google_news"]
 
 
 class ProviderError(Exception):
@@ -55,9 +61,13 @@ class ProviderError(Exception):
         self.reason = reason
 
 
-class SearchRequest(StrictModel):
+class SavedClaimRequest(StrictModel):
     content_id: str = Field(min_length=32, max_length=32, pattern=r"^[0-9a-f]{32}$")
     claim_id: str = Field(min_length=32, max_length=32, pattern=r"^[0-9a-f]{32}$")
+    acknowledge_review_warnings: bool = False
+
+
+class SearchRequest(SavedClaimRequest):
     provider: SearchProvider
     query_strategy: Literal["deterministic", "llm"] = "deterministic"
 
@@ -73,6 +83,7 @@ class CandidatePage(StrictModel):
     title: str | None
     source_domain: str
     query_indexes: list[int]
+    discovery_url: str | None = Field(default=None, max_length=2048, exclude_if=lambda value: value is None)
     discovery_pages: list[DiscoveryPage] = Field(default_factory=list, exclude_if=lambda pages: not pages)
 
 
@@ -123,12 +134,21 @@ class SearchDiagnostic(StrictModel):
     filtered_urls: int = 0
     duplicate_urls: int = 0
     retained_urls: int = 0
+    source_domains: list[str] | None = Field(default=None, max_length=5, exclude_if=lambda domains: domains is None)
 
 
 class PlannerIssue(StrictModel):
     rule: Literal["anchor_too_many_tokens", "too_few_distinct_anchors", "generic_query",
                   "generic_context", "broader_query_drops_roles_or_adds_anchors"]
     query_index: int = Field(ge=0, le=1)
+
+
+class ProviderIssue(StrictModel):
+    provider: Literal["newsdata"] = "newsdata"
+    request_index: int = Field(ge=0, le=1)
+    source_domains: list[str] = Field(min_length=1, max_length=5)
+    http_status: int | None = Field(default=None, ge=100, le=599)
+    failure_kind: Literal["http_error", "error_response", "timeout", "transport_error", "invalid_response"]
 
 
 class SearchResponse(StrictModel):
@@ -145,6 +165,8 @@ class SearchResponse(StrictModel):
     diagnostics: list[SearchDiagnostic] = Field(default_factory=list)
     coverage_note: str | None = Field(default=None, exclude_if=lambda value: value is None)
     planner_issue: PlannerIssue | None = Field(default=None, exclude_if=lambda value: value is None)
+    provider_issue: ProviderIssue | GoogleProviderIssue | None = Field(default=None, exclude_if=lambda value: value is None)
+    review_warnings_acknowledged: bool = Field(default=False, exclude_if=lambda value: not value)
 
 
 def failed(reason, message, status_code, **context):
@@ -153,24 +175,6 @@ def failed(reason, message, status_code, **context):
                                                reason=reason, message=message, **context).model_dump())
 
 
-def candidate_url(value):
-    if not isinstance(value, str) or any(c.isspace() or ord(c) <= 32 or ord(c) == 127 for c in value) or "\\" in value:
-        return None
-    try:
-        parts = urlsplit(value)
-        if (parts.scheme != "https" or parts.username is not None or parts.password is not None
-                or parts.port not in (None, 443) or parts.path in ("", "/")):
-            return None
-        host = parts.hostname or ""
-        if len(host) > 253 or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", host):
-            return None
-        domain = next((source.domain for source in TRUSTED_SOURCES
-                       if host == source.domain or host.endswith("." + source.domain)), None)
-        if domain is None:
-            return None
-        return urlunsplit(("https", host, parts.path, parts.query, "")), domain
-    except ValueError:
-        return None
 
 
 async def provider_json(client, url, params, headers):
@@ -266,13 +270,9 @@ async def wikipedia_candidates(client, queries, diagnostics):
     return candidates
 
 
-@router.post("/search", response_model=SearchResponse,
-             summary="Search Candidate Pages for one saved Claim",
-             responses={code: {"model": SearchResponse} for code in (403, 404, 409, 422, 502, 503, 504)})
-async def search_evidence(body: SearchRequest, request: Request):
-    config = Settings()
-    if not config.EVIDENCE_SEARCH_ENABLED or not config.CLAIM_STORAGE_ENABLED:
-        return failed("search_disabled", "Local/dev Evidence discovery is not enabled.", 503)
+async def load_saved_claim(body, config):
+    if not config.CLAIM_STORAGE_ENABLED:
+        return failed("storage_disabled", "Local/dev Claim storage is not enabled.", 503)
     try:
         saved = await ClaimStore(config).read(body.content_id)
         if saved is None:
@@ -283,13 +283,25 @@ async def search_evidence(body: SearchRequest, request: Request):
     claim = next((claim for claim in saved["claims"] if claim["id"] == body.claim_id), None)
     if claim is None:
         return failed("claim_not_found", "Claim was not found in this saved Content.", 404)
-    if claim["needs_review"]:
+    if claim["needs_review"] and not body.acknowledge_review_warnings:
         return failed("claim_needs_review", "Review this Claim before searching. Original wording and flags are retained.", 409,
-                      content_id=body.content_id, claim=claim, provider=body.provider)
+                      content_id=body.content_id, claim=claim, provider=getattr(body, "provider", None))
+    return saved, claim
+
+
+async def discover_saved_claim(body, config, loaded=None):
+    if not config.EVIDENCE_SEARCH_ENABLED or not config.CLAIM_STORAGE_ENABLED:
+        return failed("search_disabled", "Local/dev Evidence discovery is not enabled.", 503)
+    loaded = loaded if loaded is not None else await load_saved_claim(body, config)
+    if isinstance(loaded, JSONResponse):
+        return loaded
+    _, claim = loaded
     if body.provider == "newsapi" and (not config.NEWSAPI_API_KEY or not config.NEWSAPI_API_KEY.get_secret_value().strip()):
         return failed("provider_not_configured", "NewsAPI search is not configured.", 503)
     if body.provider == "newsdata" and (not config.NEWSDATA_API_KEY or not config.NEWSDATA_API_KEY.get_secret_value().strip()):
         return failed("provider_not_configured", "NewsData search is not configured.", 503)
+    if body.provider == "newsdata" and not 1 <= len(TRUSTED_SOURCES) <= 10:
+        return failed("source_policy_limit", "Source policy exceeds the bounded NewsData search scope.", 503)
     if body.query_strategy == "llm":
         try:
             queries = await planned_queries(config, claim["claim_text"], body.provider)
@@ -316,11 +328,16 @@ async def search_evidence(body: SearchRequest, request: Request):
     # ponytail: one NewsAPI page per query, at most 40 candidates, no persistence or Copy Groups; revisit after live coverage evaluation or before resumable page capture needs saved search provenance.
     candidates = {}
     diagnostics = []
+    provider_issue = None
     try:
         async with asyncio.timeout(config.EVIDENCE_SEARCH_TIMEOUT_SECONDS):
             async with httpx.AsyncClient(timeout=config.EVIDENCE_SEARCH_TIMEOUT_SECONDS,
                                        trust_env=False, follow_redirects=False) as client:
-                if body.provider == "wikipedia":
+                if body.provider == "google_news":
+                    queries = queries[-1:]
+                    candidates, diagnostic = await google_candidates(client, queries[0], config)
+                    diagnostics.append(SearchDiagnostic(**diagnostic))
+                elif body.provider == "wikipedia":
                     if _wikipedia_slot.locked():
                         return failed("busy", "Wikipedia discovery is busy. Try again shortly.", 503)
                     await _wikipedia_slot.acquire()
@@ -329,21 +346,33 @@ async def search_evidence(body: SearchRequest, request: Request):
                     finally:
                         _wikipedia_slot.release()
                 else:
-                    for index, query in enumerate(queries):
+                    searches = [(index, query, None) for index, query in enumerate(queries)]
+                    if body.provider == "newsdata":
+                        queries = queries[-1:]
+                        searches = [(0, queries[0], [source.domain for source in TRUSTED_SOURCES[start:start + 5]])
+                                    for start in range(0, len(TRUSTED_SOURCES), 5)]
+                    for index, query, source_domains in searches:
                         if body.provider == "newsapi":
                             data = await provider_json(client, NEWSAPI_URL, {
                                 "q": query, "domains": ",".join(source.domain for source in TRUSTED_SOURCES),
                                 "language": "en", "sortBy": "relevancy", "pageSize": 20, "page": 1,
                             }, {"X-Api-Key": config.NEWSAPI_API_KEY.get_secret_value()})
                         else:
-                            # ponytail: first 10 broad NewsData matches/query, no pagination or domain batches; revisit after measured approved-page recall misses before widening quota.
+                            provider_issue = ProviderIssue(request_index=len(diagnostics), source_domains=source_domains,
+                                                           failure_kind="transport_error")
+                            # ponytail: broader query, two groups of five Sources, ten results/group; revisit after measured approved-page misses or before Source policy grows beyond ten domains, without silently widening quota.
                             data = await provider_json(client, NEWSDATA_URL, {
                                 "q": query, "language": "en", "size": 10, "sort": "relevancy",
+                                "source_url": ",".join(source_domains),
                                 "exclude_field": "content", "apikey": config.NEWSDATA_API_KEY.get_secret_value(),
                             }, {})
+                            provider_issue.http_status = 200
                         if isinstance(data, dict) and data.get("status") == "error":
                             reason = "provider_rate_limited" if data.get("code") in ("rateLimited", "apiKeyExhausted", "RateLimitExceeded", "CreditsExceeded") else "provider_unavailable"
-                            return failed(reason, "Search provider could not finish. Try again later.", 503)
+                            if provider_issue:
+                                provider_issue.failure_kind = "error_response"
+                            return failed(reason, "Search provider could not finish. Try again later.", 503,
+                                          provider_issue=provider_issue)
                         if body.provider == "newsapi":
                             page = NewsReply.model_validate(data)
                             total, items = page.totalResults, page.articles
@@ -352,7 +381,7 @@ async def search_evidence(body: SearchRequest, request: Request):
                             total, items = page.total_results, page.results
                         if total < len(items):
                             raise ValueError()
-                        diagnostic = SearchDiagnostic(query_index=index, provider_matches=total)
+                        diagnostic = SearchDiagnostic(query_index=index, provider_matches=total, source_domains=source_domains)
                         diagnostics.append(diagnostic)
                         for item in items:
                             diagnostic.urls_examined += 1
@@ -368,26 +397,51 @@ async def search_evidence(body: SearchRequest, request: Request):
                                 diagnostic.duplicate_urls += 1
                             if index not in candidates[url]["query_indexes"]:
                                 candidates[url]["query_indexes"].append(index)
+    except GoogleDiscoveryError as error:
+        return failed(error.reason, "Google News discovery could not finish. See provider_issue; no automatic retry was made.",
+                      error.status_code, provider="google_news", query_strategy=body.query_strategy, provider_issue=error.issue)
     except ProviderError as error:
         return failed(error.reason, "Search provider could not finish. Try again later.", 503)
     except (TimeoutError, httpx.TimeoutException):
-        return failed("provider_timeout", "Search provider took too long. Try again.", 504)
+        if body.provider == "google_news":
+            provider_issue = GoogleProviderIssue(stage="discovery", failure_kind="timeout")
+        if provider_issue:
+            provider_issue.failure_kind = "timeout"
+        return failed("provider_timeout", "Search provider took too long. Try again.", 504, provider_issue=provider_issue)
     except httpx.HTTPStatusError as error:
         status = error.response.status_code
         reason = "provider_rate_limited" if status == 429 else "provider_denied" if status in (401, 403) else "provider_unavailable"
-        return failed(reason, "Search provider could not finish. Try again later.", 503)
+        if provider_issue:
+            provider_issue.http_status = status if 100 <= status <= 599 else None
+            provider_issue.failure_kind = "http_error"
+        return failed(reason, "Search provider could not finish. Try again later.", 503, provider_issue=provider_issue)
     except httpx.HTTPError:
-        return failed("provider_unavailable", "Search provider could not finish. Try again later.", 503)
+        return failed("provider_unavailable", "Search provider could not finish. Try again later.", 503, provider_issue=provider_issue)
     except (ValueError, TypeError, KeyError, RecursionError):
-        return failed("provider_invalid_response", "Search provider returned an unusable reply.", 502)
-    return JSONResponse(headers={"Cache-Control": "no-store"}, content=SearchResponse(
+        if provider_issue:
+            provider_issue.failure_kind = "invalid_response"
+        return failed("provider_invalid_response", "Search provider returned an unusable reply.", 502, provider_issue=provider_issue)
+    return SearchResponse(
         status="ok", outcome="candidates_found" if candidates else "no_candidates", reason=None,
         message=("Candidate Pages only. Pages have not been fetched or checked." if candidates else
-                 "No Candidate Pages retained from this bounded search. Evidence may still exist."),
+                 "No Candidate Pages retained from this bounded search. Evidence may still exist.")
+                + (" Review warnings remain unresolved; discovery is not approval." if claim["needs_review"] else ""),
         content_id=body.content_id, claim=claim, provider=body.provider,
         queries=queries, candidates=list(candidates.values()), query_strategy=body.query_strategy, diagnostics=diagnostics,
         coverage_note={
+            "google_news": "Experimental Google News RSS discovery with undocumented link resolution. One broader query, first 40 RSS items examined, up to three Google links resolved. The match count is returned feed items, not total indexed matches. Missing or filtered results do not prove Evidence is absent; Google headlines are not Evidence.",
             "newsapi": "NewsAPI's free Developer plan has a 24-hour article delay. Coverage and first-page limits can omit relevant pages. Empty results are not proof that Evidence is absent.",
-            "newsdata": "NewsData's free plan has a 12-hour article delay. Broad first-page results are filtered to approved Sources. Empty results are not proof that Evidence is absent.",
+            "newsdata": "NewsData's free plan has a 12-hour article delay. The broader validated query targets approved Sources in two groups of five, examining at most ten results per group. Index coverage and first-page limits can omit relevant pages. Returned URLs are checked locally. Empty results are not proof that Evidence is absent.",
         }.get(body.provider),
-    ).model_dump())
+        review_warnings_acknowledged=claim["needs_review"] and body.acknowledge_review_warnings,
+    )
+
+
+@router.post("/search", response_model=SearchResponse,
+             summary="Search Candidate Pages for one saved Claim",
+             responses={code: {"model": SearchResponse} for code in (403, 404, 409, 422, 502, 503, 504)})
+async def search_evidence(body: SearchRequest, request: Request):
+    data = await discover_saved_claim(body, Settings())
+    if isinstance(data, JSONResponse):
+        return data
+    return JSONResponse(headers={"Cache-Control": "no-store"}, content=data.model_dump())

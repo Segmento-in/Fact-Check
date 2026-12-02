@@ -45,20 +45,22 @@ async def test_newsdata_searches_with_existing_key_and_keeps_only_approved_origi
     assert response.status_code == 200
     body = response.json()
     assert body["provider"] == "newsdata" and body["outcome"] == "candidates_found"
-    assert body["queries"] == ['"Mehtab" AND "weddings" AND "Faiz"', '"Mehtab" AND "weddings"']
+    assert body["queries"] == ['"Mehtab" AND "weddings"']
     assert body["candidates"] == [{"url": "https://timesofindia.indiatimes.com/city/meerut/fixture",
-        "title": "Offline regional page", "source_domain": "timesofindia.indiatimes.com", "query_indexes": [0, 1]}]
+        "title": "Offline regional page", "source_domain": "timesofindia.indiatimes.com", "query_indexes": [0]}]
     assert body["diagnostics"] == [
         {"query_index": 0, "provider_matches": 2, "discovery_pages_examined": 0, "urls_examined": 2,
-         "filtered_urls": 1, "duplicate_urls": 0, "retained_urls": 1},
-        {"query_index": 1, "provider_matches": 2, "discovery_pages_examined": 0, "urls_examined": 2,
-         "filtered_urls": 1, "duplicate_urls": 1, "retained_urls": 0},
+         "filtered_urls": 1, "duplicate_urls": 0, "retained_urls": 1,
+         "source_domains": ["apnews.com", "reuters.com", "fec.gov", "nist.gov", "arxiv.org"]},
+        {"query_index": 0, "provider_matches": 2, "discovery_pages_examined": 0, "urls_examined": 2,
+         "filtered_urls": 1, "duplicate_urls": 1, "retained_urls": 0,
+         "source_domains": ["github.com", "arstechnica.com", "factcheck.org", "timesofindia.indiatimes.com", "hindustantimes.com"]},
     ]
     assert len(planner["plans"]) == 1 and len(planner["newsdata_calls"]) == 2
     assert planner["searches"] == []
-    assert [call.url.params["q"] for call in planner["newsdata_calls"]] == body["queries"]
+    assert [call.url.params["q"] for call in planner["newsdata_calls"]] == body["queries"] * 2
     assert all(call.url.params["size"] == "10" and "page" not in call.url.params
-        and "country" not in call.url.params and "source_url" not in call.url.params for call in planner["newsdata_calls"])
+        and "country" not in call.url.params and "source_url" in call.url.params for call in planner["newsdata_calls"])
 
 
 @pytest.mark.asyncio
@@ -128,7 +130,7 @@ async def test_newsdata_failures_do_not_leak_query_authentication_or_private_bod
 
 
 @pytest.mark.asyncio
-async def test_newsdata_second_query_failure_discards_partial_candidates(planner):
+async def test_newsdata_second_source_batch_failure_discards_partial_candidates(planner):
     request = await saved_text(planner, WEDDING_CLAIM)
     planner["plan"] = plan_for(WEDDING_CLAIM, [["Mehtab", "weddings", "Faiz"], ["Mehtab", "weddings"]])
 

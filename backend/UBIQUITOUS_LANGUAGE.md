@@ -22,7 +22,7 @@ Status: **v3.2** (2026-11-30). Split from the single v1 file and rebuilt from th
 | **Search Anchor** | A short exact span of a saved Claim used in a Search Query; never an added fact or Evidence. | Added keyword, proof |
 | **Search Plan** | Up to two code-validated Search Queries proposed for one saved Claim; never a Claim rewrite or Evidence. | Research result, proof, Verdict |
 | **Candidate Page** | A page URL returned by a discovery provider and retained under the Trusted Source policy; not fetched or accepted as Evidence yet. | Evidence, proof, search snippet |
-| **Evidence** | A passage fetched from a real page of a Source, kept with its link, the page date and the date we fetched it. Never hand-written, seeded or recalled from an LLM's memory. | Proof (code and data), data, reference, snippet from memory |
+| **Evidence** | A passage fetched from a real page of a Source, kept with its link, an explicit page date or null, and UTC fetch time. Never hand-written, seeded or recalled from an LLM's memory. | Proof (code and data), data, reference, snippet from memory |
 | **Stance** | How one piece of Evidence relates to a Claim: supports, opposes, supports only part, or says nothing. | Side, direction, refutes, neutral |
 | **Judge** | The Groq LLM step that gives a Stance and an exact quote for each passage. It never picks the Verdict. | LLM judge, verdict model, validator |
 | **Verdict** | The final label on a Claim, set by our code from the Stances. Four kinds: Supported, Refuted, Mixed, Not Enough Evidence. The User sees plain words, never these names. | Result, answer, fact-or-hype |
@@ -36,6 +36,9 @@ Status: **v3.2** (2026-11-30). Split from the single v1 file and rebuilt from th
 | **Triage** | An internal priority (High, Medium, Low) that sorts the editor queue. The User never sees it. | Risk score, severity |
 | **Editor** | A person who reviews risky Claims. After they confirm or change one, the User sees "checked by a person". | Admin, moderator |
 | **Could Not Finish** | A check that stopped. The User sees a plain reason and a Try again button. Never a Verdict. | Error, failed verdict |
+| **Proposal Span** | An original exact model proposal with absolute text offsets, kind and proposed Sensitive Domain; provenance only, not a certified complete assertion. | Normalised fact, approved Claim |
+| **Captured Page** | Actual cleaned text fetched from an eligible Source, with requested/final URLs, explicit publication date or null, and UTC fetch time; no truth or independence judgment. | Search snippet, generated Evidence |
+| **Discovery Acknowledgement** | Explicit request-local acceptance of unresolved review warnings for discovery and retrieval; it changes no saved Claim and grants no approval for judging or a Verdict. | Review resolution, truth approval |
 
 ## The six stages (Verification Pipeline)
 
@@ -277,3 +280,111 @@ are not all citations. Unknown publisher titles stay null. Discovery Page
 identity/title/URL is kept separately. No page capture or second Claim
 Extraction pass is delivered. DuckDuckGo HTML is parked after a real bot
 challenge; it is never treated as successful empty discovery.
+
+
+## Claim-reference warning boundary - 2026-12-01
+
+New Claim Extraction also checks the exact personal-reference cues `my`, `him`,
+`them`, `hers` and `theirs`. A match adds `unresolved_reference`; wording and
+context stay exact. This lexical warning is not a truth judgment or certified
+coreference resolution. Unflagged text is not guaranteed self-contained.
+Existing saved schema-1 Claim Records retain original flags on read/replay;
+the search readiness gate is unchanged. Shared term definitions are unchanged.
+
+## Claim restoration warning meanings - 2026-12-01
+
+For new Claim Records, `partial_sentence_context` describes a returned partial
+source span; `context_restored` records expansion to the full original sentence.
+`unclassified_text` describes words not classified by the original model
+proposals, even if retained by restoration. These meanings do not certify
+context sufficiency or remove review blocking. Historical schema-1 records keep
+their original reasons on read/replay. Shared definitions remain unchanged.
+
+Exact same-span merging retains an available non-null Sensitive Domain when
+the previous tag was empty. Conflicting non-null tags remain a separate decision
+before automated triage; no new priority or multi-tag representation is assumed.
+
+## Approved retrieval boundary - 2026-12-01
+
+Shared terminology above covers Proposal Spans, Captured Pages and request-local
+Discovery Acknowledgement. Frontend integration remains pending. No Stances,
+Verdicts, Confidence, reports, editor actions or history are delivered by these
+backend contracts. Architecture stages and Source eligibility remain unchanged.
+
+New successful extraction/storage uses schema 2 with exact original proposal
+spans. Schema-1 reads and committed retries retain their historical shape and
+warnings; no backfill. Classification fallback has an explicit empty span list.
+The 409 gate remains the default. Explicit acknowledgement permits this request's
+discovery/passages/retrieval and returns all saved warnings unchanged.
+
+Capture uses approved HTTPS policy before every DNS/redirect, existing held
+workers and bounds. Publication/canonical metadata are declarations, not proof;
+canonical links are not followed. A measured interactive TOI poll DOM component
+is pruned while reported poll prose/numbers remain.
+
+Passages are exact one/two-sentence windows with cleaned-page offsets, at most
+three overall. English lexical ranking is a baseline, not semantic entailment
+or measured relevance. Copy Groups currently use only identical cleaned text or
+identical final URLs; other copying and all independence remain unproven.
+Known origin URLs and identical saved Content are excluded; unknown origin is
+explicit. Retrieval captures at most three pages serially within 60 seconds,
+retains completed pages on partial failure and makes no Evidence database writes.
+See EVIDENCE_RETRIEVAL.md and the dated validation record for current delivery
+versus native/live verification status. Earlier pending notes are historical.
+
+## Article Text component boundary - 2026-12-01
+
+The author's separate biography component is excluded from Article Text; it is
+distinct from an article byline or a reported first-person account. A measured
+standalone related-link promotion is excluded while ordinary/reporting links
+remain. This implements the existing Article Text meaning without changing any
+shared definition. Fresh Captured Pages use the same boundary; saved Content
+and historical Claims are not rewritten. Passage offsets refer to the actual
+newly cleaned page, never a cached offset from a previous capture.
+
+## Query Planner boundary update - 2026-12-02
+
+The broader second Search Query may shorten its event/context anchor by dropping
+only one of three trailing occurrence phrases; the identifying anchor remains
+unchanged. These are exact grounded Search Anchors, never a Claim Normalisation.
+Discovery Acknowledgement still does not approve judging. Shared definitions
+are unchanged and must match the frontend glossary.
+
+
+## Source-targeted discovery boundary - 2026-12-02
+
+NewsData uses one executed broader Search Query across two approved-domain
+groups. source_domains describes the requested Source filter, not an indexed
+Source guarantee, Candidate Page, Evidence or independent corroboration. Existing
+shared definitions are unchanged; discovery acknowledgement never permits judging.
+
+
+## Discovery failure distinction - 2026-12-02
+
+A failed Query Planner is separate from a provider failure. NewsData's safe
+failure detail describes observed technical facts, never Evidence, Claim truth
+or judging approval. Shared domain definitions are unchanged.
+
+
+## Google discovery boundary - 2026-12-02
+
+Google News is a discovery provider as well as an existing Feed; it is not added
+to the Trusted Source List. A resolved Candidate Page has a real approved
+publisher URL; its optional discovery_url records the Google page read. Publisher
+homepage hints/headlines are not Evidence. Shared term definitions are unchanged.
+
+
+## Numbered Search Anchor selection boundary — 2026-12-02
+
+A Search Anchor retains its existing meaning: a short exact saved-Claim span.
+Request-local phrase IDs let the Query Planner choose prevalidated spans without
+inventing offsets. They are never durable Claim IDs or Evidence IDs. The Search
+Plan remains code-validated discovery only. Shared definitions are unchanged.
+
+
+## Google Search Plan cardinality — 2026-12-02
+
+A Google Search Plan contains one broad Search Query, matching the existing
+single RSS-query budget. Other providers may still propose up to two queries.
+Exact Search Anchors, saved Claim Records, discovery acknowledgement and all
+shared definitions retain their existing meanings. No judging approval is added.

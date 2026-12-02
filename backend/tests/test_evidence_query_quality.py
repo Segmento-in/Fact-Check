@@ -14,9 +14,8 @@ WEDDING_CLAIM = (
 
 def plan_for(text, queries):
     """Proposed external model reply. Expected API expressions stay literal."""
-    return {"queries": [{"anchors": [
-        {"start": text.index(quote), "end": text.index(quote) + len(quote)} for quote in query
-    ]} for query in queries]}
+    assert all(quote in text for query in queries for quote in query)
+    return {"queries": [{"anchors": query} for query in queries]}
 
 
 @pytest.mark.asyncio
@@ -28,7 +27,7 @@ async def test_observed_long_quoted_family_descriptions_are_not_sent_to_search(p
     ])
     response = await search({**request, "query_strategy": "llm"})
     assert response.status_code == 502
-    assert response.json()["reason"] == "planner_weak_query"
+    assert response.json()["reason"] == "planner_invalid_response"
     assert response.json()["status"] == "could_not_finish"
     assert response.json()["queries"] == [] and response.json()["candidates"] == []
     assert len(planner["plans"]) == 1 and planner["searches"] == []

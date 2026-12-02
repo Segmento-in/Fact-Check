@@ -205,3 +205,19 @@ the same Content/Claim IDs. Appwrite metadata queries independently found one
 Content row and one linked Claim row for this extraction. Detailed output and
 limits: CLAIM_STORAGE_VALIDATION_2026-11-29.md. Local/dev storage Ticket complete;
 Evidence Retrieval and public deployment remain outside this slice.
+
+## Approved schema-2 provenance extension - 2026-12-01
+
+New successful writes use schema_version=2 and preserve exact original proposal
+spans in each Claim JSON. Original text, Content/Claim IDs, atomic one-transaction
+commit, 99-Claim/1 MiB limit, private tables and idempotent exact replay remain.
+Reads accept versions 1 and 2; schema 1 is never silently upgraded/backfilled.
+Unsupported versions and corrupt provenance fail explicitly. See CLAIM_EXTRACTION.md.
+
+The existing fact_checker_content.schema_version integer upper bound was widened
+from 1 to 2 through the connected Appwrite tool after 480 isolated passing tests,
+then read back as available. Minimum 1, required=true and default=null remain;
+no rows, table permissions or other schema fields changed. No new table/setup.
+Old code can still write 1. After version-2 rows exist, retain a schema-2 reader;
+do not lower the version bound or blindly downgrade readers. Receipt and native
+closure status: EVIDENCE_RETRIEVAL_VALIDATION_2026-12-01.md.

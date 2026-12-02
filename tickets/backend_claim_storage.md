@@ -170,3 +170,65 @@ planner_weak_query errors; retain status, reason, no-search behavior and budgets
 No raw model output or secrets. Exact curly-apostrophe Claim has a valid
 grounded offline path. Full proof and limits: PLANNER_DIAGNOSTICS_2026-11-30.md.
 Native installation and live model/search usefulness remain pending.
+
+
+## C1.1. Retain explicit missing-reference warnings - 2026-12-01
+
+**Blocked by:** V0 source/baseline verification (complete).
+**Status:** User approved this narrow corrective scope on 2026-12-01.
+Installed and verified on Desktop. User native suite: 457 passed in 22.01s;
+backend restart confirmed. No publication is authorized.
+
+**What it delivers:** New extractions flag whole-word `my`, `him`, `them`,
+`hers` and `theirs` for unresolved-reference review, preserving exact text,
+source context, saved identity and the existing search gate.
+
+- [x] Real HTTP assertion failure before each warning correction; green proof retained.
+- [x] Sample-derived and independent examples, word-boundary controls.
+- [x] New flags survive saved read, fresh-app reload and committed retry.
+- [x] Legacy schema-1 records retain historical flags without model work.
+- [x] Newly flagged saved Claims return 409 before planner/provider calls.
+- [x] Focused/full offline checks and separate correctness/security/complexity review.
+- [x] Glossary, deliberate limits, architecture note and isolated code graph.
+- [x] User-run installation, native suite and backend restart (457 passed in 22.01s).
+
+No complete coreference claim or readiness relaxation. Restoration/coverage,
+heading/poll extraction, review resolution and later pipeline stages remain
+separate, unimplemented corrective proposals. See the dated validation record.
+
+## C1.2-A/B. Precise restoration warnings and retained available tags
+
+**Status:** User approved A followed by B on 2026-12-01. Both implemented and
+verified sequentially in a fresh isolated snapshot; native installation remains
+pending for this new delivery. No publication is authorized.
+
+**Blocked by:** A has no blockers; B followed A's focused/full checks and review.
+Detailed local decomposition and proposed downstream dependencies are recorded
+in `claim_context_c12.md`; no remote issues or approved later-stage work implied.
+
+- [x] A: real HTTP red -> green; only returned partial spans get the partial warning.
+- [x] A: genuine model-classification gaps and all blocking uncertainty remain.
+- [x] A: current saved read/restart/retry, historical schema-1 flags and 409 preserved.
+- [x] B: real HTTP red -> green; available non-null model tag survives merging.
+- [x] B: reversed proposal order, null/equal controls, separate locations and saved replay.
+- [x] Separate correctness/security and complexity review; focused/full checks for each slice.
+- [x] Relevant glossary, debt, architecture notes, code graph and raw proof.
+- [ ] Native installation, native suite and backend restart for C1.2-A/B.
+
+Conflicting non-null tags, atomic assertion/overlap representation, page widgets
+and discovery-readiness policy remain separately scoped. Current gate unchanged.
+
+## Continuation status and approved decomposition - 2026-12-01
+
+C1.2-A/B are installed; User native suite 473 passed in 49.62s and backend/docs
+startup succeeded. Earlier pending-install checkboxes above are historical.
+
+The User subsequently approved proposal provenance/schema-2 compatibility,
+explicit request-local warning acknowledgement, URL-only capture, saved-ID
+passages/retrieval and conservative exact Copy Groups. Local implementation
+decomposition and per-slice proof are in evidence_retrieval_20261201.md and
+backend/EVIDENCE_RETRIEVAL_VALIDATION_2026-12-01.md. No remote issues were published.
+Ticket 3 capture, Ticket 4 bounded passages/exact copies and Ticket 5 orchestration
+are implemented in the isolated delivery; native installation and live usefulness
+remain open. Retrieval performs no database writes. Later architecture stages,
+atomic semantic identity/conflicting non-null tags and frontend remain separate.
