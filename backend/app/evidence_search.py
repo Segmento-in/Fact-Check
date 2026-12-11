@@ -27,6 +27,8 @@ _wikipedia_slot = asyncio.Semaphore(1)
 
 class SearchRoute(APIRoute):
     validation_message = "Supply saved Content ID, Claim ID, a supported provider and query strategy."
+    local_message = "Evidence discovery is available only on the local development backend."
+    busy_message = "Evidence discovery is busy. Try again shortly."
     @staticmethod
     def failure(*args, **kwargs):
         return failed(*args, **kwargs)
@@ -36,9 +38,9 @@ class SearchRoute(APIRoute):
 
         async def bounded(request):
             if not is_local_request(request):
-                return self.failure("local_only", "Evidence discovery is available only on the local development backend.", 403)
+                return self.failure("local_only", self.local_message, 403)
             if _search_slots.locked():
-                return self.failure("busy", "Evidence discovery is busy. Try again shortly.", 503)
+                return self.failure("busy", self.busy_message, 503)
             await _search_slots.acquire()
             try:
                 return await handler(request)

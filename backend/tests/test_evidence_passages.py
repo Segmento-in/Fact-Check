@@ -35,6 +35,12 @@ def retrieval_http(monkeypatch):
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
 
     async def handle(request):
+        if request.url.host == "api.groq.com" and "passages" in json.loads(json.loads(request.content)["messages"][-1]["content"]):
+            state.setdefault("judges", []).append(request)
+            reply = state["judge_reply"](request)
+            if hasattr(reply, "__await__"):
+                return await reply
+            return reply
         if request.url.host == "news.google.com":
             state["google_calls"].append(request)
             result = state["google_reply"](request)

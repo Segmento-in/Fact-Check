@@ -332,3 +332,72 @@ loosening grounding or automatically salvaging rejected model output. The same
 observed malformed-plan or unattended-budget trigger remains. Numbered phrase
 menus, English semantic limitations and undocumented Google protocol debt remain;
 one-query instructions do not guarantee useful model choices or indexed coverage.
+
+
+## Stage 4 classification pilot - 2026-12-11
+
+Only warning-free saved Claims enter judging; absence of warnings is not truth
+or certified context sufficiency. One supplied page is recaptured, not an earlier
+browser snapshot. No database, token-signing layer, cache or search is added.
+
+| Limit | Revisit trigger |
+| --- | --- |
+| One supplied page, up to three existing lexical passages | Held-out usefulness failures; separately scope multi-page classification rather than expanding this tracer |
+| One Judge call, 12,000 input characters, 2,048 output tokens, 64 KiB reply, 30-second Judge and 60-second total ceilings | Measured malformed/payload/deadline failures in the approved held-out pilot |
+| Exact complete-sentence quotes and English capitalization/numeric/qualifier cues | Held-out missed conflicts or false rejections before public labels; these are not semantic entailment or NER |
+| Request-local results only; recapture may change prior displayed passages | Explicit exact-snapshot reuse/resume requirement; agree provenance and retention first |
+
+No live Stance quality, general prompt-injection resistance, source independence,
+report aggregation or public access is proved by offline tests. Invalid model
+output remains whole-call technical failure, not says_nothing. Existing semantic
+coreference and conflicting-domain limits remain. No dependency was added.
+
+Current application marker inventory (supersedes earlier line inventories):
+- `backend/app/claim_extraction.py:47` — five concurrent requests per process; add a shared client quota if replicas or traffic allow one client to starve others.
+- `backend/app/claim_extraction.py:179` — replay committed requests only; add a durable in-progress lease if concurrent retries or crashes make duplicate model calls a measured quota problem.
+- `backend/app/claim_extraction.py:189` — loopback-only development API; replace with authenticated ownership before public access, reverse proxies or multiple users.
+- `backend/app/claim_extraction.py:222` — English-oriented boundaries, not an NLP parser; revisit when a multilingual/abbreviation evaluation set shows incorrect splits.
+- `backend/app/claim_extraction.py:268` — keep the first non-null tag; agree conflicting-tag representation before automated triage.
+- `backend/app/claim_extraction.py:295` — extractive wording only; enable semantic normalisation only after a held-out entity/coreference fence evaluation passes.
+- `backend/app/claim_extraction.py:308` — lexical reference cues, not coreference; revisit on held-out missed or falsely flagged references before widening search readiness.
+- `backend/app/claim_extraction.py:348` — one bounded Article Text call, up to 100 sentences; add batching when representative articles exceed this limit.
+- `backend/app/claim_storage.py:85` — append-only local/dev records, no retention/delete API; agree retention before sustained shared-project use or the first quota alert.
+- `backend/app/claim_storage.py:86` — one Free-plan transaction, 1 Content + at most 99 Claims, payload <= 1 MiB; revisit when representative extractions exceed either bound.
+- `backend/app/claim_storage.py:94` — Claim Records remain JSON, indexed only by Content; add typed columns when an approved query needs fields inside a Claim Record.
+- `backend/app/claim_storage.py:110` — uncommitted staging relies on Appwrite's 60-second expiry; add explicit cleanup if pending transactions approach shared quota or require faster release.
+- `backend/app/content_extraction.py:87` — worker capacity is per process; add a shared quota when using multiple API replicas or when one client can starve others.
+- `backend/app/evidence_classification.py:101` — English numeric/capitalization/qualifier cues, not NER or entailment; revisit on held-out missed conflicts or false rejections before public labels.
+- `backend/app/evidence_classification.py:117` — 12,000 input characters, one call/2,048 output tokens/64 KiB, no repair or persistence; revisit on measured held-out failures before widening this pilot.
+- `backend/app/evidence_google_news.py:17` — experimental wire format, one RSS/three page reads/one batch, no cache/retry; revisit on format/rate changes or before production access.
+- `backend/app/evidence_passages.py:83` — English exact-token overlap, 400 sentences and 1200-character windows; revisit with held-out relevance/recall results before unattended retrieval.
+- `backend/app/evidence_query.py:69` — conservative 100-character NewsData query budget for all plans; revisit on measured useful-query rejections or reviewed provider limit changes.
+- `backend/app/evidence_query.py:71` — short anchors, an English generic/time backstop and three literal occurrence suffixes, not entity recognition; revisit on held-out false rejections, unhelpful accepted plans, or before multilingual search.
+- `backend/app/evidence_query.py:87` — English extractive spans only, <=4,000 characters/256 tokens, no aliases/date resolution; revisit when held-out valid-plan/recall evaluation rejects useful Claims or before multilingual retrieval.
+- `backend/app/evidence_query.py:90` — <=765 exact 1-3-token choices, no phrase ranking; revisit after measured prompt-size/latency failures or before multilingual planning.
+- `backend/app/evidence_query.py:107` — one Groq call; exactly one query for Google, at most two for others; 2,048 completion tokens, no repair/fallback/persistence; revisit after measured malformed-plan failures or before unattended retrieval needs durable budgets.
+- `backend/app/evidence_retrieval.py:144` — first three candidates, serial capture, 60-second ceiling and no durable state; revisit after held-out recall misses or an approved resumable-retrieval contract.
+- `backend/app/evidence_search.py:22` — three requests per process, no shared quota or search cache; revisit before public/multi-replica access or measured repeated-search quota pressure.
+- `backend/app/evidence_search.py:24` — Wikipedia calls serialize per process; add shared coordination before replicas or measured rate pressure allow overlapping requests from this service.
+- `backend/app/evidence_search.py:209` — two English queries, three pages/query, 100 outbound links/lookup and 40 candidates, without continuation or persistence; revisit after measured trusted-link recall failures or before resumable capture needs saved provenance.
+- `backend/app/evidence_search.py:321` — English phrase + keyword baseline, no semantic expansion; revisit on a held-out Candidate Page recall/precision trial before unattended retrieval.
+- `backend/app/evidence_search.py:330` — one NewsAPI page per query, at most 40 candidates, no persistence or Copy Groups; revisit after live coverage evaluation or before resumable page capture needs saved search provenance.
+- `backend/app/evidence_search.py:365` — broader query, two groups of five Sources, ten results/group; revisit after measured approved-page misses or before Source policy grows beyond ten domains, without silently widening quota.
+- `backend/app/extraction/article_text.py:100` — static HTML only; consider an approved renderer when representative publisher failures justify its cost, keeping blocked pages as failures.
+- `backend/app/extraction/article_text.py:107` — measured publisher UI components only; revisit if DOM markers change or boilerplate survives, preserving reported text and ordinary links.
+- `backend/app/extraction/page_metadata.py:65` — 64 KiB/100 JSON-LD objects, explicit current-page publication only; revisit on measured missing publisher dates, never infer from modified dates or URLs.
+- `backend/app/extraction/safe_fetcher.py:107` — try one public IP, preferring IPv4; add validated address fallback when a real publisher fails because its first address is unavailable.
+
+Backend markers: 33. Markers without an explicit revisit trigger: 0.
+
+
+## D4.1 observed classification failure - 2026-12-11
+
+A real generic judge_invalid_response triggered fixed safe rejection diagnostics.
+This closes the observability gap without changing acceptance rules, prompts or
+quotas. Diagnostics reveal only the first code rejection; unknown draft content
+and semantic accuracy remain unavailable. No new marker or abstraction is needed.
+The apostrophe-style name-cue false rejection is reproduced offline but remains
+unfixed in this diagnostic-only slice. Its role in the old live failure is
+unproven. Revisit the existing lexical-cue limit with an explicitly scoped narrow
+correction, preserving exact saved text/quotes and rejecting actual name changes.
+Backend application markers remain 33, all with explicit revisit triggers.
