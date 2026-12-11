@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import time
 from functools import lru_cache
 from typing import Callable, List, Optional
@@ -6,6 +7,11 @@ from fastapi import Depends, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import FeedSelection, Settings, settings as default_settings
+from app.content_extraction import router as content_extraction_router
+from app.claim_extraction import router as claim_extraction_router, saved_claims_router
+from app.evidence_search import router as evidence_search_router
+from app.evidence_capture import router as evidence_capture_router
+from app.evidence_retrieval import router as evidence_retrieval_router
 from app.extraction.article_text import ArticleTextExtractor
 from app.feeds.hackernews import HackerNewsFeed
 from app.ingestion.service import IngestionService
@@ -19,11 +25,20 @@ from app.models import (
 )
 from app.trusted_sources import TRUSTED_SOURCES
 
+# HTTPX INFO logs contain full request URLs, including private query values.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
 app = FastAPI(
     title="Fact Checker API",
     description="Backend API for Fact Checker system",
     version="0.1.0",
 )
+app.include_router(content_extraction_router)
+app.include_router(claim_extraction_router)
+app.include_router(saved_claims_router)
+app.include_router(evidence_search_router)
+app.include_router(evidence_capture_router)
+app.include_router(evidence_retrieval_router)
 
 # CORS middleware
 app.add_middleware(

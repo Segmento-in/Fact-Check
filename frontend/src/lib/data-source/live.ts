@@ -1,6 +1,7 @@
 import type { DataSource } from './types';
 import type { VerificationReport, Article } from '../contract';
 import { parseArticlesResponse } from './live-parse';
+import { createEvidenceWorkflow } from './evidence-live';
 
 export const LIVE_REQUEST_TIMEOUT_MS = 30000;
 
@@ -9,13 +10,14 @@ export function createLiveDataSource(): DataSource {
   const baseUrl = rawBaseUrl.replace(/\/+$/, '');
 
   return {
+    evidence: createEvidenceWorkflow(baseUrl),
     async submitCheck(): Promise<{ reportId: string }> {
-      // ponytail: submitCheck not available in live mode yet; trigger: when the backend pipeline exists
+      // ponytail: submitCheck requires a completed Verification Report; revisit when real report generation exists.
       throw new Error('Submit is not available in live mode yet.');
     },
 
     async getReport(): Promise<VerificationReport | null> {
-      // ponytail: getReport not available in live mode yet; trigger: when the backend pipeline exists
+      // ponytail: getReport has no real report service; revisit when saved Verification Reports exist.
       throw new Error('Report is not available in live mode yet.');
     },
 

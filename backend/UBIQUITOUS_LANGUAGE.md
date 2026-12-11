@@ -1,11 +1,11 @@
 # Ubiquitous Language — Fact Checker (Backend)
 
-Status: **v2.3** (2026-11-27). Split from the single v1 file and rebuilt from the 6-stage architecture ("factcheck architecture_v1.drawio"). This file holds the **pipeline terms**. Screen terms live in the frontend file.
+Status: **v3.2** (2026-11-30). Split from the single v1 file and rebuilt from the 6-stage architecture ("factcheck architecture_v1.drawio"). This file holds the **pipeline terms**. Screen terms live in the frontend file.
 
 - **Shared terms** (first section) are word-for-word identical in both files. Change one, change both.
 - Terms marked *(open)* are not decided yet.
 - Coding Agent: read both files before touching code. Update your own side when understanding changes. Never rename a term in code without updating this file.
-- Backend is paused for now (frontend first). This file still guides the old backend clean-up and the later rebuild.
+- Backend work is active for the currently authorized Ticket. The six-stage design remains the guide; implemented stages must be distinguished from planned stages.
 
 ## Shared terms (identical in both files)
 
@@ -14,9 +14,15 @@ Status: **v2.3** (2026-11-27). Split from the single v1 file and rebuilt from th
 | **Content** | Any text, post, article or link that enters the system to be checked, either submitted by a User or delivered by a Feed. | News, post, info, AI content |
 | **Content Kind** | What sort of Content the User says they are giving: Claim or text, Article link, Social post, or Headline. A hint that helps the pipeline. It never changes a Verdict, and the pipeline still checks the Content itself. | Tab, Mode, Tool, Type |
 | **Claim** | One single, checkable statement about the world, pulled out of Content. | Fact, news, statement, info |
+| **Claim Record** | A Claim with its original sentence, location, preceding context, Sensitive Domain tag and review flags; its ID is durable only when Claim storage is enabled and committed. | Claim row, claim object |
+| **Content ID** | The durable identifier of one saved Content and its extracted Claim Records; never a Verification Report ID. | Report ID, article ID |
 | **Source** | A site on the Trusted Source List that can give Evidence. | Blogs, news, website |
-| **Trusted Source List** | The hand-picked list of 8 Sources allowed to give Evidence. Nothing else ever counts as proof. | Whitelist, allowlist, source pool |
-| **Evidence** | A passage fetched from a real page of a Source, kept with its link, the page date and the date we fetched it. Never hand-written, seeded or recalled from an LLM's memory. | Proof (code and data), data, reference, snippet from memory |
+| **Trusted Source List** | The reviewed list of 10 Sources eligible to supply Evidence; membership alone does not establish truth or independence. | Whitelist, allowlist, source pool |
+| **Discovery Page** | A background page used to find links to original Sources; its text is not Evidence. | Evidence page, proof |
+| **Search Anchor** | A short exact span of a saved Claim used in a Search Query; never an added fact or Evidence. | Added keyword, proof |
+| **Search Plan** | Up to two code-validated Search Queries proposed for one saved Claim; never a Claim rewrite or Evidence. | Research result, proof, Verdict |
+| **Candidate Page** | A page URL returned by a discovery provider and retained under the Trusted Source policy; not fetched or accepted as Evidence yet. | Evidence, proof, search snippet |
+| **Evidence** | A passage fetched from a real page of a Source, kept with its link, an explicit page date or null, and UTC fetch time. Never hand-written, seeded or recalled from an LLM's memory. | Proof (code and data), data, reference, snippet from memory |
 | **Stance** | How one piece of Evidence relates to a Claim: supports, opposes, supports only part, or says nothing. | Side, direction, refutes, neutral |
 | **Judge** | The Groq LLM step that gives a Stance and an exact quote for each passage. It never picks the Verdict. | LLM judge, verdict model, validator |
 | **Verdict** | The final label on a Claim, set by our code from the Stances. Four kinds: Supported, Refuted, Mixed, Not Enough Evidence. The User sees plain words, never these names. | Result, answer, fact-or-hype |
@@ -30,6 +36,9 @@ Status: **v2.3** (2026-11-27). Split from the single v1 file and rebuilt from th
 | **Triage** | An internal priority (High, Medium, Low) that sorts the editor queue. The User never sees it. | Risk score, severity |
 | **Editor** | A person who reviews risky Claims. After they confirm or change one, the User sees "checked by a person". | Admin, moderator |
 | **Could Not Finish** | A check that stopped. The User sees a plain reason and a Try again button. Never a Verdict. | Error, failed verdict |
+| **Proposal Span** | An original exact model proposal with absolute text offsets, kind and proposed Sensitive Domain; provenance only, not a certified complete assertion. | Normalised fact, approved Claim |
+| **Captured Page** | Actual cleaned text fetched from an eligible Source, with requested/final URLs, explicit publication date or null, and UTC fetch time; no truth or independence judgment. | Search snippet, generated Evidence |
+| **Discovery Acknowledgement** | Explicit request-local acceptance of unresolved review warnings for discovery and retrieval; it changes no saved Claim and grants no approval for judging or a Verdict. | Review resolution, truth approval |
 
 ## The six stages (Verification Pipeline)
 
@@ -37,7 +46,7 @@ Status: **v2.3** (2026-11-27). Split from the single v1 file and rebuilt from th
 | --- | --- | --- |
 | 1 | **Content comes in and gets cleaned** | Takes pasted text, a link, or a Feed Article. Fetches, cleans, cuts into Chunks. |
 | 2 | **Find the Claims** | The LLM proposes Claims. Code checks them. Opinions are skipped. |
-| 3 | **Find the Evidence** | Searches only the Trusted Source List. Keeps the best 2 or 3 passages per Claim. |
+| 3 | **Find the Evidence** | Discovers pages, then keeps the best 2 or 3 passages per Claim only from the Trusted Source List. |
 | 4 | **Judge, then Code Fence** | The Judge gives a Stance and quote per passage. Code checks every answer. |
 | 5 | **Verdict and report** | Code sets the Verdict and Confidence. The Verification Report is built. |
 | 6 | **Human review and saved history** | Risky Claims go to an Editor. Everything is saved. |
@@ -61,7 +70,6 @@ Status: **v2.3** (2026-11-27). Split from the single v1 file and rebuilt from th
 | **Claim Normalisation** | Rewriting a vague Claim so it can be checked (for example "she" becomes the person's name). | Cleaning, rephrasing |
 | **Claim Fence** | Code that checks the rewrite: every name, number, date and "not" of the original sentence must still be in the Claim. If not, we keep the original words and send the Claim for review. | Claim validator |
 | **Check-worthiness Filter** | The step that drops opinions, jokes and plans. They are counted as skipped. | Claim filter, relevance gate (a Pulse term) |
-| **Claim Record** | The saved Claim: id, rewritten Claim, original sentence, its place in the Content, the sentence before it, and a Sensitive Domain tag. | Claim row, claim object |
 | **Seen Before** | An exact-match check that shows editors the old report of an identical Claim. An old Verdict is never reused before a fresh check. | Duplicate detection, cache hit |
 
 ## Stage 3: Finding Evidence
@@ -69,7 +77,8 @@ Status: **v2.3** (2026-11-27). Split from the single v1 file and rebuilt from th
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
 | **Evidence Retrieval** | The stage that finds Evidence for one Claim, only from the Trusted Source List. | Search, crawling |
-| **Search Query** | Words that code picks from a Claim (names, numbers, places, dates) without filler words. Two per Claim. *(try and compare)* | Prompt, LLM question |
+| **Search Query** | A provider expression built by code from a saved Claim, using deterministic words or validated exact-text anchors; at most two forms per request, with live usefulness under evaluation. | Evidence, LLM answer |
+| **Query Planner** | The LLM step that proposes short Claim-text anchors for focused and broader searches; code checks grounding, retained roles and generic context, never truth or semantic entity identity. | Judge, autonomous researcher |
 | **Wikidata Helper** | Adds extra names and spellings to a Search Query. Adds nothing when unsure. Never Evidence. *(try and compare)* | Knowledge source |
 | **Lookalike Site** | A fake address that imitates a Source (for example `apnews.com.fake-site.com`). Thrown out. | Spoof, mirror |
 | **Copy Group** | The group of copies of one story. All copies share one id and count once. | Duplicate set, syndication |
@@ -101,7 +110,7 @@ Status: **v2.3** (2026-11-27). Split from the single v1 file and rebuilt from th
 | **Editor Queue** | Where risky Claims wait, High Triage first. Daily limit starts at 20, a guess we tune. *(open)* | Moderation queue |
 | **Editor Review Desk** | The screen where an Editor sees the Claim, the proof and the Judge's quotes side by side, then confirms, changes (still needs real Evidence), adds a note or sends back. | Admin panel |
 | **Problems List** | The Editors' list of broken checks (Could Not Finish) and why. | Error log |
-| **Saved History** | One Postgres database for cache and history. Repeat Claims are found by exact match. Cached answers expire, and a cached Verdict still links to its Evidence. No vector store. | Cache, logs |
+| **Saved History** | Planned retained Verification Reports and Evidence for repeat-Claim review with expiring cached answers; current Content/Claim persistence alone is not Saved History. | Cache, logs |
 | **Test Set** | 30 to 50 Claims with right answers, half hidden from the Coding Agent. Cheap checks run on every GitHub push (saved passages, no live web, no Groq). Every Editor decision becomes a new test case. | Benchmark, fixtures |
 | **Scoreboard** | Counts of: missing Claims, right passage found, rejected quotes, wrong Verdicts, correct Not Enough Evidence, risky Claims sent to a human. Time, search calls and tokens are counted apart. Never a percent for the User. | Accuracy score |
 
@@ -194,3 +203,188 @@ Status: **v2.3** (2026-11-27). Split from the single v1 file and rebuilt from th
 - New providers reuse Pulse request and mapping patterns while preserving Fact Checker's Feed/Publisher distinction. New metadata carries stable IDs, nullable dates and HTTPS Cover Images; missing data is not invented.
 - One provider's error does not stop healthy Feeds. Rate-limit cooldowns persist through the process's cached Ingestion Service; they reset when the backend restarts. The existing response cache avoids repeated calls within its TTL.
 - Each new provider makes at most one provider request per uncached Feed call; cursor pagination is not automatic. Query, language, region and supported page sizes are configurable.
+
+## Submitted Article links: extraction slice
+
+- A User may submit an Article link to `POST /api/content/extract`. This returns
+  cleaned Article Text, its actual word count, and the final public URL.
+- A Content link is not restricted to the Trusted Source List. Fetching it never
+  makes it Evidence and never creates a Claim, Verdict, Confidence or report.
+- The Safe Fetcher validates each address and redirect, refuses non-public
+  destinations, pins the checked public IP, preserves TLS verification, and
+  bounds redirects, download size, total time and concurrent extraction.
+- Cleaning uses code and Trafilatura, not an LLM. It preserves wording, numbers,
+  dates and negation. Submitted-link parsing includes tables and excludes comments.
+- Oversized downloads and overlong Article Text are explicit failures; no partial
+  article is silently treated as complete.
+- This slice does not include Chunks, structured author/date/image metadata, or
+  Check Page wiring. Those remain separate work. Existing Feed parsing remains
+  compatible. Implementation is complete; all 148 backend tests passed on
+  2026-11-28. A live publisher smoke test remains to be recorded.
+
+- A response timeout does not free capacity while its DNS or parsing work is still
+  running. Expired DNS work never starts a new HTTP fetch; capacity becomes
+  available when the worker actually finishes.
+- Application extraction logs omit full URLs and exception messages. HTTPX INFO
+  request logging is disabled to keep private query values out of backend logs.
+
+## Supplied Article Text: Claim Extraction slice
+
+- `POST /api/claims/extract` consumes already extracted text, without fetching a
+  link. Python creates sentence-sized Chunks and source locations; Groq proposes
+  Claims and classifications; the Claim Fence validates all proposals.
+- Claim Records keep exact source wording, the full original sentence, previous
+  sentence, zero-based place in Content, and half-open Unicode code-point
+  offsets. IDs are request-local with storage disabled; committed local/dev
+  storage returns durable Claim IDs and a Content ID, never report IDs.
+- Claim Normalisation is conservative in this slice: changed wording is rejected
+  and the original wording is flagged for review. Exact clause splits retain
+  full context and a review flag. Lost known polarity/condition cues or arbitrary
+  clipping restore the whole sentence. This is not semantic entailment checking.
+- Opinions, jokes, plans and other clearly non-checkable statements are returned
+  separately with reasons. Uncertain proposals and unclassified source words are
+  preserved for review. A failed provider call is Could Not Finish, never a
+  successful empty Claims list. An opinion-only input can legitimately succeed
+  with no Claims.
+- Sensitive Domain tags and check-worthiness are model proposals, not complete
+  risk detection or proof. No Evidence, Verdict, Confidence, Verification Report
+  or full Saved History is produced. See `CLAIM_EXTRACTION.md` for contract and limits.
+
+## Claim persistence boundary — 2026-11-29
+
+Local/dev storage is an opt-in backend capability using dedicated Fact Checker
+tables in the existing Pulse Appwrite database. Successful saved extraction
+commits exact Content, Claim Records and skipped statements together. Claims
+remain unverified; review flags are preserved. A Content ID is not a report ID.
+The existing stateless mode remains available with storage disabled. No
+Evidence Retrieval, Verdict, frontend integration or full Saved History is
+delivered by this storage slice. See backend/CLAIM_STORAGE.md for setup and
+bounds. The native user suite and one-Claim Appwrite save/read/restart/retry
+smoke passed on 2026-11-29; the backend validation record preserves the proof.
+This confirms local/dev Claim persistence, not truth or a Verification Report.
+
+## Candidate Page search boundary - 2026-11-29
+
+The opt-in local/dev backend can search a saved Claim with NewsAPI. Results
+are Candidate Pages, never Evidence or Verification Reports. Claims needing
+review remain flagged and search pauses. A successful empty bounded search
+does not establish No Proof Found. Page capture, passages and frontend
+integration remain pending. See backend/EVIDENCE_SEARCH.md.
+
+## Wikipedia discovery boundary - 2026-11-30
+
+Wikipedia is a background Discovery Page provider, not an Evidence Source.
+Its official API can find matching pages and outbound URLs. Only original
+URLs on the same eight Trusted Sources become Candidate Pages; outward links
+are not all citations. Unknown publisher titles stay null. Discovery Page
+identity/title/URL is kept separately. No page capture or second Claim
+Extraction pass is delivered. DuckDuckGo HTML is parked after a real bot
+challenge; it is never treated as successful empty discovery.
+
+
+## Claim-reference warning boundary - 2026-12-01
+
+New Claim Extraction also checks the exact personal-reference cues `my`, `him`,
+`them`, `hers` and `theirs`. A match adds `unresolved_reference`; wording and
+context stay exact. This lexical warning is not a truth judgment or certified
+coreference resolution. Unflagged text is not guaranteed self-contained.
+Existing saved schema-1 Claim Records retain original flags on read/replay;
+the search readiness gate is unchanged. Shared term definitions are unchanged.
+
+## Claim restoration warning meanings - 2026-12-01
+
+For new Claim Records, `partial_sentence_context` describes a returned partial
+source span; `context_restored` records expansion to the full original sentence.
+`unclassified_text` describes words not classified by the original model
+proposals, even if retained by restoration. These meanings do not certify
+context sufficiency or remove review blocking. Historical schema-1 records keep
+their original reasons on read/replay. Shared definitions remain unchanged.
+
+Exact same-span merging retains an available non-null Sensitive Domain when
+the previous tag was empty. Conflicting non-null tags remain a separate decision
+before automated triage; no new priority or multi-tag representation is assumed.
+
+## Approved retrieval boundary - 2026-12-01
+
+Shared terminology above covers Proposal Spans, Captured Pages and request-local
+Discovery Acknowledgement. Frontend integration remains pending. No Stances,
+Verdicts, Confidence, reports, editor actions or history are delivered by these
+backend contracts. Architecture stages and Source eligibility remain unchanged.
+
+New successful extraction/storage uses schema 2 with exact original proposal
+spans. Schema-1 reads and committed retries retain their historical shape and
+warnings; no backfill. Classification fallback has an explicit empty span list.
+The 409 gate remains the default. Explicit acknowledgement permits this request's
+discovery/passages/retrieval and returns all saved warnings unchanged.
+
+Capture uses approved HTTPS policy before every DNS/redirect, existing held
+workers and bounds. Publication/canonical metadata are declarations, not proof;
+canonical links are not followed. A measured interactive TOI poll DOM component
+is pruned while reported poll prose/numbers remain.
+
+Passages are exact one/two-sentence windows with cleaned-page offsets, at most
+three overall. English lexical ranking is a baseline, not semantic entailment
+or measured relevance. Copy Groups currently use only identical cleaned text or
+identical final URLs; other copying and all independence remain unproven.
+Known origin URLs and identical saved Content are excluded; unknown origin is
+explicit. Retrieval captures at most three pages serially within 60 seconds,
+retains completed pages on partial failure and makes no Evidence database writes.
+See EVIDENCE_RETRIEVAL.md and the dated validation record for current delivery
+versus native/live verification status. Earlier pending notes are historical.
+
+## Article Text component boundary - 2026-12-01
+
+The author's separate biography component is excluded from Article Text; it is
+distinct from an article byline or a reported first-person account. A measured
+standalone related-link promotion is excluded while ordinary/reporting links
+remain. This implements the existing Article Text meaning without changing any
+shared definition. Fresh Captured Pages use the same boundary; saved Content
+and historical Claims are not rewritten. Passage offsets refer to the actual
+newly cleaned page, never a cached offset from a previous capture.
+
+## Query Planner boundary update - 2026-12-02
+
+The broader second Search Query may shorten its event/context anchor by dropping
+only one of three trailing occurrence phrases; the identifying anchor remains
+unchanged. These are exact grounded Search Anchors, never a Claim Normalisation.
+Discovery Acknowledgement still does not approve judging. Shared definitions
+are unchanged and must match the frontend glossary.
+
+
+## Source-targeted discovery boundary - 2026-12-02
+
+NewsData uses one executed broader Search Query across two approved-domain
+groups. source_domains describes the requested Source filter, not an indexed
+Source guarantee, Candidate Page, Evidence or independent corroboration. Existing
+shared definitions are unchanged; discovery acknowledgement never permits judging.
+
+
+## Discovery failure distinction - 2026-12-02
+
+A failed Query Planner is separate from a provider failure. NewsData's safe
+failure detail describes observed technical facts, never Evidence, Claim truth
+or judging approval. Shared domain definitions are unchanged.
+
+
+## Google discovery boundary - 2026-12-02
+
+Google News is a discovery provider as well as an existing Feed; it is not added
+to the Trusted Source List. A resolved Candidate Page has a real approved
+publisher URL; its optional discovery_url records the Google page read. Publisher
+homepage hints/headlines are not Evidence. Shared term definitions are unchanged.
+
+
+## Numbered Search Anchor selection boundary — 2026-12-02
+
+A Search Anchor retains its existing meaning: a short exact saved-Claim span.
+Request-local phrase IDs let the Query Planner choose prevalidated spans without
+inventing offsets. They are never durable Claim IDs or Evidence IDs. The Search
+Plan remains code-validated discovery only. Shared definitions are unchanged.
+
+
+## Google Search Plan cardinality — 2026-12-02
+
+A Google Search Plan contains one broad Search Query, matching the existing
+single RSS-query budget. Other providers may still propose up to two queries.
+Exact Search Anchors, saved Claim Records, discovery acknowledgement and all
+shared definitions retain their existing meanings. No judging approval is added.

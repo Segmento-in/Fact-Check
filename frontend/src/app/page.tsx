@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { validateCheckInput } from '@/lib/check-input';
 import { getDataSource } from '@/lib/data-source';
 import { ContentKindSelector } from '@/components/ContentKindSelector';
+import { EvidenceCheck } from '@/components/EvidenceCheck';
 import {
   CONTENT_KIND_FIELD_LABEL,
   CONTENT_KIND_PLACEHOLDER,
@@ -13,6 +14,10 @@ import {
 import type { ContentKind } from '@/lib/contract';
 
 export default function CheckPage() {
+  return process.env.NEXT_PUBLIC_DATA_SOURCE === 'live' ? <EvidenceCheck /> : <SampleCheckPage />;
+}
+
+function SampleCheckPage() {
   const router = useRouter();
   const [kind, setKind] = useState<ContentKind>('claim_or_text');
   const [text, setText] = useState('');
@@ -150,7 +155,7 @@ export default function CheckPage() {
               {isSubmitting ? 'Checking' : 'Check this'}
             </button>
             <p className="text-xs text-ink-mute mt-4">
-              Only 8 trusted Sources count as proof.
+              Only approved Sources can supply Evidence.
             </p>
           </div>
 

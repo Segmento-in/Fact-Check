@@ -15,7 +15,7 @@ export type Stance = "supports" | "opposes" | "supports_only_part" | "says_nothi
 // SensitiveDomain: From UL term "Sensitive Domain" - A subject area (health, elections, money, safety) where a wrong Verdict can cause serious harm.
 export type SensitiveDomain = "health" | "elections" | "money" | "safety";
 
-// ClaimRecord: From UL term "Claim Record" - The saved Claim: id, rewritten Claim, original sentence, its place in Content, previous sentence, and Sensitive Domain tag.
+// ClaimRecord: From UL term "Claim Record" - Exact Claim text, original sentence, position in Content, preceding context and Sensitive Domain tag.
 export interface ClaimRecord {
   id: string;
   claimText: string;

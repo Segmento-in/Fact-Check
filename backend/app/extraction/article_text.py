@@ -36,7 +36,7 @@ class ArticleTextExtractor:
                 ) as client:
                     return await self._extract_with_client(client, url)
         except Exception as e:
-            logger.warning("Article extraction failed for %s: %s", url, e)
+            logger.warning("Article extraction failed (%s)", type(e).__name__)
             return ExtractionResult(status="fetch_failed", final_url=url)
 
     async def _extract_with_client(
@@ -57,8 +57,7 @@ class ArticleTextExtractor:
 
                 if response.status_code != 200:
                     logger.warning(
-                        "Article fetch failed for %s: HTTP status %d",
-                        final_url,
+                        "Article fetch failed: HTTP status %d",
                         response.status_code,
                     )
                     return ExtractionResult(status="fetch_failed", final_url=final_url)
@@ -69,9 +68,7 @@ class ArticleTextExtractor:
                     or "application/xhtml+xml" in content_type
                 ):
                     logger.warning(
-                        "Article fetch for %s returned non-HTML Content-Type: %s",
-                        final_url,
-                        content_type,
+                        "Article fetch returned a non-HTML Content-Type",
                     )
                     return ExtractionResult(status="not_html", final_url=final_url)
 
@@ -85,44 +82,60 @@ class ArticleTextExtractor:
                         break
 
         except Exception as e:
-            logger.warning("Article download failed for %s: %s", url, e)
+            logger.warning("Article download failed (%s)", type(e).__name__)
             return ExtractionResult(status="fetch_failed", final_url=final_url)
 
+        return await self.extract_html(bytes(content_bytes), final_url)
+
+    async def extract_html(
+        self, content_bytes: bytes, final_url: str, *, limit_text: bool = True,
+        include_tables: bool = False,
+        include_metadata: bool = False,
+    ) -> ExtractionResult:
+        """Reuse main-text parsing after HTML has already been fetched safely."""
         # Run synchronous trafilatura extraction in a separate thread
         try:
             import trafilatura
 
+            # ponytail: static HTML only; consider an approved renderer when representative publisher failures justify its cost, keeping blocked pages as failures.
             def _sync_extract(raw_data: bytes) -> Optional[str]:
                 return trafilatura.extract(
                     raw_data,
                     include_comments=False,
-                    include_tables=False,
+                    include_tables=include_tables,
                     favor_precision=True,
+                    # ponytail: measured publisher UI components only; revisit if DOM markers change or boilerplate survives, preserving reported text and ordinary links.
+                    prune_xpath=[
+                        '//*[contains(concat(" ", normalize-space(@class), " "), " timeline_pollWrapper_as ")]',
+                        '//section[@aria-label="About the Author"][contains(concat(" ", normalize-space(@class), " "), " aboutAuthorSlider ")]',
+                        '//p[contains(concat(" ", normalize-space(@class), " "), " content ")]'
+                        '[count(*)=1][count(text()[normalize-space()])=1][normalize-space(text()[1])="Also read:"]'
+                        '[a[@data-vars-link-type="Manual"][contains(concat(" ", normalize-space(@class), " "), " backlink ")]]',
+                    ],
                 )
 
             extracted_text = await asyncio.to_thread(
                 _sync_extract, bytes(content_bytes)
             )
         except Exception as e:
-            logger.warning("Trafilatura extraction failed for %s: %s", final_url, e)
+            logger.warning("Trafilatura extraction failed (%s)", type(e).__name__)
             return ExtractionResult(status="no_text", final_url=final_url)
 
         if not extracted_text or not extracted_text.strip():
-            logger.warning("No main article text found for %s", final_url)
+            logger.warning("No main article text found")
             return ExtractionResult(status="no_text", final_url=final_url)
 
         text = extracted_text.strip()
-        if len(text) > self.settings.ARTICLE_MAX_CHARS:
+        if limit_text and len(text) > self.settings.ARTICLE_MAX_CHARS:
             text = text[: self.settings.ARTICLE_MAX_CHARS]
 
         word_count = len(text.split())
 
         if word_count < self.settings.ARTICLE_MIN_WORDS:
             logger.warning(
-                "Extracted text too short (%d words < %d min) for %s",
+                "Extracted text too short (%d words < %d min)",
                 word_count,
                 self.settings.ARTICLE_MIN_WORDS,
-                final_url,
             )
             return ExtractionResult(
                 status="too_short",
@@ -131,10 +144,16 @@ class ArticleTextExtractor:
                 final_url=final_url,
             )
 
+        metadata = {}
+        if include_metadata:
+            from app.extraction.page_metadata import read_page_metadata
+            page_date, canonical_url = await asyncio.to_thread(read_page_metadata, bytes(content_bytes), final_url)
+            metadata = {"page_date": page_date, "canonical_url": canonical_url}
         return ExtractionResult(
             status="ok",
             text=text,
             word_count=word_count,
             final_url=final_url,
+            **metadata,
         )
 
