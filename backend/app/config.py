@@ -76,6 +76,11 @@ class Settings(BaseSettings):
     GROQ_QUERY_MODEL: str | None = None
     EVIDENCE_QUERY_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, le=30)
 
+    # Stage 4 is a separate, explicitly requested local/dev pilot.
+    EVIDENCE_JUDGE_ENABLED: bool = False
+    GROQ_JUDGE_MODEL: str | None = None
+    EVIDENCE_JUDGE_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0, le=30)
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

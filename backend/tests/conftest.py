@@ -10,6 +10,7 @@ def no_live_claim_storage(monkeypatch):
     monkeypatch.setenv("CLAIM_STORAGE_ENABLED", "false")
     monkeypatch.setenv("EVIDENCE_SEARCH_ENABLED", "false")
     monkeypatch.setenv("EVIDENCE_CAPTURE_ENABLED", "false")
+    monkeypatch.setenv("EVIDENCE_JUDGE_ENABLED", "false")
     monkeypatch.setenv("APPWRITE_API_KEY", "")
 
 

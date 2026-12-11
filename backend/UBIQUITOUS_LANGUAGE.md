@@ -92,7 +92,7 @@ Status: **v3.2** (2026-11-30). Split from the single v1 file and rebuilt from th
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
 | **Question Build** | Making the same question every time: the Claim, the sentence before it, and the passages tagged [E1], [E2]. Page text is data, never orders. | Prompt engineering |
-| **Code Fence** | Code that checks the Judge's reply: right form; the quote is inside the passage word for word; the [E] tag is real and the passage belongs to the stated link and an allowed Source; every Evidence has a passage, link and date; unknown Stances are rejected; "supports" with no quote becomes "says nothing"; Stances and final label do not contradict. | Validator, guardrail, LLM check |
+| **Code Fence** | Code that checks the Judge's reply: right form; the quote is inside the passage word for word; the [E] tag is real and the passage belongs to the stated link and an allowed Source; every Evidence has a passage, link and date; unknown Stances and ungrounded quotes are rejected; invalid pilot output is Could Not Finish, never manufactured says nothing; later Verdict consistency is checked separately. | Validator, guardrail, LLM check |
 | **Details Check** | Looks for the Claim's names, numbers and dates in the passage. If the Judge ignored details that are there, the Claim is flagged "unclear" for an Editor. A flag never changes a Verdict by itself. | Second opinion |
 
 ## Stage 5: Verdict and report
@@ -154,7 +154,7 @@ Status: **v3.2** (2026-11-30). Split from the single v1 file and rebuilt from th
 ## Example dialogue
 
 > **Dev:** "The **Judge** says a passage supports the **Claim**, but the quote is not in the passage. What now?"
-> **Domain expert:** "The **Code Fence** turns that Stance into 'says nothing'. The **Judge** only proposes."
+> **Domain expert:** "The **Code Fence** rejects the pilot reply as Could Not Finish. Invalid output is never a says-nothing classification. The **Judge** only proposes."
 > **Dev:** "Two **Passages** support it, but both are copies of one wire story."
 > **Domain expert:** "They share a **Copy Group**, so they count as one **Independent Source**. That limits the **Confidence**."
 > **Dev:** "Can the **Wikidata Helper** add a link as **Evidence**?"
@@ -388,3 +388,35 @@ A Google Search Plan contains one broad Search Query, matching the existing
 single RSS-query budget. Other providers may still propose up to two queries.
 Exact Search Anchors, saved Claim Records, discovery acknowledgement and all
 shared definitions retain their existing meanings. No judging approval is added.
+
+
+## Local Stage 4 classification pilot - 2026-12-11
+
+The approved pilot accepts one saved Claim only when needs_review=false. This
+means no current warning, not certified truth/context sufficiency. Discovery
+Acknowledgement remains discovery-only; the new classification request has no
+review override. Saved Claims and Evidence are never edited by classification.
+
+POST /api/evidence/classify receives saved Content/Claim IDs, one eligible URL
+and optional known origin. The server recaptures that page, selects up to three
+exact passages and uses at most one Judge call. Earlier displayed captures are
+not reused as trusted caller data. Tags and results remain request-local.
+
+Four pilot wire keys map directly to the existing four Stances: supports,
+opposes, supports_only_part, says_nothing. Legacy report types remain unchanged.
+Missing/unknown/duplicate tags, malformed output, invented/clipped quotes and
+unsupported full-support detail cues cause whole-call technical failure. No
+repair/retry/downgrade. Numeric/name/qualifier checks are conservative English
+lexical cues, not semantic entailment; detail warnings remain explicit.
+No passages skips Judge. Failure never creates a Verdict or successful empty
+classification. No live Stance quality/independence claim, report, UI or history.
+
+
+## Stage 4 rejection diagnostics - 2026-12-11
+
+A fixed classification rejection rule and optional real request-local passage
+tag describe technical failure only. They create no Stance, Verdict, review
+resolution or source independence. Unknown model tags/private draft values are
+never echoed. Existing saved Claim wording, warnings, Source/quote fences,
+call budgets and shared definitions remain unchanged. The first observed rule
+is not a semantic quality certificate or a diagnosis of earlier unobserved output.

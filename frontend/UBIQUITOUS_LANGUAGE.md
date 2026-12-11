@@ -228,3 +228,35 @@ after an uncertain save keeps the exact text/key and does not fetch the Article
 again. Source finding uses only returned saved Content/Claim IDs. Screen state
 is in memory; stored Claims remain durable after a screen refresh, but a resume
 screen is a separate Ticket. Shared definitions above remain unchanged.
+
+
+## Local Stage 4 classification pilot - 2026-12-11
+
+The approved pilot accepts one saved Claim only when needs_review=false. This
+means no current warning, not certified truth/context sufficiency. Discovery
+Acknowledgement remains discovery-only; the new classification request has no
+review override. Saved Claims and Evidence are never edited by classification.
+
+POST /api/evidence/classify receives saved Content/Claim IDs, one eligible URL
+and optional known origin. The server recaptures that page, selects up to three
+exact passages and uses at most one Judge call. Earlier displayed captures are
+not reused as trusted caller data. Tags and results remain request-local.
+
+Four pilot wire keys map directly to the existing four Stances: supports,
+opposes, supports_only_part, says_nothing. Legacy report types remain unchanged.
+Missing/unknown/duplicate tags, malformed output, invented/clipped quotes and
+unsupported full-support detail cues cause whole-call technical failure. No
+repair/retry/downgrade. Numeric/name/qualifier checks are conservative English
+lexical cues, not semantic entailment; detail warnings remain explicit.
+No passages skips Judge. Failure never creates a Verdict or successful empty
+classification. No live Stance quality/independence claim, report, UI or history.
+
+
+## Stage 4 rejection diagnostics - 2026-12-11
+
+A fixed classification rejection rule and optional real request-local passage
+tag describe technical failure only. They create no Stance, Verdict, review
+resolution or source independence. Unknown model tags/private draft values are
+never echoed. Existing saved Claim wording, warnings, Source/quote fences,
+call budgets and shared definitions remain unchanged. The first observed rule
+is not a semantic quality certificate or a diagnosis of earlier unobserved output.
