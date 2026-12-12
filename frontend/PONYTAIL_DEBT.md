@@ -10,3 +10,10 @@ Tracked deferrals and intentional simplifications across `frontend/src`.
 | `src/lib/data-source/live.ts` | Live `getReport` has no real report service | No report lookup or fabricated report history | When saved Verification Reports exist |
 | `src/app/feed/page.tsx` | Hotlinked Cover Images | The Publisher or Feed host sees the reader's IP | Before any public deploy: proxy or cache images |
 | `src/components/EvidenceCheck.tsx` | Browser retry and selection state stays in memory | Reload loses screen state; saved backend Claims remain durable | When resuming a check after page refresh is scoped |
+| `src/components/SourceResults.tsx` | Source labels reuse the current classification pilot | AI relationship labels have not passed held-out semantic quality checks; visible limitation remains | After held-out quality checks and before removing the AI limitation |
+
+
+Automatic-check update (2026-12-12): seven markers/rows retained. The existing
+in-memory resume and pilot-quality deferrals still apply. Selected-Claim attempts
+are now bounded to one retrieval and three sequential unique-page comparisons;
+no new retry framework, provider or persistent job store was introduced.

@@ -2,6 +2,7 @@
 import asyncio
 from collections import Counter
 import json
+import math
 from ipaddress import ip_address
 import re
 import unicodedata
@@ -114,6 +115,13 @@ class SkippedStatement(TextLocation):
     reason: Literal["opinion", "joke", "plan", "other"]
 
 
+class ClaimIssue(StrictModel):
+    rule: Literal['rate_limited', 'request_too_large', 'truncated_reply', 'invalid_response',
+                  'call_budget_exceeded', 'provider_denied', 'provider_unavailable']
+    provider_status: int | None = Field(default=None, ge=100, le=599)
+    previous_reply_rule: Literal['truncated_reply', 'invalid_response'] | None = None
+
+
 class ClaimExtractionResponse(StrictModel):
     status: Literal["ok", "could_not_finish"]
     reason: str | None
@@ -122,6 +130,8 @@ class ClaimExtractionResponse(StrictModel):
     skipped_statements: list[SkippedStatement]
     content_id: str | None = None
     schema_version: Literal[2] | None = Field(default=None, exclude_if=lambda value: value is None)
+    claim_issue: ClaimIssue | None = Field(default=None, exclude_if=lambda value: value is None)
+    retry_after_seconds: float | None = Field(default=None, ge=0, le=3600, exclude_if=lambda value: value is None)
 
 
 class SavedClaimsResponse(ClaimExtractionResponse):
@@ -132,7 +142,8 @@ class SavedClaimsResponse(ClaimExtractionResponse):
     @model_validator(mode="after")
     def validate_saved_grounding(self):
         ClaimExtractionRequest(text=self.text)
-        if self.status != "ok" or self.reason is not None or not self.content_id:
+        if (self.status != "ok" or self.reason is not None or not self.content_id
+                or self.claim_issue is not None or self.retry_after_seconds is not None):
             raise ValueError("Only completed extraction can be reloaded")
         chunks = sentences(self.text)
         for record in [*self.claims, *self.skipped_statements]:
@@ -234,10 +245,15 @@ def sentences(text: str) -> list[dict]:
     return result
 
 
-def failure(reason: str, message: str, status_code: int):
-    return JSONResponse(status_code=status_code, headers={"Cache-Control": "no-store"}, content={
+def failure(reason: str, message: str, status_code: int, *, issue=None, retry_after=None):
+    headers = {'Cache-Control': 'no-store'}
+    if retry_after is not None:
+        headers['Retry-After'] = str(math.ceil(retry_after))
+    return JSONResponse(status_code=status_code, headers=headers, content={
         "status": "could_not_finish", "reason": reason, "message": message,
         "claims": [], "skipped_statements": [],
+        **({'claim_issue': issue.model_dump()} if issue is not None else {}),
+        **({'retry_after_seconds': retry_after} if retry_after is not None else {}),
     })
 
 
@@ -339,13 +355,153 @@ def unique_object(pairs):
     return obj
 
 
+def sentence_batches(chunks):
+    batches = []
+    for chunk in chunks:
+        if not batches or sum(len(c['text']) for c in batches[-1]) + len(chunk['text']) > 4000:
+            batches.append([])
+        batches[-1].append(chunk)
+    return batches
+
+
+def retry_seconds(value):
+    try:
+        number = float(value)
+        return number if math.isfinite(number) and 0 <= number <= 3600 else None
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def token_reset_seconds(value):
+    match = re.fullmatch(r'(?:(\d+(?:\.\d+)?)m)?(?:(\d+(?:\.\d+)?)s)?', value or '')
+    if match and any(match.groups()):
+        return retry_seconds(float(match[1] or 0) * 60 + float(match[2] or 0))
+    return None
+
+
+async def propose_batches(config, chunks):
+    batches = sentence_batches(chunks)
+    if len(batches) > 4:
+        return failure('call_budget_exceeded', 'This article needs more AI work than the current extraction budget allows.', 413)
+    accepted, calls, rate_retried = [], 0, False
+    remaining, token_limit, reset_at, wait_status = -1, -1, 0, None
+    previous_reply_rule = None
+    deadline = asyncio.get_running_loop().time() + config.CLAIM_TIMEOUT_SECONDS
+    async with asyncio.timeout_at(deadline):
+        async with httpx.AsyncClient(timeout=config.CLAIM_TIMEOUT_SECONDS, trust_env=False,
+                                     follow_redirects=False) as client:
+            while batches:
+                batch = batches.pop(0)
+                preceding = chunks[batch[0]['sentence_id'] - 1]['text'] if batch[0]['sentence_id'] else ''
+                payload = {
+                    'model': config.GROQ_CLAIM_MODEL, 'temperature': 0,
+                    'max_completion_tokens': 4096, 'response_format': {'type': 'json_object'},
+                    'messages': [
+                        {'role': 'system', 'content': SYSTEM_PROMPT + json.dumps(Proposal.model_json_schema())},
+                        {'role': 'user', 'content': json.dumps({'sentences': batch, 'preceding_sentence': preceding}, ensure_ascii=False)},
+                    ],
+                }
+                if config.GROQ_CLAIM_MODEL in {'openai/gpt-oss-120b', 'openai/gpt-oss-20b'}:
+                    payload['reasoning_effort'] = 'low'
+                attempt, delay = 0, None
+                while True:
+                    # ponytail: byte estimate, not exact tokens; revisit after measured over-waiting before adding a tokenizer.
+                    # Include instructions, schema, context and a bounded chat-template margin.
+                    required = payload['max_completion_tokens'] + 256 + len(
+                        json.dumps(payload['messages'], ensure_ascii=False).encode('utf-8'))
+                    if token_limit > 0:
+                        required = min(required, token_limit)
+                    cooldown = reset_at if 0 <= remaining < required else 0
+                    delay = max(delay or 0, cooldown - asyncio.get_running_loop().time())
+                    if delay > 0:
+                        if delay >= deadline - asyncio.get_running_loop().time():
+                            return failure('provider_rate_limited', 'The AI service needs a longer wait than this extraction can allow. Try again later.', 503,
+                                issue=ClaimIssue(rule='rate_limited', provider_status=wait_status, previous_reply_rule=previous_reply_rule), retry_after=delay)
+                        await asyncio.sleep(delay)
+                        delay = None
+                    if calls >= 4:
+                        return failure('call_budget_exceeded', 'Claim Extraction reached its AI-call budget. No partial Claims were saved.', 503)
+                    calls += 1
+                    async with client.stream('POST', GROQ_URL, json=payload, headers={
+                        'Authorization': 'Bearer ' + config.GROQ_API_KEY.get_secret_value(),
+                        'Accept-Encoding': 'identity',
+                    }) as response:
+                        if response.status_code == 429:
+                            wait_status = 429
+                            delay = retry_seconds(response.headers.get('retry-after'))
+                            if rate_retried or delay is None or calls >= 4:
+                                return failure('provider_rate_limited', 'The AI service reached its request or token limit. Please wait before trying again.', 503,
+                                    issue=ClaimIssue(rule='rate_limited', provider_status=429, previous_reply_rule=previous_reply_rule), retry_after=delay)
+                            rate_retried = True
+                            continue
+                        if response.status_code == 413:
+                            if len(batch) > 1 and calls + len(batches) + 2 <= 4:
+                                middle = len(batch) // 2
+                                batches[:0] = [batch[:middle], batch[middle:]]
+                                break
+                            return failure('provider_request_too_large', 'The AI service cannot fit this article group within its token limit. No partial Claims were saved.', 503,
+                                issue=ClaimIssue(rule='request_too_large', provider_status=413, previous_reply_rule=previous_reply_rule))
+                        response.raise_for_status()
+                        if response.headers.get('content-encoding', 'identity').lower() != 'identity':
+                            return failure('invalid_response', 'Claim Extraction returned an unsupported encoding.', 502)
+                        raw = bytearray()
+                        if response.is_stream_consumed:
+                            raw.extend(response.content)
+                        else:
+                            async for block in response.aiter_raw():
+                                raw.extend(block)
+                                if len(raw) > 131_072:
+                                    break
+                        if len(raw) > 131_072:
+                            return failure('provider_reply_too_large', 'Claim Extraction reply exceeded its size limit.', 502)
+                        try:
+                            remaining = int(response.headers.get('x-ratelimit-remaining-tokens', '-1'))
+                            token_limit = int(response.headers.get('x-ratelimit-limit-tokens', '-1'))
+                        except ValueError:
+                            remaining, token_limit = -1, -1
+                        reset = token_reset_seconds(response.headers.get('x-ratelimit-reset-tokens'))
+                        reset_at = asyncio.get_running_loop().time() + reset if reset is not None else 0
+                        wait_status = 200
+                    reply_rule = 'invalid_response'
+                    try:
+                        choice = json.loads(raw, object_pairs_hook=unique_object)['choices'][0]
+                        if not isinstance(choice, dict) or not isinstance(choice.get('message'), dict):
+                            raise ValueError('Invalid message type')
+                        if choice.get('finish_reason') == 'length':
+                            reply_rule = 'truncated_reply'
+                            if len(batch) > 1 and calls + len(batches) + 2 <= 4:
+                                middle = len(batch) // 2
+                                batches[:0] = [batch[:middle], batch[middle:]]
+                                previous_reply_rule = reply_rule
+                                break
+                        if choice['finish_reason'] != 'stop' or choice['message'].get('refusal'):
+                            raise ValueError('Incomplete or refused reply')
+                        proposal = Proposal.model_validate(json.loads(choice['message']['content'], object_pairs_hook=unique_object))
+                        combined = Proposal(sentences=[*accepted, *proposal.sentences])
+                        data = ClaimExtractionResponse.model_validate(grounded_records(
+                            combined, chunks[:batch[-1]['sentence_id'] + 1])).model_dump(exclude={'content_id'})
+                        accepted = combined.sentences
+                        break
+                    except (ValueError, ValidationError, KeyError, IndexError, TypeError, RecursionError):
+                        previous_reply_rule = reply_rule
+                        if attempt:
+                            return failure('invalid_response', 'Claim Extraction returned an unusable reply.', 502,
+                                issue=ClaimIssue(rule=reply_rule, provider_status=200))
+                        attempt += 1
+                        payload['messages'][0]['content'] += (
+                            '\nThe previous reply failed validation. Return every sentence id exactly once, '
+                            'with exact source quotes and the required JSON schema.'
+                        )
+    return data
+
+
 @router.post("/extract", response_model=ClaimExtractionResponse,
              summary="Propose grounded Claims from supplied Article Text",
              responses={code: {"model": ClaimExtractionResponse} for code in (403, 409, 413, 502, 503, 504)})
 async def extract_claims(body: ClaimExtractionRequest, request: Request,
                          idempotency_key: str | None = Header(default=None, description="UUID v4 required when local/dev Claim storage is enabled.")):
     chunks = sentences(body.text)
-    # ponytail: one bounded Article Text call, up to 100 sentences; add batching when representative articles exceed this limit.
+    # ponytail: four calls of 4096 completion tokens and whole-sentence batches; revisit after measured bounded-extraction failures before increasing work or adding durable progress.
     if len(chunks) > 100:
         return failure("too_many_sentences", "Article Text exceeds the 100-sentence limit.", 413)
     config = Settings()
@@ -370,56 +526,21 @@ async def extract_claims(body: ClaimExtractionRequest, request: Request,
             return failure(error.reason, "Saved Claims could not be loaded. Try again.", error.status_code)
     if not config.GROQ_API_KEY or not config.GROQ_API_KEY.get_secret_value().strip():
         return failure("not_configured", "Claim Extraction is not configured.", 503)
-    payload = {
-        "model": config.GROQ_CLAIM_MODEL, "temperature": 0,
-        "max_completion_tokens": 8192, "response_format": {"type": "json_object"},
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT + json.dumps(Proposal.model_json_schema())},
-            {"role": "user", "content": json.dumps({"sentences": chunks}, ensure_ascii=False)},
-        ],
-    }
     try:
-        async with asyncio.timeout(config.CLAIM_TIMEOUT_SECONDS):
-            async with httpx.AsyncClient(timeout=config.CLAIM_TIMEOUT_SECONDS, trust_env=False,
-                                         follow_redirects=False) as client:
-                for attempt in range(2):
-                    async with client.stream("POST", GROQ_URL, json=payload, headers={
-                        "Authorization": "Bearer " + config.GROQ_API_KEY.get_secret_value(),
-                        "Accept-Encoding": "identity",
-                    }) as response:
-                        response.raise_for_status()
-                        if response.headers.get("content-encoding", "identity").lower() != "identity":
-                            return failure("invalid_response", "Claim Extraction returned an unsupported encoding.", 502)
-                        raw = bytearray()
-                        if response.is_stream_consumed:
-                            raw.extend(response.content)
-                        else:
-                            async for block in response.aiter_raw():
-                                raw.extend(block)
-                                if len(raw) > 131_072:
-                                    break
-                        if len(raw) > 131_072:
-                            return failure("provider_reply_too_large", "Claim Extraction reply exceeded its size limit.", 502)
-                    try:
-                        choice = json.loads(raw, object_pairs_hook=unique_object)["choices"][0]
-                        if not isinstance(choice, dict) or not isinstance(choice.get("message"), dict):
-                            raise ValueError("Invalid message type")
-                        if choice["finish_reason"] != "stop" or choice["message"].get("refusal"):
-                            raise ValueError("Incomplete or refused reply")
-                        proposal = Proposal.model_validate(json.loads(choice["message"]["content"], object_pairs_hook=unique_object))
-                        data = ClaimExtractionResponse.model_validate(grounded_records(proposal, chunks)).model_dump(exclude={"content_id"})
-                        break
-                    except (ValueError, ValidationError, KeyError, IndexError, TypeError, RecursionError):
-                        if attempt:
-                            return failure("invalid_response", "Claim Extraction returned an unusable reply.", 502)
-                        payload["messages"][0]["content"] += (
-                            "\nThe previous reply failed validation. Return every sentence id exactly once, "
-                            "with exact source quotes and the required JSON schema."
-                        )
+        data = await propose_batches(config, chunks)
+        if isinstance(data, JSONResponse):
+            return data
     except (TimeoutError, httpx.TimeoutException):
         return failure("timeout", "Claim Extraction took too long. Try again.", 504)
+    except httpx.HTTPStatusError as error:
+        status = error.response.status_code
+        rule = 'provider_denied' if status in {401, 403} else 'provider_unavailable'
+        message = ('The AI service rejected its access or model configuration.' if status in {401, 403}
+                   else 'Claim Extraction is unavailable. Try again later.')
+        return failure('provider_unavailable', message, 503, issue=ClaimIssue(rule=rule, provider_status=status))
     except httpx.HTTPError:
-        return failure("provider_unavailable", "Claim Extraction is unavailable. Try again later.", 503)
+        return failure("provider_unavailable", "Claim Extraction is unavailable. Try again later.", 503,
+                       issue=ClaimIssue(rule='provider_unavailable'))
     if store:
         try:
             data = await store.save(content_id.hex, body.text, data)

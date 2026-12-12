@@ -15,7 +15,7 @@ Updated: 2026-11-30. Paths are relative to backend/.
 | app/claim_extraction.py: request slots | Five concurrent requests per process; no shared client quota | Multiple replicas or evidence of one client starving others: add a shared quota |
 | app/claim_extraction.py: sentences | English-oriented deterministic sentence boundaries | A multilingual/abbreviation evaluation set shows incorrect splits: improve segmentation with measured examples |
 | app/claim_extraction.py: normalisation fence | Exact source wording only; proposed rewrites are retained in original words for review | A held-out entity/coreference fence evaluation passes: consider semantic normalisation |
-| app/claim_extraction.py: endpoint input | One model call over up to 100 sentence-sized Chunks; no batching | Representative Articles exceed the bound: add bounded batching without truncation |
+| app/claim_extraction.py: endpoint input | Whole-sentence batches, at most four calls of 4,096 completion tokens and 180 seconds; no durable in-progress resume or cross-process account pacing | Measured failures within these bounds: reassess work sizing/resume before increasing work; never truncate or save a partial extraction |
 
 
 
@@ -401,3 +401,28 @@ unfixed in this diagnostic-only slice. Its role in the old live failure is
 unproven. Revisit the existing lexical-cue limit with an explicitly scoped narrow
 correction, preserving exact saved text/quotes and rejecting actual name changes.
 Backend application markers remain 33, all with explicit revisit triggers.
+
+## Claim provider budget closure - 2026-12-12
+
+Observed account 429/TPM and request-size 413 failures supersede the old no-batching
+row. Header-directed waiting and at most one 429 retry remain request-local;
+five concurrent requests and other apps may still share the account allowance.
+More than four initial groups is rejected before AI work. Splits/repairs consume
+the same finite call budget. Extra prompt overhead may change actual usage.
+No claim of live reliability, semantic quality, quota ownership or automatic
+background resume. Existing committed replay remains the recovery contract.
+
+## Request pacing follow-up - 2026-12-12
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/claim_extraction.py: propose_batches pacing | Serialized UTF-8 prompt bytes + 256 margin + reply allowance; no exact tokenizer | Measured over-waiting: evaluate an approved exact tokenizer before increasing work budgets |
+
+Observed final-call 429 exposed the omitted prompt allowance. Pacing now includes
+serialized prompt UTF-8 bytes + 256 chat-template margin + the completion cap,
+limited to a positive reported TPM cap. This deliberately overestimates ordinary
+prose and can wait longer than exact token counting. It is not an exact tokenizer
+for every configured model. Revisit only if measured waits/failures remain a
+blocker; evaluate an approved tokenizer/work split before increasing call/token
+budgets. Missing/malformed hints and shared-account traffic remain bounded by
+existing failure/retry rules. No new dependency or cross-process scheduler.

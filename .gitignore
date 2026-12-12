@@ -1,11 +1,51 @@
+# Private configuration and credentials
+.env
+.env.*
+*.env
+!**/.env.example
+!**/*.env.example
+# The unreviewed legacy root example remains local. Use component examples.
+/.env.example
+
+# Dependencies, build output and caches
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 node_modules/
-.env
-.env.*
-!.env.example
-graphify-out/
-architecture/.agents/
-reference/
+.next/
+.next-*/
+coverage/
+**/test-results/
+**/playwright-report/
+
+# Personal context and installer backups live outside the repository
+/notes/
+/tickets/
+/*-backup-*/
+/backend/*_SPEC*.md
+/backend/*_VALIDATION*.md
+/backend/*_EVALUATION*.md
+/backend/*2026-*.md
+/frontend/*_SPEC_*.md
+/frontend/*_VALIDATION_*.md
+/frontend/*2026-*.md
+/architecture/documentation/*.md
+/skills/
+/_aside/
+/inspired-factcheck-app/
+/reference/
+/architecture/.agents/
+
+# Only reviewed backend/frontend graph artifacts are shared
+**/graphify-out/
+!backend/graphify-out/
+backend/graphify-out/*
+!backend/graphify-out/graph.json
+!backend/graphify-out/graph.html
+!backend/graphify-out/GRAPH_REPORT.md
+!frontend/graphify-out/
+frontend/graphify-out/*
+!frontend/graphify-out/graph.json
+!frontend/graphify-out/graph.html
+!frontend/graphify-out/GRAPH_REPORT.md

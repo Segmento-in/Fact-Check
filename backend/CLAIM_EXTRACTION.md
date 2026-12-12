@@ -50,7 +50,8 @@ record with `unclassified_text`.
 ## Method and Claim Fence
 
 Python divides text into sentence-sized Chunks and computes their locations.
-One Groq Chat Completions call proposes classifications and exact quote spans.
+Contiguous groups of whole sentences share a four-call Groq budget. Each call
+proposes classifications and exact quote spans; all groups must pass before save.
 It receives a fixed system instruction and JSON-encoded, explicitly untrusted
 sentence data. There are no tools, URL requests, or model-generated instructions
 executed by this endpoint. Existing HTTPX and Pydantic dependencies are reused.
@@ -58,9 +59,11 @@ executed by this endpoint. Existing HTTPX and Pydantic dependencies are reused.
 JSON Object Mode is locally validated with strict Pydantic models. All sentence
 IDs must appear exactly once. Unknown fields, invalid types, invented quotes,
 ambiguous repeated quotes, overlapping statements, duplicate JSON fields,
-incomplete output and provider refusals are rejected. One invalid-output retry
-is allowed within the same total deadline. An upstream HTTP/network failure is
-not automatically retried. Raw provider errors, Article Text and credentials
+incomplete output and provider refusals are rejected. One invalid-output repair per group is allowed within the same four-call
+ceiling and total deadline. A grouped 413 or proven length-truncated reply can
+be split at a sentence boundary if enough calls remain for all queued groups.
+One 429 retry is allowed only with a valid numeric provider Retry-After and enough
+time/calls. Other upstream HTTP/network failures are not automatically retried. Raw provider errors, Article Text and credentials
 are not written to application logs or included in failure messages.
 
 Normalisation is intentionally conservative: if the proposed `claim_text`
@@ -84,7 +87,10 @@ certified self-contained Claims. A bounded cue list is not semantic entailment.
 | 413 | `too_many_sentences` | More than 100 sentence-sized Chunks; no silent truncation |
 | 503 | `not_configured` | Missing or blank Groq key |
 | 503 | `busy` | All five per-process request slots are occupied |
-| 503 | `provider_unavailable` | Upstream HTTP failure, rate limit, authentication or connection failure |
+| 413/503 | `call_budget_exceeded` | More than four initial groups (no AI call), or combined work/repair ceiling reached; no partial Claims |
+| 503 | `provider_rate_limited` | Provider 429, or a required token-reset wait exceeds the deadline |
+| 503 | `provider_request_too_large` | Provider 413 cannot be split further within the work budget |
+| 503 | `provider_unavailable` | Other upstream HTTP, authentication/configuration or connection failure |
 | 504 | `timeout` | Total deadline or provider timeout |
 | 502 | `invalid_response` | Unusable proposal after one retry, or unsupported response encoding |
 | 502 | `provider_reply_too_large` | Provider reply exceeds 131,072 bytes |
@@ -93,8 +99,16 @@ Extraction failures have `status: "could_not_finish"`, a fixed plain message,
 and empty Claims/skipped lists. They cannot be confused with `status: "ok"` and
 no Claims. API responses use `Cache-Control: no-store`.
 
-The default total deadline is 20 seconds across both attempts. The provider has
-an 8,192 completion-token cap, at most 100 items per sentence, and a streamed
+The default model-work deadline is 180 seconds across all groups, waits and
+repairs (hard maximum 180). At most four calls each reserve 4,096 completion
+tokens: the same maximum 16,384 generation tokens as the previous two 8,192-token
+attempts. More calls can add prompt overhead; actual provider usage varies.
+Whole-sentence groups target 4,000 source code points, without clipping a long
+single sentence. This is not an exact tokenizer calculation or a promise every
+20,000-character input fits the four-call budget. GPT-OSS 120b/20b requests use
+documented low reasoning effort; the configured model remains unchanged.
+Provider token-headroom/reset hints can pace later calls, but do not coordinate
+other processes or account users. At most 100 items per sentence and a streamed
 128 KiB reply cap. Unsolicited compressed replies are rejected. HTTPS goes only
 to the fixed Groq API host, with normal certificate validation, redirects and
 environment proxies disabled. Cancellation closes the client and releases the
@@ -108,7 +122,9 @@ never provide its value in chat, commit it or put it in frontend settings.
 The installer does not open or change actual environment files.
 
 `GROQ_CLAIM_MODEL` defaults to `llama-3.3-70b-versatile`;
-`CLAIM_TIMEOUT_SECONDS` defaults to `20` (positive, capped at 60).
+`CLAIM_TIMEOUT_SECONDS` defaults to `180` (positive, capped at 180). An existing
+explicit private setting of 20 remains 20; set the process value to 180 when
+starting the backend to use the longer budget. The installer never edits it.
 Changing the model requires evaluation against representative labelled text.
 
 ## Verification and limits
@@ -213,3 +229,33 @@ Schema-1 records/retries stay unchanged with no proposal_spans field or rewrite.
 Existing grounding, warning reasons, IDs, transaction and quota bounds remain.
 Default search 409 remains; the later explicitly approved request-local warning
 acknowledgement is documented in EVIDENCE_RETRIEVAL.md. It is not review approval.
+
+## Bounded extraction and safe failure detail - 2026-12-12
+
+Optional `claim_issue` contains only fixed rule names, upstream HTTP status and
+an optional preceding invalid/truncated reply rule. Optional numeric
+`retry_after_seconds` and a rounded-up `Retry-After` header describe a safe
+provider wait; invalid/non-finite/negative/over-one-hour hints are omitted.
+Raw provider errors, private draft text and account identifiers are not exposed.
+Failures return empty Claims/skipped lists, not an accepted prefix. Success and
+saved replay omit these diagnostic fields; stored successes carrying them fail
+validation. Existing grounding, review flags, proposal spans, IDs and schema
+versions are unchanged. Exactly one atomic transaction follows full validation.
+
+See CLAIM_BUDGET_SPEC_2026-12-12.md and
+CLAIM_BUDGET_VALIDATION_2026-12-12.md. Claim Extraction does not depend on
+EVIDENCE_SEARCH_ENABLED. These checks do not establish live model accuracy.
+
+## Whole-request pacing correction - 2026-12-12
+
+Supersedes completion-only headroom. Before each next request, include serialized
+UTF-8 prompt bytes, 256 chat-template margin and the completion reservation in
+a conservative scheduling estimate. Instructions, schema, preceding context and
+repair messages count. Cap the pacing target at a positive provider TPM limit;
+a full allowance proceeds to real provider validation, not a capacity guarantee.
+When remaining headroom is lower, honor its valid token-reset duration within
+the deadline. Missing/malformed hints are not invented. Other account traffic
+can still use quota. Existing four calls/4096 tokens per call and one eligible
+429 retry stay unchanged. User approved 180 seconds of model work and a 280-second
+browser wait; set process CLAIM_TIMEOUT_SECONDS=180 if an older override remains.
+See CLAIM_PACING_SPEC_2026-12-12.md and dated validation. No new live call here.

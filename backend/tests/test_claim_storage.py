@@ -176,6 +176,68 @@ async def test_committed_retry_reuses_records_without_another_model_call(storage
 
 
 @pytest.mark.asyncio
+async def test_failed_later_batch_saves_nothing_then_same_key_finishes_once_and_replays(storage, monkeypatch):
+    text = 'A' * 2000 + '.\n' + 'B' * 2000 + '.'
+    key = str(uuid4())
+    seen, writes = [], []
+    fail_later = True
+
+    async def handle(request):
+        if request.url.host != 'api.groq.com':
+            if request.method != 'GET':
+                writes.append(request.method + ' ' + request.url.path)
+            return await storage.handle(request)
+        rows = json.loads(json.loads(request.content)['messages'][1]['content'])['sentences']
+        seen.append([row['sentence_id'] for row in rows])
+        if fail_later and rows[0]['sentence_id'] == 1:
+            return httpx.Response(429, text='private quota')
+        proposal = {'sentences': [{'sentence_id': row['sentence_id'], 'items': [{'kind': 'claim',
+            'quote': row['text'], 'claim_text': row['text'], 'sensitive_domain': None}]} for row in rows]}
+        return httpx.Response(200, json={'choices': [{'finish_reason': 'stop', 'message': {'content': json.dumps(proposal)}}]})
+
+    transport = httpx.MockTransport(handle)
+    real_client = httpx.AsyncClient
+
+    def client(*args, **kwargs):
+        kwargs.setdefault('transport', transport)
+        return real_client(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, 'AsyncClient', client)
+    failed = await post(text, key)
+    assert failed.status_code == 503 and failed.json()['claims'] == []
+    assert (await get(key)).status_code == 404
+    assert writes == [] and seen == [[0], [1]]
+    fail_later = False
+    complete = await post(text, key)
+    assert complete.status_code == 200
+    assert [row['start'] for row in complete.json()['claims']] == [0, 2002]
+    assert len(writes) == 3  # one transaction, operations and final commit
+    fresh_app = importlib.reload(main).app
+    assert (await get(key, application=fresh_app)).json()['claims'] == complete.json()['claims']
+    replay = await post(text, key, application=fresh_app)
+    assert replay.json() == complete.json()
+    assert seen == [[0], [1], [0], [1]] and len(writes) == 3
+
+
+@pytest.mark.asyncio
+async def test_saved_success_cannot_carry_failure_diagnostics(storage):
+    key = str(uuid4())
+    assert (await post('Delhi is in India. It has 20 labs. I like tea.', key)).status_code == 200
+
+    def corrupt(table, row):
+        if table == 'fact_checker_content':
+            metadata = json.loads(row['result_json'])
+            metadata['claim_issue'] = {'rule': 'rate_limited', 'provider_status': 429}
+            row['result_json'] = json.dumps(metadata)
+        return row
+
+    storage.corrupt = corrupt
+    response = await get(key)
+    assert response.status_code == 502
+    assert response.json()['reason'] == 'storage_invalid_response'
+
+
+@pytest.mark.asyncio
 async def test_incomplete_saved_records_are_failure_not_success_with_missing_claims(storage):
     saved = await post("Delhi is in India. It has 20 labs. I like tea.", str(uuid4()))
     storage.omit_claim = True

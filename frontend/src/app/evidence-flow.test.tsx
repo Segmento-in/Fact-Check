@@ -46,6 +46,7 @@ beforeEach(() => {
       ? { status: 'ok', text: claim.claim_text, word_count: 5, final_url: articleUrl, message: 'Extracted.' }
       : input.endsWith('/api/claims/extract') ? claimsReply()
       : input.endsWith('/api/evidence/retrieve') ? evidenceReply()
+      : input.endsWith('/api/evidence/classify') ? { ...evidenceReply() as typeof found, outcome: 'no_usable_passages', pages: [], passages: [], classifications: [] }
       : (() => { throw new Error('Unexpected external HTTP request'); })();
     return new Response(JSON.stringify(data), { status: input.endsWith('/api/evidence/retrieve') ? evidenceStatus : 200, headers: { 'Content-Type': 'application/json' } });
   }));
@@ -55,7 +56,6 @@ it('does not present a contradictory HTTP failure body as successful passages', 
   await extractAndChoose();
   evidenceStatus = 503;
   fireEvent.click(screen.getByLabelText('I understand these review notes and want to find sources.'));
-  fireEvent.click(screen.getByRole('button', { name: 'Find sources' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('unexpected response');
   expect(screen.queryByText(quote)).not.toBeInTheDocument();
   expect(requests).toHaveLength(3);
@@ -74,11 +74,9 @@ async function extractAndChoose() {
 
 it('takes an Article URL through saved Claims and one acknowledged evidence search without a fake report', async () => {
   await extractAndChoose();
-  const find = screen.getByRole('button', { name: 'Find sources' });
-  expect(find).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Find sources' })).not.toBeInTheDocument();
   expect(requests).toHaveLength(2);
   fireEvent.click(screen.getByLabelText('I understand these review notes and want to find sources.'));
-  fireEvent.click(find);
   expect(await screen.findByText(quote)).toBeInTheDocument();
   expect(screen.getByText('Publication date not supplied')).toBeInTheDocument();
   const link = screen.getByRole('link', { name: 'Read source article' });
@@ -118,24 +116,27 @@ it.each([1, 2])('allows a safety-tagged warning-free Claim without acknowledgeme
   evidenceReply = () => ({ ...found, claim: ordinary, review_warnings_acknowledged: false });
   await extractAndChoose();
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Find sources' })).toBeEnabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Find sources' }));
-  await screen.findByText(quote);
+  await screen.findByRole('button', { name: 'Check again' });
+  expect(requests).toHaveLength(4);
   expect(JSON.parse(requests[2].init.body as string).acknowledge_review_warnings).toBe(false);
 });
 
-it('resets acknowledgement when another Claim is selected and never searches on selection or option changes', async () => {
+it('resets acknowledgement on another flagged Claim and never searches it before acknowledgement or on option changes', async () => {
   const second = { ...claim, id: 'c'.repeat(32), claim_text: 'The council approved the bridge.', original_sentence: 'The council approved the bridge.', previous_sentence: claim.claim_text };
   claimsReply = () => ({ ...saved, claims: [claim, second] });
   await extractAndChoose();
   fireEvent.click(screen.getByRole('checkbox'));
+  await screen.findByRole('button', { name: 'Check again' });
+  fireEvent.click(screen.getByRole('button', { name: 'Change claim' }));
   fireEvent.click(screen.getByRole('radio', { name: second.claim_text }));
   expect(screen.getByRole('checkbox')).not.toBeChecked();
-  expect(screen.getByRole('button', { name: 'Find sources' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('Advanced options'));
   fireEvent.change(screen.getByLabelText('Search provider'), { target: { value: 'newsapi' } });
   fireEvent.change(screen.getByLabelText('Query method'), { target: { value: 'deterministic' } });
-  expect(requests).toHaveLength(2);
-  expect(screen.getByText('Preceding context')).toBeInTheDocument();
+  expect(requests).toHaveLength(3);
+  fireEvent.click(screen.getByText('Read the claim in context'));
+  expect(screen.getByText('Preceding context')).toBeVisible();
 });
 
 it.each(['empty', 'partial', 'failure'])('shows %s retrieval distinctly without a retry or fallback', async mode => {
@@ -145,8 +146,7 @@ it.each(['empty', 'partial', 'failure'])('shows %s retrieval distinctly without 
   evidenceStatus = mode === 'failure' ? 503 : 200;
   await extractAndChoose();
   fireEvent.click(screen.getByRole('checkbox'));
-  fireEvent.click(screen.getByRole('button', { name: 'Find sources' }));
-  const heading = mode === 'partial' ? 'Some passages found; search incomplete' : mode === 'empty' ? 'No usable passages found in this search' : 'Search could not finish';
+  const heading = mode === 'partial' ? 'Some sources found; search incomplete' : mode === 'empty' ? 'No usable evidence found' : 'Search could not finish';
   expect(await screen.findByText(heading)).toBeInTheDocument();
   if (mode === 'partial') { expect(screen.getByText(quote)).toBeInTheDocument(); expect(screen.getByText('A second page timed out.')).toBeInTheDocument(); }
   else expect(screen.queryByText(quote)).not.toBeInTheDocument();
@@ -165,7 +165,6 @@ it.each(['offset', 'unsafe_link', 'claim', 'content', 'warnings'])('rejects mism
   };
   await extractAndChoose();
   fireEvent.click(screen.getByRole('checkbox'));
-  fireEvent.click(screen.getByRole('button', { name: 'Find sources' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('unexpected response');
   expect(screen.queryByText(quote)).not.toBeInTheDocument();
   expect(requests).toHaveLength(3);
@@ -183,15 +182,15 @@ it('shows no checkable Claims without a report or an evidence call', async () =>
   claimsReply = () => ({ ...saved, claims: [] });
   startArticle();
   expect(await screen.findByText('No checkable Claims were found. Try another article.')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Find sources' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
   expect(requests).toHaveLength(2);
 });
 
 it('clears old Claims and passages when the Article URL changes', async () => {
   await extractAndChoose();
   fireEvent.click(screen.getByRole('checkbox'));
-  fireEvent.click(screen.getByRole('button', { name: 'Find sources' }));
   await screen.findByText(quote);
+  fireEvent.click(screen.getByText('Article and extracted text'));
   fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: 'https://apnews.com/article/another' } });
   expect(screen.queryByText(quote)).not.toBeInTheDocument();
   expect(screen.queryByRole('radio')).not.toBeInTheDocument();
@@ -200,16 +199,44 @@ it('clears old Claims and passages when the Article URL changes', async () => {
 
 it('bounds a stalled request and leaves retry explicit', async () => {
   await extractAndChoose();
-  fireEvent.click(screen.getByRole('checkbox'));
   vi.useFakeTimers();
   vi.mocked(fetch).mockImplementationOnce((input, init) => {
     requests.push({ url: String(input), init: init! });
     return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))));
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Find sources' }));
+  fireEvent.click(screen.getByRole('checkbox'));
   expect(screen.getByLabelText('Article URL')).toBeDisabled();
   await act(async () => { await vi.advanceTimersByTimeAsync(70_000); });
   expect(screen.getByRole('alert')).toHaveTextContent('took too long');
-  expect(screen.getByRole('button', { name: 'Find sources' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Check again' })).toBeEnabled();
   expect(requests).toHaveLength(3);
+});
+
+it('allows slower Claim extraction, bounds a stall and retries the same text and key', async () => {
+  const normalFetch = vi.mocked(fetch).getMockImplementation()!;
+  let stalled = true;
+  vi.useFakeTimers();
+  vi.mocked(fetch).mockImplementation((input, init) => {
+    if (String(input).endsWith('/api/claims/extract') && stalled) {
+      requests.push({ url: String(input), init: init! });
+      return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))));
+    }
+    return normalFetch(input, init);
+  });
+  startArticle();
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  expect(requests).toHaveLength(2);
+  await act(async () => { await vi.advanceTimersByTimeAsync(240_000); });
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Article URL')).toBeDisabled();
+  await act(async () => { await vi.advanceTimersByTimeAsync(40_000); });
+  expect(screen.getByRole('alert')).toHaveTextContent('took too long');
+  expect(requests).toHaveLength(2);
+  stalled = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Retry Claims' }));
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  expect(screen.getByRole('radio', { name: claim.claim_text })).toBeInTheDocument();
+  expect(requests).toHaveLength(3);
+  expect(requests[2].init.body).toBe(requests[1].init.body);
+  expect(new Headers(requests[2].init.headers).get('Idempotency-Key')).toBe(new Headers(requests[1].init.headers).get('Idempotency-Key'));
 });

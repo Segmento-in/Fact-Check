@@ -331,7 +331,7 @@ async def test_truncated_or_refused_outputs_are_not_success(groq, finish, refusa
 @pytest.mark.parametrize("reply,expected,reason", [
     (httpx.ReadTimeout("private upstream detail"), 504, "timeout"),
     (httpx.ConnectError("private upstream detail"), 503, "provider_unavailable"),
-    (httpx.Response(429, text="private upstream detail"), 503, "provider_unavailable"),
+    (httpx.Response(429, text="private upstream detail"), 503, "provider_rate_limited"),
     (httpx.Response(401, text="private upstream detail"), 503, "provider_unavailable"),
     (httpx.Response(503, text="private upstream detail"), 503, "provider_unavailable"),
 ])

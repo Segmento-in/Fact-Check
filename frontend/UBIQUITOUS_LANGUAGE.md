@@ -1,10 +1,41 @@
 # Ubiquitous Language — Fact Checker (Frontend)
 
-Status: **v3.4** (2026-12-02). Split from the single v1 file. This file holds the **screens and what the User sees**. Pipeline terms live in the backend file.
+Status: **v3.4** (2026-12-12). Split from the single v1 file. This file holds the **screens and what the User sees**. Pipeline terms live in the backend file.
 
 - **Shared terms** (first section) are word-for-word identical in both files. Change one, change both.
 - Terms marked *(open)* are not decided yet.
 - Coding Agent: read both files before touching code. Update your own side when understanding changes. Never rename a term in code without updating this file.
+
+## Current implementation boundary
+
+Stages 1-3 and a bounded Stage 4 pilot are implemented. Live mode takes an Article
+URL, saves grounded Claims, and starts one Automatic Check after the User selects
+one warning-free Claim: one retrieval then up to three unique source URLs checked
+sequentially. Each comparison recaptures its own page and may replace older quotes.
+Labels describe individual quotes, never a final Claim or Publisher Verdict.
+
+Review-required Claims pause for Discovery Acknowledgement. It permits finding
+sources only; it never permits judging or clears saved warnings. Empty retrieval
+skips the Judge. Technical/invalid output stops later comparisons while retaining
+earlier valid labels. Returning from the chooser or editing advanced options makes
+no call; Check again explicitly starts another bounded attempt. Leaving the screen
+stops later calls; an already-running backend request may complete.
+
+Claim Extraction has at most four bounded model calls, a 180-second AI deadline,
+280-second browser ceiling and all-or-nothing save/replay with identical retry
+text/key. Estimates/pacing do not guarantee quota or usable model output. Google
+News remains experimental. Search results/headlines are not Evidence, and ten
+eligible domains do not establish independence. Current Copy Groups use exact
+cleaned text or final-URL equality only. Request-local tags are not durable IDs.
+
+Stage 5 Verdict/word-only Confidence/real report and Stage 6 human review/history
+remain planned. Legacy report types and sample reports remain separate from live
+Source Comparisons. Example UI fixtures do not prove live model quality or recall.
+The six-stage tables below describe the full design, including these planned stages.
+
+Saved Claim and evidence routes remain loopback-only. Environment variables cannot
+enable hosted live access; authenticated ownership/access policy is separate work.
+Current deployment settings are documented in the root DEPLOYMENT.md.
 
 ## Shared terms (identical in both files)
 
@@ -19,7 +50,7 @@ Status: **v3.4** (2026-12-02). Split from the single v1 file. This file holds th
 | **Trusted Source List** | The reviewed list of 10 Sources eligible to supply Evidence; membership alone does not establish truth or independence. | Whitelist, allowlist, source pool |
 | **Discovery Page** | A background page used to find links to original Sources; its text is not Evidence. | Evidence page, proof |
 | **Search Anchor** | A short exact span of a saved Claim used in a Search Query; never an added fact or Evidence. | Added keyword, proof |
-| **Search Plan** | Up to two code-validated Search Queries proposed for one saved Claim; never a Claim rewrite or Evidence. | Research result, proof, Verdict |
+| **Search Plan** | Code-validated exact-Claim Search Queries: exactly one broader query for Google News; up to two for the other existing providers. Never a Claim rewrite or Evidence. | Research result, proof, Verdict |
 | **Candidate Page** | A page URL returned by a discovery provider and retained under the Trusted Source policy; not fetched or accepted as Evidence yet. | Evidence, proof, search snippet |
 | **Evidence** | A passage fetched from a real page of a Source, kept with its link, an explicit page date or null, and UTC fetch time. Never hand-written, seeded or recalled from an LLM's memory. | Proof (code and data), data, reference, snippet from memory |
 | **Stance** | How one piece of Evidence relates to a Claim: supports, opposes, supports only part, or says nothing. | Side, direction, refutes, neutral |
@@ -38,13 +69,16 @@ Status: **v3.4** (2026-12-02). Split from the single v1 file. This file holds th
 | **Proposal Span** | An original exact model proposal with absolute text offsets, kind and proposed Sensitive Domain; provenance only, not a certified complete assertion. | Normalised fact, approved Claim |
 | **Captured Page** | Actual cleaned text fetched from an eligible Source, with requested/final URLs, explicit publication date or null, and UTC fetch time; no truth or independence judgment. | Search snippet, generated Evidence |
 | **Discovery Acknowledgement** | Explicit request-local acceptance of unresolved review warnings for discovery and retrieval; it changes no saved Claim and grants no approval for judging or a Verdict. | Review resolution, truth approval |
+| **Source Comparison** | A request-local comparison of one saved Claim with quotes from one freshly captured eligible page, showing per-quote Stances and no Claim Verdict. | Truth result, Publisher verdict, report |
+
+| **Automatic Check** | One bounded source search for one selected saved Claim, followed by up to three sequential source-page comparisons; no automatic retry or final Claim Verdict. | Background job, report |
 
 ## Screens (routes)
 
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
 | **Content Kind Selector** | The group of four options above the Check Box where the User picks a Content Kind. Not tabs: every kind uses the same pipeline and shows the same Report. | Tabs, Tool picker |
-| **Check Page** | The `/` screen: a Content Kind Selector, one box for text or a link, the "I wrote this" switch and one button. | Home, chatbot, analyzer |
+| **Check Page** | The `/` screen. Live mode accepts an Article URL, saves Claims and automatically checks one selected Claim. Sample mode retains its separate illustrative report flow. | Report history, chatbot |
 | **Report Dashboard** | The `/report/[id]` screen that shows one Verification Report. Its own route, never shown below the Check Box. Try again re-loads the report. | Result page, results panel |
 | **Live Feed Page** | The `/feed` screen: Articles the platform checks by itself. The User only reads and cannot control it. | News page, ticker |
 | **Feed Card** | One Article on the Live Feed Page: a Cover Image or Cover Tile, a Feed Pill and date, a headline, a Feed Card State area pinned at the bottom, and a byline with Publisher and Feed Score when available. Cards in a row have equal height. | Article tile, news card |
@@ -157,106 +191,18 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 - **Claim Record** and **Content ID** are shared terms above. **Evidence Record / Copy Group** remain defined in the backend UL; the live passage view is connected, while judging and real reports remain pending.
 - **Icon library** *(open, default lucide-react per the PRD)*: one family only.
 
-## Live Feed quantity
+## Live source result terms
 
-- Live mode requests up to 60 Articles with `source=all` and `extract_text=false`, so all configured Feeds are requested even when the backend default selects one.
-- Feed Cards retain the current Cover Image or Cover Tile, Feed Pill, Publisher, date, Feed Score and Feed Card State. An Article awaiting verification stays Not checked yet.
-- The request timeout is 30 seconds. Sample Data stays at eight Articles; use `NEXT_PUBLIC_DATA_SOURCE=live` to load real Articles.
+| Screen term | Meaning |
+| --- | --- |
+| **Focused results view** | One selected Claim above source cards; Change claim returns to the saved list without repeating Article Extraction. |
+| **Publisher card** | Captured page quotes grouped under their actual Publisher, with per-quote labels and source links. |
+| **Comparison label** | Plain wording of one validated quote's Stance; not a truth stamp for the Claim or Publisher. |
+| **Advanced options** | Optional existing provider/query controls; edits apply to the next explicit Check again attempt and never trigger a request. |
 
-## Additional Feeds
-
-- Google News, NewsData.io and NewsAPI use the same Feed Cards as Hacker News and Medium. `source` remains the Feed name; optional `publisher` holds the Publisher label. The frontend prefers that label and retains its existing domain fallback.
-- Only Hacker News has a Feed Score. Publisher popularity, provider rankings, sentiment and API-generated summaries never become Verdicts, Confidence or Evidence.
-- The frontend environment file contains public Data Source and API URL settings only. Provider credentials belong only in the backend environment file.
-
-## Claim persistence boundary — 2026-11-29
-
-Local/dev storage is an opt-in backend capability using dedicated Fact Checker
-tables in the existing Pulse Appwrite database. Successful saved extraction
-commits exact Content, Claim Records and skipped statements together. Claims
-remain unverified; review flags are preserved. A Content ID is not a report ID.
-The existing stateless mode remains available with storage disabled. No
-Evidence Retrieval, Verdict, frontend integration or full Saved History is
-delivered by this storage slice. See backend/CLAIM_STORAGE.md for setup and
-bounds. The native user suite and one-Claim Appwrite save/read/restart/retry
-smoke passed on 2026-11-29; the backend validation record preserves the proof.
-This confirms local/dev Claim persistence, not truth or a Verification Report.
-
-## Candidate Page search boundary - 2026-11-29
-
-The opt-in local/dev backend can search a saved Claim with NewsAPI. Results
-are Candidate Pages, never Evidence or Verification Reports. Claims needing
-review remain flagged and search pauses. A successful empty bounded search
-does not establish No Proof Found. Page capture, passages and frontend
-integration remain pending. See backend/EVIDENCE_SEARCH.md.
-
-## Wikipedia discovery boundary - 2026-11-30
-
-Wikipedia is a background Discovery Page provider, not an Evidence Source.
-Its official API can find matching pages and outbound URLs. Only original
-URLs on the same eight Trusted Sources become Candidate Pages; outward links
-are not all citations. Unknown publisher titles stay null. Discovery Page
-identity/title/URL is kept separately. No page capture or second Claim
-Extraction pass is delivered. DuckDuckGo HTML is parked after a real bot
-challenge; it is never treated as successful empty discovery.
-
-## Approved retrieval boundary - 2026-12-01
-
-Shared terminology above covers Proposal Spans, Captured Pages and request-local
-Discovery Acknowledgement. Frontend integration remains pending. No Stances,
-Verdicts, Confidence, reports, editor actions or history are delivered by these
-backend contracts. Architecture stages and Source eligibility remain unchanged.
-
-
-## Live selected-Claim evidence view — 2026-12-02
-
-In live mode the Check Page accepts an Article URL, displays saved Claims and
-lets the User select exactly one Claim for explicit evidence finding. Original
-sentence, preceding context, proposal text and review notes remain visible.
-Discovery Acknowledgement is request-local and never clears warnings or approves
-judging. A warning-free Claim is still unverified. Sensitive Domain alone does
-not require acknowledgement.
-
-The evidence finding result displays real captured passages, publisher links,
-an explicit publication date or missing-date label, and fetch time. Partial,
-empty and failed searches are distinct. It is separate from a Verification
-Report; no Stance, Verdict, Confidence, report ID or independent-source tally is
-created. Sample Data remains illustrative and separate from the live view.
-
-New intended Claim Extraction gets a new UUID v4 request key. Deliberate retry
-after an uncertain save keeps the exact text/key and does not fetch the Article
-again. Source finding uses only returned saved Content/Claim IDs. Screen state
-is in memory; stored Claims remain durable after a screen refresh, but a resume
-screen is a separate Ticket. Shared definitions above remain unchanged.
-
-
-## Local Stage 4 classification pilot - 2026-12-11
-
-The approved pilot accepts one saved Claim only when needs_review=false. This
-means no current warning, not certified truth/context sufficiency. Discovery
-Acknowledgement remains discovery-only; the new classification request has no
-review override. Saved Claims and Evidence are never edited by classification.
-
-POST /api/evidence/classify receives saved Content/Claim IDs, one eligible URL
-and optional known origin. The server recaptures that page, selects up to three
-exact passages and uses at most one Judge call. Earlier displayed captures are
-not reused as trusted caller data. Tags and results remain request-local.
-
-Four pilot wire keys map directly to the existing four Stances: supports,
-opposes, supports_only_part, says_nothing. Legacy report types remain unchanged.
-Missing/unknown/duplicate tags, malformed output, invented/clipped quotes and
-unsupported full-support detail cues cause whole-call technical failure. No
-repair/retry/downgrade. Numeric/name/qualifier checks are conservative English
-lexical cues, not semantic entailment; detail warnings remain explicit.
-No passages skips Judge. Failure never creates a Verdict or successful empty
-classification. No live Stance quality/independence claim, report, UI or history.
-
-
-## Stage 4 rejection diagnostics - 2026-12-11
-
-A fixed classification rejection rule and optional real request-local passage
-tag describe technical failure only. They create no Stance, Verdict, review
-resolution or source independence. Unknown model tags/private draft values are
-never echoed. Existing saved Claim wording, warnings, Source/quote fences,
-call budgets and shared definitions remain unchanged. The first observed rule
-is not a semantic quality certificate or a diagnosis of earlier unobserved output.
+| Stance key | Reader wording |
+| --- | --- |
+| supports | This agrees with the claim. |
+| opposes | This disagrees with the claim. |
+| supports_only_part | This agrees with only part of the claim. |
+| says_nothing | This doesn't tell us whether the claim is right. |

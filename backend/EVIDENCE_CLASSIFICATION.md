@@ -1,9 +1,12 @@
 # One saved Claim, one captured page, bounded Stage 4 pilot
 
-User approved 11 December 2026: warning-free saved Claims only; one supplied
-publisher URL recaptured by the server; at most three exact passages and one
-Judge call; four Stances; invalid output fails the whole call. No live evaluation,
-frontend, Verdict, Confidence, report, storage write or publication is authorized.
+The endpoint accepts one saved warning-free Claim and one eligible publisher URL.
+It recaptures the page, selects at most three exact passages and makes at most one
+bounded Judge call. Four Stances are allowed; invalid output fails the whole call.
+The endpoint performs no search, storage write, final Verdict or report creation.
+The frontend may orchestrate up to three sequential page comparisons after one
+retrieval under the approved selected-Claim attempt budget. Hosted access remains
+blocked by the current local-only gate; see the root deployment guide.
 
 ## Problem Statement
 
@@ -83,5 +86,5 @@ says-nothing downgrade and diagram retry wording only for this new contract.
 Existing 502/judge_invalid_response now adds optional judge_issue with a fixed
 rule and a valid request-local passage tag or null. Other outcomes omit it.
 It reports the first observed rejection without raw drafts/values or any retry.
-See EVIDENCE_CLASSIFICATION_DIAGNOSTICS_2026-12-11.md. No earlier live failure is
+See EVIDENCE_CLASSIFICATION_DIAGNOSTICS.md. No earlier live failure is
 retroactively diagnosed. Acceptance/fence policy and model budgets are unchanged.
