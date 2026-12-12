@@ -1,4 +1,4 @@
-import type { ClaimRecord, SensitiveDomain } from './contract';
+import type { ClaimRecord, SensitiveDomain, Stance } from './contract';
 
 export interface SavedClaim extends ClaimRecord {
   needsReview: boolean;
@@ -53,4 +53,25 @@ export interface EvidenceWorkflow {
   extractArticle(url: string): Promise<ArticleText>;
   extractClaims(text: string, idempotencyKey: string): Promise<SavedExtraction>;
   retrieve(input: EvidenceRequest): Promise<FoundEvidence>;
+  classify(input: SourceComparisonRequest): Promise<SourceComparison>;
+}
+
+export interface SourceComparisonRequest {
+  contentId: string;
+  claim: SavedClaim;
+  url: string;
+  originUrl: string;
+}
+
+export interface ComparedQuote extends FoundPassage {
+  stance: Stance;
+  quote: string;
+  detailWarnings: string[];
+}
+
+export interface SourceComparison {
+  status: 'ok' | 'could_not_finish';
+  outcome: 'classified' | 'no_usable_passages' | null;
+  reason: string | null;
+  quotes: ComparedQuote[];
 }

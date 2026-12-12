@@ -177,7 +177,7 @@ EVIDENCE_QUERY_QUALITY_SPEC.md and EVIDENCE_QUERY_QUALITY_EVALUATION.md.
 The User approved adding timesofindia.indiatimes.com and hindustantimes.com to
 the existing eight Sources: TEN eligible Sources now, with no wildcard approval
 of indiatimes.com or its sibling publishers. Eligibility is not truth or
-independence. See SOURCE_POLICY_2026-11-30.md; earlier eight-source statements
+independence. See SOURCE_POLICY.md; earlier eight-source statements
 above describe the historical slice.
 
 POST /api/evidence/search additionally accepts provider=newsdata using the

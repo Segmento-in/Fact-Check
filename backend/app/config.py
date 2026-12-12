@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     # Stage 2: Groq proposes Claims; local code checks all grounding.
     GROQ_API_KEY: SecretStr | None = Field(default=None, repr=False)
     GROQ_CLAIM_MODEL: str = "llama-3.3-70b-versatile"
-    CLAIM_TIMEOUT_SECONDS: float = Field(default=20.0, gt=0, le=60)
+    CLAIM_TIMEOUT_SECONDS: float = Field(default=180.0, gt=0, le=180)
 
     # Opt in only for the local/dev Claim persistence slice.
     CLAIM_STORAGE_ENABLED: bool = False

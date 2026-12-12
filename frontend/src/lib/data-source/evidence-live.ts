@@ -1,7 +1,7 @@
 import type { SensitiveDomain } from '../contract';
-import type { EvidenceRequest, EvidenceWorkflow, FoundEvidence, SavedClaim } from '../evidence-contract';
+import type { EvidenceRequest, EvidenceWorkflow, FoundEvidence, SavedClaim, SourceComparisonRequest, SourceComparison, ComparedQuote } from '../evidence-contract';
 
-function invalid(): never { throw new Error('The backend returned an unexpected response. No passages are shown.'); }
+function invalid(): never { throw new Error('The service returned an unexpected response. No new results are shown.'); }
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return invalid();
   return value as Record<string, unknown>;
@@ -54,7 +54,7 @@ function claim(value: unknown): SavedClaim {
   };
 }
 
-function evidence(raw: Record<string, unknown>, input: EvidenceRequest): FoundEvidence {
+function evidence(raw: Record<string, unknown>, input: Pick<EvidenceRequest, 'contentId' | 'claim'>): FoundEvidence {
   if (raw.status !== 'ok' && raw.status !== 'could_not_finish') return invalid();
   if (raw.outcome !== null && raw.outcome !== 'passages_found' && raw.outcome !== 'partial' && raw.outcome !== 'no_usable_passages') return invalid();
   if (raw.content_id != null && raw.content_id !== input.contentId) return invalid();
@@ -86,6 +86,33 @@ function evidence(raw: Record<string, unknown>, input: EvidenceRequest): FoundEv
     coverageNote: discovery?.coverage_note == null ? null : text(discovery.coverage_note) };
 }
 
+function comparison(raw: Record<string, unknown>, input: SourceComparisonRequest): SourceComparison {
+  if (raw.outcome !== null && raw.outcome !== 'classified' && raw.outcome !== 'no_usable_passages') return invalid();
+  const parsed = evidence({ ...raw, outcome: raw.outcome === 'classified' ? 'passages_found' : raw.outcome }, input);
+  const labels = array(raw.classifications, 3).map(object);
+  if (parsed.status === 'could_not_finish' || raw.outcome !== 'classified') {
+    if (labels.length || (parsed.status === 'could_not_finish' && raw.outcome !== null)) return invalid();
+    return { status: parsed.status, outcome: raw.outcome, reason: parsed.reason, quotes: [] };
+  }
+  const pages = array(raw.pages, 1).map(object);
+  if (pages.length !== 1 || pages[0].requested_url !== input.url || raw.judge_issue != null || raw.reason != null
+      || labels.length !== parsed.passages.length || new Set(labels.map(item => item.tag)).size !== labels.length) return invalid();
+  const quotes = parsed.passages.map<ComparedQuote>(passage => {
+    const label = labels.find(item => item.tag === passage.tag);
+    if (!label || !/^\[E[1-3]\]$/.test(passage.tag)) return invalid();
+    const stance = label.stance;
+    if (stance !== 'supports' && stance !== 'opposes' && stance !== 'supports_only_part' && stance !== 'says_nothing') return invalid();
+    const quote = text(label.quote), start = integer(label.quote_start), end = integer(label.quote_end);
+    const points = Array.from(text(pages[0].text));
+    const original = array(raw.passages, 3).map(object).find(item => item.tag === passage.tag)!;
+    if (!quote.trim() || Array.from(quote).length > 1200 || start < integer(original.start) || end > integer(original.end)
+        || end <= start || points.slice(start, end).join('') !== quote || !passage.text.includes(quote)
+        || passage.text.indexOf(quote) !== passage.text.lastIndexOf(quote)) return invalid();
+    return { ...passage, stance, quote, detailWarnings: array(label.detail_warnings, 10).map(text) };
+  });
+  return { status: 'ok', outcome: 'classified', reason: null, quotes };
+}
+
 export function createEvidenceWorkflow(baseUrl: string): EvidenceWorkflow {
   async function request(path: string, body: unknown, timeout: number, key?: string, keepFailure = false) {
     const controller = new AbortController();
@@ -112,7 +139,7 @@ export function createEvidenceWorkflow(baseUrl: string): EvidenceWorkflow {
       return { text: text(raw.text), finalUrl: link(raw.final_url, false), wordCount: integer(raw.word_count) };
     },
     async extractClaims(articleText, key) {
-      const raw = await request('/api/claims/extract', { text: articleText }, 130_000, key);
+      const raw = await request('/api/claims/extract', { text: articleText }, 280_000, key);
       if (raw.status !== 'ok') throw new Error(text(raw.message));
       if (raw.content_id == null) throw new Error('Claims were not saved. Start the local backend with Claim storage enabled, then retry Claims.');
       const claims = array(raw.claims, 99).map(claim);
@@ -124,6 +151,12 @@ export function createEvidenceWorkflow(baseUrl: string): EvidenceWorkflow {
         provider: input.provider, query_strategy: input.queryStrategy,
         acknowledge_review_warnings: input.acknowledgeReviewWarnings, origin_url: input.originUrl }, 70_000, undefined, true);
       return evidence(raw, input);
+    },
+    async classify(input) {
+      if (input.claim.needsReview) throw new Error('This claim needs review before sources can be compared.');
+      const raw = await request('/api/evidence/classify', { content_id: input.contentId, claim_id: input.claim.id,
+        url: link(input.url), origin_url: input.originUrl }, 70_000, undefined, true);
+      return comparison(raw, input);
     },
   };
 }

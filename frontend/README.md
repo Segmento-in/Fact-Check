@@ -1,10 +1,14 @@
 # Fact Checker Frontend
 
-- Install: `npm install`
-- Run: `npm run dev` (http://localhost:3000)
-- Test: `npm test` (unit) | `npm run test:e2e` (Playwright)
-- Build & Lint: `npm run build` | `npm run lint`
-- Settings:
-  - `NEXT_PUBLIC_DATA_SOURCE`: `sample` (default) or `live`
-  - `NEXT_PUBLIC_API_BASE_URL`: backend API URL (default `http://localhost:8000`)
-- Live mode run: `$env:NEXT_PUBLIC_DATA_SOURCE="live"; npm run dev`
+Install `npm ci`; run `npm run dev`; verify `npm test`, `npm run lint`, `npm run build`.
+The root [deployment guide](../DEPLOYMENT.md) lists all deployment settings.
+
+`NEXT_PUBLIC_DATA_SOURCE=sample` shows illustrative reports. `live` enables Article
+URL -> saved Claims -> one selected Claim checked automatically against up to three
+source articles. Public API URL must be configured before building a hosted bundle.
+No backend provider/Appwrite key belongs in frontend environment variables.
+
+Real per-quote labels are separate from final Claim Verdict/Confidence/report.
+Review-required Claims permit acknowledged discovery only. Empty/failed searches
+never manufacture a truth label. Saved Claims/evidence APIs are currently local-only;
+a hosted frontend cannot complete the live flow until authenticated access is built.
