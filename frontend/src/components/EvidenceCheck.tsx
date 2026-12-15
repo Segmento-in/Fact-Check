@@ -1,9 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Lock } from 'lucide-react';
 import { getDataSource } from '@/lib/data-source';
 import { validateCheckInput } from '@/lib/check-input';
+import { COMING_SOON, ICON_SIZE_SM, ICON_STROKE, LIVE_ARTICLE_LINK_HELP, LIVE_LOCKED_KINDS } from '@/lib/vocabulary';
 import type { ArticleText, EvidenceProvider, FoundEvidence, QueryStrategy, SavedExtraction, SavedClaim, SourceComparison } from '@/lib/evidence-contract';
+import { ContentKindSelector } from './ContentKindSelector';
 import { SourceResults } from './SourceResults';
 
 const button = 'rounded-pill bg-primary px-5 py-3 text-sm font-medium text-on-primary hover:bg-primary-deep active:bg-primary-press transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed';
@@ -99,33 +102,64 @@ export function EvidenceCheck() {
 
   if (!workflow) return <p role="alert">Source finding is unavailable.</p>;
   return (
-    <div className="min-h-[calc(100vh-64px)] bg-canvas-soft px-4 py-8 sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-4xl space-y-6">
-        <header>
-          <h1 className="max-w-3xl text-3xl text-ink sm:text-4xl">What do the sources say?</h1>
-          <p className="mt-3 max-w-2xl leading-relaxed text-ink-secondary">Choose one claim. We will find sources and check what they say about it.</p>
-        </header>
+    <div className="min-h-[calc(100vh-64px)] bg-canvas-soft">
+      <div className="mesh px-4 py-12 sm:px-6">
+        <div className="mx-auto max-w-2xl">
+          <header className="text-center">
+            <h1 className="text-4xl font-light tracking-tight text-ink sm:text-5xl">What do the sources say?</h1>
+            <p className="mt-3 text-lg font-light text-ink-secondary">Choose one claim. We will find sources and check what they say about it.</p>
+          </header>
 
-        <details className={panel} open={!selected || choosing}>
-          <summary className="cursor-pointer rounded-sm text-ink hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"><h2 id="article-heading" className="inline text-xl">{selected && !choosing ? 'Article and extracted text' : 'Add an article'}</h2></summary>
-          <form className="mt-4" onSubmit={event => { event.preventDefault(); void extract(); }}>
-            <label htmlFor="evidence-article" className="mb-2 block text-sm font-medium text-ink">Article URL</label>
-            <div className="flex flex-col gap-3 sm:flex-row">
+          <details className="mt-8 rounded-xl border border-hairline bg-canvas p-6 shadow-float sm:p-8" open={!selected || choosing}>
+            <summary className="cursor-pointer rounded-sm text-ink hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"><h2 id="article-heading" className="inline text-xl">{selected && !choosing ? 'Article and extracted text' : 'Add an article'}</h2></summary>
+            <form className="mt-6" onSubmit={event => { event.preventDefault(); void extract(); }}>
+              <ContentKindSelector value="article_link" onChange={() => {}} lockedKinds={LIVE_LOCKED_KINDS} />
+              <label htmlFor="evidence-article" className="mb-2 block text-sm font-medium text-ink">Article URL</label>
               <input id="evidence-article" type="url" value={url} disabled={busy !== null}
-                placeholder="https://publisher.com/article" className={control}
+                placeholder="https://publisher.com/article" aria-describedby="evidence-article-help" className={control}
                 onChange={event => { setUrl(event.target.value); setPending(null); setSaved(null); setSelectedId(''); setChoosing(true); setAcknowledged(false); setResult(null); setComparisons({}); setError(null); }} />
-              <button type="submit" disabled={busy !== null} className={`${button} shrink-0`}>Extract article and Claims</button>
-            </div>
-          </form>
-          {pending && <details className="mt-4 text-sm text-ink-secondary">
-            <summary className="cursor-pointer rounded-sm hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">Read extracted Article Text ({pending.article.wordCount} words)</summary>
-            <p className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap leading-relaxed">{pending.article.text}</p>
-          </details>}
-          {pending && !saved && !busy && <button type="button" className={`${button} mt-4`} onClick={() => void extract(pending)}>Retry Claims</button>}
-        </details>
+              <p id="evidence-article-help" className="mt-2 text-xs text-ink-mute">{LIVE_ARTICLE_LINK_HELP}</p>
 
-        {busy && <p role="status" className="text-sm font-medium text-primary">{busy === 'article' ? 'Reading article...' : busy === 'claims' ? 'Extracting and saving Claims...' : busy === 'comparison' ? `Checking source ${sourceProgress?.index} of ${sourceProgress?.total}...` : 'Finding evidence for this claim...'}</p>}
-        {error && <p role="alert" className="rounded-lg border border-hairline bg-canvas p-4 text-ink">{error}</p>}
+              <div className="mt-6 flex items-center justify-between border-t border-hairline pt-6">
+                <div>
+                  <span id="live-author-switch-label" className="block text-sm font-medium text-ink">I wrote this</span>
+                  <span className="mt-0.5 flex items-center gap-1 text-xs text-ink-mute">
+                    <Lock size={ICON_SIZE_SM} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
+                    <span>{COMING_SOON}</span>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked="false"
+                  aria-disabled="true"
+                  aria-labelledby="live-author-switch-label"
+                  onClick={event => event.preventDefault()}
+                  className="relative inline-flex h-6 w-11 shrink-0 cursor-not-allowed rounded-pill border-2 border-transparent bg-ink-mute transition-colors duration-200 ease-in-out motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-soft"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none inline-block h-5 w-5 translate-x-0 transform rounded-pill bg-canvas shadow ring-0 transition duration-200 ease-in-out motion-reduce:transition-none"
+                  />
+                </button>
+              </div>
+
+              <button type="submit" disabled={busy !== null} className={`${button} mt-8 w-full`}>Extract article and Claims</button>
+              <p className="mt-4 text-center text-xs text-ink-mute">Only approved Sources can supply Evidence.</p>
+            </form>
+            {pending && <details className="mt-4 text-sm text-ink-secondary">
+              <summary className="cursor-pointer rounded-sm hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">Read extracted Article Text ({pending.article.wordCount} words)</summary>
+              <p className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap leading-relaxed">{pending.article.text}</p>
+            </details>}
+            {pending && !saved && !busy && <button type="button" className={`${button} mt-4`} onClick={() => void extract(pending)}>Retry Claims</button>}
+          </details>
+        </div>
+      </div>
+
+      <div className="px-4 pb-10 pt-6 sm:px-6">
+        <div className="mx-auto max-w-4xl space-y-6">
+          {busy && <p role="status" className="text-sm font-medium text-primary">{busy === 'article' ? 'Reading article...' : busy === 'claims' ? 'Extracting and saving Claims...' : busy === 'comparison' ? `Checking source ${sourceProgress?.index} of ${sourceProgress?.total}...` : 'Finding evidence for this claim...'}</p>}
+          {error && <p role="alert" className="rounded-lg border border-hairline bg-canvas p-4 text-ink">{error}</p>}
 
         {saved && <div className="space-y-6">
           {choosing ? <section className={`${panel} min-w-0`} aria-labelledby="claims-heading">
@@ -214,6 +248,7 @@ export function EvidenceCheck() {
             </div>}
           </section>
         </div>}
+        </div>
       </div>
     </div>
   );

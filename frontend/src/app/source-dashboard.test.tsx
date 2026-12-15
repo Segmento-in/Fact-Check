@@ -69,7 +69,7 @@ it('focuses one selected Claim and preserves its comparison when returning from 
   await findSources();
   const selected = screen.getByRole('region', { name: 'Selected claim' });
   expect(within(selected).getAllByText(claim.claim_text)[0]).toBeVisible();
-  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  expect(screen.queryByRole('radio', { name: claim.claim_text })).not.toBeInTheDocument();
   expect(screen.getByText('Article and extracted text').closest('details')).not.toHaveAttribute('open');
   await screen.findByText('This agrees with the claim.');
   fireEvent.click(screen.getByRole('button', { name: 'Change claim' }));
@@ -115,7 +115,7 @@ it('keeps the selected Claim stable until its automatic comparison finishes', as
   expect(screen.getByRole('button', { name: 'Change claim' })).toBeDisabled();
   expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Change claim' }));
-  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  expect(screen.queryByRole('radio', { name: claim.claim_text })).not.toBeInTheDocument();
   await act(async () => { finish(); });
   await screen.findByRole('button', { name: 'Check again' });
   expect(screen.getByText('This agrees with the claim.')).toBeInTheDocument();

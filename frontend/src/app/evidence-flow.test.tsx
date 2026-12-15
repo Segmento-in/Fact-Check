@@ -1,7 +1,10 @@
 import '@testing-library/jest-dom/vitest';
-import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, act, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import CheckPage from './page';
+import { CONTENT_KIND_LABEL, CONTENT_KIND_ORDER, LIVE_ARTICLE_LINK_HELP } from '@/lib/vocabulary';
+import { hasEmoji, hasPercent } from '@/test/text-rules';
+import { getContrastBetweenTokens } from '@/lib/contrast';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -174,7 +177,7 @@ it('keeps unsaved extraction from becoming searchable', async () => {
   claimsReply = () => ({ ...saved, content_id: null });
   startArticle();
   expect(await screen.findByRole('alert')).toHaveTextContent('Claims were not saved');
-  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  expect(screen.queryByRole('radio', { name: claim.claim_text })).not.toBeInTheDocument();
   expect(requests).toHaveLength(2);
 });
 
@@ -193,7 +196,7 @@ it('clears old Claims and passages when the Article URL changes', async () => {
   fireEvent.click(screen.getByText('Article and extracted text'));
   fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: 'https://apnews.com/article/another' } });
   expect(screen.queryByText(quote)).not.toBeInTheDocument();
-  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  expect(screen.queryByRole('radio', { name: claim.claim_text })).not.toBeInTheDocument();
   expect(requests).toHaveLength(3);
 });
 
@@ -239,4 +242,84 @@ it('allows slower Claim extraction, bounds a stall and retries the same text and
   expect(requests).toHaveLength(3);
   expect(requests[2].init.body).toBe(requests[1].init.body);
   expect(new Headers(requests[2].init.headers).get('Idempotency-Key')).toBe(new Headers(requests[1].init.headers).get('Idempotency-Key'));
+});
+
+it('renders the Sample-style top block with Article link open and three Locked Kinds', () => {
+  render(<CheckPage />);
+  expect(screen.getByRole('heading', { level: 1, name: 'What do the sources say?' })).toBeInTheDocument();
+  expect(screen.getByText('Choose one claim. We will find sources and check what they say about it.')).toBeInTheDocument();
+  expect(screen.getByText('What are you checking?')).toBeInTheDocument();
+
+  const radios = screen.getAllByRole('radio');
+  expect(radios).toHaveLength(4);
+  CONTENT_KIND_ORDER.forEach((kind, index) => {
+    expect(radios[index]).toHaveAttribute('value', kind);
+    if (kind === 'article_link') {
+      expect(radios[index]).toBeChecked();
+      expect(radios[index]).not.toHaveAttribute('aria-disabled', 'true');
+    } else {
+      expect(radios[index]).not.toBeChecked();
+      expect(radios[index]).toHaveAttribute('aria-disabled', 'true');
+    }
+  });
+});
+
+it('shows exactly four "Coming soon" labels for the three Locked Kinds and locked switch', () => {
+  render(<CheckPage />);
+  expect(screen.getAllByText('Coming soon', { exact: true })).toHaveLength(4);
+});
+
+it('ignores clicks on Locked Kinds and their labels without calling fetch or changing input', () => {
+  render(<CheckPage />);
+  const urlInput = screen.getByLabelText('Article URL') as HTMLInputElement;
+  fireEvent.change(urlInput, { target: { value: articleUrl } });
+
+  for (const kind of ['claim_or_text', 'social_post', 'headline'] as const) {
+    const radio = screen.getByDisplayValue(kind);
+    fireEvent.click(radio);
+    const label = radio.closest('div')?.querySelector('label');
+    if (label) fireEvent.click(label);
+    expect(screen.getByDisplayValue('article_link')).toBeChecked();
+    expect(urlInput.value).toBe(articleUrl);
+    expect(CONTENT_KIND_LABEL[kind]).toBeTruthy();
+  }
+  expect(requests).toHaveLength(0);
+});
+
+it('renders the "I wrote this" Switch as locked and non-interactive', () => {
+  render(<CheckPage />);
+  const authorSwitch = screen.getByRole('switch', { name: /I wrote this/ });
+  expect(authorSwitch).toHaveAttribute('aria-disabled', 'true');
+  expect(authorSwitch).toHaveAttribute('aria-checked', 'false');
+  fireEvent.click(authorSwitch);
+  expect(authorSwitch).toHaveAttribute('aria-checked', 'false');
+  expect(requests).toHaveLength(0);
+});
+
+it('shows live help and footer copy with no percent sign or emoji in the top block', () => {
+  const { container } = render(<CheckPage />);
+  expect(document.getElementById('evidence-article-help')).toHaveTextContent(LIVE_ARTICLE_LINK_HELP);
+  expect(screen.getByText('Only approved Sources can supply Evidence.')).toBeInTheDocument();
+  const mesh = container.querySelector('.mesh');
+  const topText = mesh?.textContent ?? '';
+  expect(hasPercent(topText)).toBe(false);
+  expect(hasEmoji(topText)).toBe(false);
+});
+
+it('applies the Mesh only to the top band and excludes the Claims list', async () => {
+  const { container } = render(<CheckPage />);
+  const mesh = container.querySelector('.mesh') as HTMLElement | null;
+  expect(mesh).not.toBeNull();
+  expect(within(mesh!).getByRole('heading', { level: 1, name: 'What do the sources say?' })).toBeInTheDocument();
+  expect(within(mesh!).getByLabelText('Article URL')).toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: articleUrl } });
+  fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+  const claimsHeading = await screen.findByRole('heading', { level: 2, name: 'Choose one claim' });
+  expect(mesh!.contains(claimsHeading)).toBe(false);
+});
+
+it('verifies locked text contrast on canvas is at least 4.5:1', () => {
+  const ratio = getContrastBetweenTokens('ink-mute', 'canvas');
+  expect(ratio).toBeGreaterThanOrEqual(4.5);
 });
