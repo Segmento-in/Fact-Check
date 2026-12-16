@@ -57,6 +57,7 @@ class Settings(BaseSettings):
 
     # Stage 2: Groq proposes Claims; local code checks all grounding.
     GROQ_API_KEY: SecretStr | None = Field(default=None, repr=False)
+    GROQ_EVIDENCE_API_KEY: SecretStr | None = Field(default=None, repr=False)
     GROQ_CLAIM_MODEL: str = "llama-3.3-70b-versatile"
     CLAIM_TIMEOUT_SECONDS: float = Field(default=180.0, gt=0, le=180)
 
@@ -91,3 +92,12 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def evidence_groq_key(config: Settings) -> str | None:
+    """Return the stripped evidence Groq key, falling back to GROQ_API_KEY or None."""
+    for secret in (config.GROQ_EVIDENCE_API_KEY, config.GROQ_API_KEY):
+        value = secret.get_secret_value().strip() if secret else ""
+        if value:
+            return value
+    return None

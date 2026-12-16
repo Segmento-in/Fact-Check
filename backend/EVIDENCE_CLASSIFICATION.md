@@ -51,7 +51,7 @@ a Stance and exact quote for every passage. Python checks the complete result.
   identity-encoded reply, 30-second Judge deadline and 60-second total ceiling.
   Claim/context/passages JSON input <=12,000 code points; reject, never truncate.
 - Reuse existing shared three-request capacity and safe held capture workers.
-  Default disabled local/dev feature; existing Groq credentials and configured
+  Default disabled local/dev feature; uses GROQ_EVIDENCE_API_KEY (falling back to GROQ_API_KEY when empty, while Claim Extraction always uses GROQ_API_KEY) and configured
   Claim model reused unless an explicit Judge model override is configured.
 - No raw prompts, draft/error bodies, private text or credentials in logs.
 

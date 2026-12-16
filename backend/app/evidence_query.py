@@ -8,6 +8,7 @@ import httpx
 from pydantic import Field
 
 from app.claim_extraction import GROQ_URL, StrictModel, unique_object
+from app.config import evidence_groq_key
 
 
 class PlannedQuery(StrictModel):
@@ -81,7 +82,8 @@ OCCURRENCE_SUFFIXES = (" took place", " occurred", " happened")
 
 async def planned_queries(config, text, provider):
     model = (config.GROQ_QUERY_MODEL or config.GROQ_CLAIM_MODEL).strip()
-    if not model or not config.GROQ_API_KEY or not config.GROQ_API_KEY.get_secret_value().strip():
+    api_key = evidence_groq_key(config)
+    if not model or not api_key:
         raise PlanError("planner_not_configured", 503)
     tokens = list(re.finditer(TOKEN_PATTERN, text))
     # ponytail: English extractive spans only, <=4,000 characters/256 tokens, no aliases/date resolution; revisit when held-out valid-plan/recall evaluation rejects useful Claims or before multilingual retrieval.
@@ -123,7 +125,7 @@ async def planned_queries(config, text, provider):
             async with httpx.AsyncClient(timeout=config.EVIDENCE_QUERY_TIMEOUT_SECONDS,
                                          trust_env=False, follow_redirects=False) as client:
                 async with client.stream("POST", GROQ_URL, json=payload, headers={
-                    "Authorization": "Bearer " + config.GROQ_API_KEY.get_secret_value(),
+                    "Authorization": "Bearer " + api_key,
                     "Accept-Encoding": "identity",
                 }) as reply:
                     reply.raise_for_status()

@@ -508,3 +508,13 @@ Flagged Claims still require discovery acknowledgement. Claims with a blocking r
 - Step 0 Gate B confirmed `[E3]` (`supports_only_part`) omitted `not` (along with `said`) and `[E2]` (`says_nothing`) omitted `said` and `would`. The Code Fence was right to reject; `evidence_classification.py` remains unchanged.
 - `FETCH_BLOCKED_DOMAINS` (`reuters.com`) skips Reuters and its subdomains in Google News discovery before they count toward the 5-link resolution cap (counted in `filtered_urls`), while `reuters.com` stays in `TRUSTED_SOURCES`.
 - Step 3 scope A/B repeat on two G20 Claims (`051f3420`, `51ba2835`) yielded 3 readable pages unscoped (`1 + 2`) vs 0 scoped (`0 + 0`); `GOOGLE_NEWS_SITE_SCOPE` stays `False` (safer option kept).
+
+
+## Separate evidence Groq key - 2026-12-16
+
+- `GROQ_EVIDENCE_API_KEY` is an optional secret setting (same `SecretStr` style as `GROQ_API_KEY`, defaulting to empty/unset) for splitting Groq quota between Claim Extraction and Evidence steps.
+- One shared helper (`evidence_groq_key`) resolves and strips the key for both the Search Planner and the Judge with no duplicate logic.
+- The Search Planner and the Judge use `GROQ_EVIDENCE_API_KEY` whenever it is set and non-blank, returning the existing `planner_not_configured` / `judge_not_configured` (HTTP 503) errors when no key is available.
+- Claim Extraction always uses `GROQ_API_KEY` only and never reads `GROQ_EVIDENCE_API_KEY`.
+- Key values never appear in logs, responses, diagnostics, exception text, or test output.
+- If `GROQ_EVIDENCE_API_KEY` is unset or blank, the Search Planner and the Judge fall back to `GROQ_API_KEY` so existing setups continue working unchanged.

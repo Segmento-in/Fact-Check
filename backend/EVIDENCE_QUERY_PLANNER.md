@@ -59,7 +59,7 @@ resolved from model memory. Entity aliases and semantic expansion remain out.
 | Provider phase | Existing EVIDENCE_SEARCH_TIMEOUT_SECONDS=15; unchanged |
 | Request capacity | Existing three requests per process, including planning |
 
-Use the existing private GROQ_API_KEY. Optional GROQ_QUERY_MODEL overrides
+Use private GROQ_EVIDENCE_API_KEY for the evidence Search Planner (if empty, it falls back to GROQ_API_KEY; Claim Extraction always uses GROQ_API_KEY). Optional GROQ_QUERY_MODEL overrides
 GROQ_CLAIM_MODEL for planning; an absent/empty override reuses the Claim model.
 The User previously configured openai/gpt-oss-120b; no environment values were
 inspected here. The model must support the existing chat-completions JSON mode.
