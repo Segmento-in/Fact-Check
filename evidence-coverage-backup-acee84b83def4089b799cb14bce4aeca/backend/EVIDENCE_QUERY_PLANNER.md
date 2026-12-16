@@ -1,0 +1,152 @@
+# Bounded Query Planner - 2026-11-30
+
+Status: v1 installed by the User; one live Groq/NewsAPI empty-result path is
+confirmed. Prompt v2 and its query-quality checks are offline-tested in the new
+guarded delivery. Native v2 installation/suite and live usefulness are pending.
+The prompt is application-owned in app/evidence_query.py. Search Plan schema
+and prompt can be reused by another adapter; only Groq is implemented here.
+
+## Request
+
+POST /api/evidence/search still accepts a saved content_id, claim_id and provider.
+Optional query_strategy is deterministic (default) or llm. Existing requests
+remain deterministic and spend no planning quota. Use existing saved IDs; this
+endpoint has no Idempotency-Key and does not create or store Claims.
+
+```json
+{
+  "content_id": "517931d991794357a0bccd024b0b3be7",
+  "claim_id": "54df3fb0a2565c49919cbebd0d6db62f",
+  "provider": "newsapi",
+  "query_strategy": "llm"
+}
+```
+
+These are the User's previously supplied IDs, not fabricated storage records.
+Choose newsapi or wikipedia. NewsData, DuckDuckGo and Groq browser search are
+not enabled by this Ticket. Wikipedia remains background discovery only.
+
+## Planning and grounding
+
+After the existing saved-record, local-access, review and provider-key checks,
+Python tokenizes the immutable Claim text and supplies token text/start/end
+positions to one Groq request. System instructions are separate from untrusted
+Claim data. The model proposes one or two lists of exact character spans, not
+rewritten Claims, free-text searches, destinations, Evidence or judgments.
+
+Python slices the supplied Claim, checks whole token boundaries, signed values,
+dates, source bounds and strict schema, then builds quoted provider expressions.
+NewsAPI joins anchors with AND; Wikipedia uses quoted phrases separated by
+spaces. Anchors cannot contain ASCII quotes, backslashes or Unicode control/
+format characters. Duplicate anchors and equivalent anchor sets (including reordered ones) are merged.
+An invalid second query rejects the entire plan before any search begins.
+
+Anchors may omit Claim details to broaden discovery. Selected terms stay exact;
+omission never rewrites the Claim or establishes support. A neutral search can
+find contrary material too. Relative dates such as "five months ago" are not
+resolved from model memory. Entity aliases and semantic expansion remain out.
+
+## Limits and configuration
+
+| Bound | Limit |
+| --- | --- |
+| Planner input | 4,000 Unicode code points and 256 tokens; reject, never truncate |
+| Model requests | One per explicit llm request; no repair/retry/fallback |
+| Queries / anchors | At most 2 queries, 2-6 distinct anchors each, <=3 tokens and 80 characters per anchor |
+| Rendered query | At most 500 characters |
+| Completion / reply | 2,048 completion tokens; 64 KiB raw identity-encoded reply |
+| Planner deadline | EVIDENCE_QUERY_TIMEOUT_SECONDS=10; configurable >0 and <=30 |
+| Provider phase | Existing EVIDENCE_SEARCH_TIMEOUT_SECONDS=15; unchanged |
+| Request capacity | Existing three requests per process, including planning |
+
+Use the existing private GROQ_API_KEY. Optional GROQ_QUERY_MODEL overrides
+GROQ_CLAIM_MODEL for planning; an absent/empty override reuses the Claim model.
+The User previously configured openai/gpt-oss-120b; no environment values were
+inspected here. The model must support the existing chat-completions JSON mode.
+See EVIDENCE_QUERY_PLANNER.env.example for optional non-secret settings only.
+No dependency installation, new key, table or hosting service is required.
+
+Storage keeps its existing bounded read operations. Planner and search have
+separate phase deadlines; this is not a new end-to-end request deadline.
+Repeated requests can spend quota again; the shared Groq/Feed accounts keep
+their existing rate and billing limits. Nothing automatically upgrades a plan.
+
+## Response and diagnostics
+
+Successful responses retain the original Claim Record, queries and Candidate
+Pages, and add query_strategy plus diagnostics, one entry per executed query.
+
+| Field | Meaning |
+| --- | --- |
+| query_index | Zero-based index into queries |
+| provider_matches | Provider-reported total matches, not all downloaded or usable |
+| discovery_pages_examined | Wikipedia pages checked for links; zero for NewsAPI |
+| urls_examined | Returned URL entries considered, including repeated entries |
+| filtered_urls | Rejected destination/title entries, or URLs beyond the candidate cap |
+| duplicate_urls | Eligible entries whose normalized URL was already retained |
+| retained_urls | New Candidate Pages added by this query |
+
+urls_examined equals filtered_urls + duplicate_urls + retained_urls. Counts do
+not measure relevance, independent Sources, truth or search completeness. Wiki
+outbound links are not necessarily citations. provider_matches can exceed the
+bounded entries examined; absence from the first page is not proof of absence.
+Two empty cases are distinguishable: zero reported matches, or returned URL
+entries filtered under policy. Neither is a Verdict or No Proof Found.
+
+## Explicit planning failures
+
+All failures use status=could_not_finish, outcome=null, no candidates and no
+partial diagnostics presented as complete. No raw reply or exception is logged.
+
+| HTTP | Reason |
+| --- | --- |
+| 422 | planner_input_too_large |
+| 502 | planner_invalid_response / planner_weak_query |
+| 503 | planner_not_configured / planner_rate_limited / planner_denied / planner_unavailable |
+| 504 | planner_timeout |
+
+Malformed JSON/schema, duplicate JSON fields, invalid spans, compressed/oversized
+replies, refusals, truncation and unexpected tool calls fail explicitly. The
+existing search/storage failures retain their contracts. No silent deterministic
+fallback occurs. A caller can explicitly request deterministic mode instead.
+
+## Verification and next boundary
+
+Automated tests use the public search endpoint and external HTTP fixtures only.
+They prove validation and quota/failure behavior, not live model quality. Use the
+delivery's optional Smoke-QueryPlanner.ps1 for one live request after native
+tests/restart. Record actual queries, diagnostics, retained URLs and elapsed time.
+Do not call this research useful merely because an empty response succeeds.
+
+After this Ticket: evaluate a NewsData adapter separately, then safely capture
+real allowed publisher pages and exact passages. Do not convert every search
+article into new Claims; passages are compared with the original saved Claim.
+Judge/Code Fence/Verdict stages remain separate, explicitly scoped work.
+
+## Query-quality extension - 2026-11-30
+
+Prompt v2 puts the identifying subject/topic FIRST and event/relation/concrete
+context SECOND. Remaining anchors are optional details. A distinct broader
+query must be a proper subset of the focused query and keep BOTH first two
+distinct anchors. It cannot discard context just to issue another search.
+If no useful broader subset exists, the model should return one query.
+
+Each anchor has at most three existing tokenizer tokens, plus the existing
+80-character limit. Every query needs at least two distinct anchors. An explicit
+English generic/time-word backstop rejects plans containing only those words
+or numbers/dates. Weak queries fail as planner_weak_query (HTTP 502), before
+provider calls. No automatic model repair or deterministic fallback is added.
+
+These checks enforce structure and retention of the model's declared anchors.
+They do not certify that the model chose a real identity or the right event.
+They are not NER or semantic understanding. A useful plan can still be rejected
+by the conservative lexical rule, and a weak semantic choice can still pass.
+Measure both on held-out saved Claims; do not treat fixture success as live
+model/retrieval success. See EVIDENCE_QUERY_QUALITY_SPEC.md and
+EVIDENCE_QUERY_QUALITY_EVALUATION.md.
+
+The User's v1 wedding search returned two queries and zero provider matches for
+each; urls_examined=filtered_urls=0. No returned URLs reached filtering. The
+query strings were long family descriptions and a relative-time-only fallback.
+This confirms live compatibility, not usable publisher discovery. V2 live
+results have not yet been supplied. All Sources and provider limits stay fixed.

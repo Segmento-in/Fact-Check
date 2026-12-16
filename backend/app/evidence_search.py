@@ -19,6 +19,9 @@ from app.evidence_query import QUERY_CHAR_LIMITS, TOKEN_PATTERN, PlanError, plan
 from app.trusted_sources import TRUSTED_SOURCES, candidate_url
 from app.evidence_google_news import GoogleDiscoveryError, GoogleProviderIssue, google_candidates
 
+# ponytail: NewsAPI and NewsData stay bounded to the first 10 Trusted Sources; revisit before expanding provider source quotas.
+BOUNDED_DISCOVERY_SOURCES = TRUSTED_SOURCES[:10]
+
 # ponytail: three requests per process, no shared quota or search cache; revisit before public/multi-replica access or measured repeated-search quota pressure.
 _search_slots = asyncio.Semaphore(3)
 # ponytail: Wikipedia calls serialize per process; add shared coordination before replicas or measured rate pressure allow overlapping requests from this service.
@@ -302,7 +305,7 @@ async def discover_saved_claim(body, config, loaded=None):
         return failed("provider_not_configured", "NewsAPI search is not configured.", 503)
     if body.provider == "newsdata" and (not config.NEWSDATA_API_KEY or not config.NEWSDATA_API_KEY.get_secret_value().strip()):
         return failed("provider_not_configured", "NewsData search is not configured.", 503)
-    if body.provider == "newsdata" and not 1 <= len(TRUSTED_SOURCES) <= 10:
+    if body.provider == "newsdata" and not 1 <= len(BOUNDED_DISCOVERY_SOURCES) <= 10:
         return failed("source_policy_limit", "Source policy exceeds the bounded NewsData search scope.", 503)
     if body.query_strategy == "llm":
         try:
@@ -336,9 +339,17 @@ async def discover_saved_claim(body, config, loaded=None):
             async with httpx.AsyncClient(timeout=config.EVIDENCE_SEARCH_TIMEOUT_SECONDS,
                                        trust_env=False, follow_redirects=False) as client:
                 if body.provider == "google_news":
-                    queries = queries[-1:]
-                    candidates, diagnostic = await google_candidates(client, queries[0], config)
+                    base_query = queries[-1]
+                    site_clause = (" (" + " OR ".join(f"site:{source.domain}" for source in TRUSTED_SOURCES) + ")"
+                                   if config.GOOGLE_NEWS_SITE_SCOPE else "")
+                    queries = [base_query + site_clause]
+                    candidates, diagnostic = await google_candidates(client, queries[0], config, query_index=0)
                     diagnostics.append(SearchDiagnostic(**diagnostic))
+                    if not candidates:
+                        fallback_query = base_query.replace('"', "") + site_clause
+                        queries.append(fallback_query)
+                        candidates, diagnostic = await google_candidates(client, fallback_query, config, query_index=1)
+                        diagnostics.append(SearchDiagnostic(**diagnostic))
                 elif body.provider == "wikipedia":
                     if _wikipedia_slot.locked():
                         return failed("busy", "Wikipedia discovery is busy. Try again shortly.", 503)
@@ -351,12 +362,12 @@ async def discover_saved_claim(body, config, loaded=None):
                     searches = [(index, query, None) for index, query in enumerate(queries)]
                     if body.provider == "newsdata":
                         queries = queries[-1:]
-                        searches = [(0, queries[0], [source.domain for source in TRUSTED_SOURCES[start:start + 5]])
-                                    for start in range(0, len(TRUSTED_SOURCES), 5)]
+                        searches = [(0, queries[0], [source.domain for source in BOUNDED_DISCOVERY_SOURCES[start:start + 5]])
+                                    for start in range(0, len(BOUNDED_DISCOVERY_SOURCES), 5)]
                     for index, query, source_domains in searches:
                         if body.provider == "newsapi":
                             data = await provider_json(client, NEWSAPI_URL, {
-                                "q": query, "domains": ",".join(source.domain for source in TRUSTED_SOURCES),
+                                "q": query, "domains": ",".join(source.domain for source in BOUNDED_DISCOVERY_SOURCES),
                                 "language": "en", "sortBy": "relevancy", "pageSize": 20, "page": 1,
                             }, {"X-Api-Key": config.NEWSAPI_API_KEY.get_secret_value()})
                         else:
@@ -431,7 +442,7 @@ async def discover_saved_claim(body, config, loaded=None):
         content_id=body.content_id, claim=claim, provider=body.provider,
         queries=queries, candidates=list(candidates.values()), query_strategy=body.query_strategy, diagnostics=diagnostics,
         coverage_note={
-            "google_news": "Experimental Google News RSS discovery with undocumented link resolution. One broader query, first 40 RSS items examined, up to three Google links resolved. The match count is returned feed items, not total indexed matches. Missing or filtered results do not prove Evidence is absent; Google headlines are not Evidence.",
+            "google_news": "Experimental Google News RSS discovery with undocumented link resolution. Up to two queries (with an unquoted fallback if the first retains none), first 40 RSS items examined per query, up to five Google links resolved. The match count is returned feed items, not total indexed matches. Missing or filtered results do not prove Evidence is absent; Google headlines are not Evidence.",
             "newsapi": "NewsAPI's free Developer plan has a 24-hour article delay. Coverage and first-page limits can omit relevant pages. Empty results are not proof that Evidence is absent.",
             "newsdata": "NewsData's free plan has a 12-hour article delay. The broader validated query targets approved Sources in two groups of five, examining at most ten results per group. Index coverage and first-page limits can omit relevant pages. Returned URLs are checked locally. Empty results are not proof that Evidence is absent.",
         }.get(body.provider),

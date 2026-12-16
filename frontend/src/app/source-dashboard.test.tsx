@@ -363,3 +363,17 @@ it('does not start another source comparison after the reader leaves this screen
   await act(async () => finish());
   expect(calls).toHaveLength(4);
 });
+
+it.each([
+  { domain: 'bbc.com', url: 'https://www.bbc.com/news/articles/sample', label: 'BBC' },
+  { domain: 'bbc.co.uk', url: 'https://www.bbc.co.uk/news/articles/sample', label: 'BBC' },
+  { domain: 'thehindu.com', url: 'https://www.thehindu.com/news/national/sample.ece', label: 'The Hindu' },
+])('renders $label publisher heading for newly approved $domain', async ({ domain, url, label }) => {
+  const bbcPage = { ...page, requested_url: url, final_url: url, source_domain: domain };
+  retrievalReply = () => ({ ...found, pages: [bbcPage], passages: [{ ...bbcPage, tag: '[E1]', start: 0, end: 41 }] });
+  reply = () => ({ ...classified, pages: [{ ...bbcPage, text: '🧭 ' + freshQuote }],
+    passages: [{ ...bbcPage, text: freshQuote, tag: '[E1]', start: 2, end: 38 }] });
+  await findSources();
+  expect(screen.getByRole('heading', { level: 4, name: label })).toBeInTheDocument();
+  expect(screen.getByText(domain)).toBeInTheDocument();
+});

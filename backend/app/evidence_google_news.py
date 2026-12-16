@@ -9,12 +9,13 @@ from pydantic import Field
 from typing import Literal
 
 from app.claim_extraction import StrictModel, unique_object
-from app.trusted_sources import candidate_url, is_trusted_domain
+from app.trusted_sources import candidate_url, is_fetch_blocked_host, is_trusted_domain
 
 GOOGLE = "https://news.google.com"
 RSS = GOOGLE + "/rss/search"
 RESOLVE = GOOGLE + "/_/DotsSplashUi/data/batchexecute"
-# ponytail: experimental wire format, one RSS/three page reads/one batch, no cache/retry; revisit on format/rate changes or before production access.
+MAX_GOOGLE_LINKS = 5
+# ponytail: experimental wire format, one RSS/five page reads/one batch per query, up to two queries when first retains zero, no cache/retry; revisit on format/rate changes or before production access.
 CONTEXT = [["X", "X", ["X", "X"], None, None, 1, 1, "US:en", None, 1, None, None, None, None, None, 0, 1],
            "X", "X", 1, [1, 1, 1], 1, 1, None, 0, 0, None, 0]
 
@@ -22,7 +23,7 @@ CONTEXT = [["X", "X", ["X", "X"], None, None, 1, 1, "US:en", None, 1, None, None
 class GoogleProviderIssue(StrictModel):
     provider: Literal["google_news"] = "google_news"
     stage: Literal["feed", "link_page", "resolution", "discovery"]
-    request_index: int | None = Field(default=None, ge=0, le=4)
+    request_index: int | None = Field(default=None, ge=0, le=6)
     http_status: int | None = Field(default=None, ge=100, le=599)
     failure_kind: Literal["http_error", "timeout", "transport_error", "invalid_response", "challenge"]
 
@@ -134,10 +135,10 @@ def resolved_pairs(raw, expected):
             raise ValueError()
         return pairs
     except (ValueError, TypeError, KeyError, IndexError, RecursionError):
-        raise GoogleDiscoveryError("resolution", 4) from None
+        raise GoogleDiscoveryError("resolution", len(expected) + 1) from None
 
 
-async def google_candidates(client, query, config):
+async def google_candidates(client, query, config, query_index=0):
     locale = {"hl": config.GOOGLE_NEWS_LANGUAGE, "gl": config.GOOGLE_NEWS_COUNTRY, "ceid": config.GOOGLE_NEWS_EDITION}
     raw = await google_bytes(client, "GET", RSS, "feed", 0, params={"q": query, **locale})
     try:
@@ -149,19 +150,19 @@ async def google_candidates(client, query, config):
             raise ValueError()
     except (ValueError, etree.XMLSyntaxError):
         raise GoogleDiscoveryError("feed", 0) from None
-    stats = dict(query_index=0, provider_matches=len(items), discovery_pages_examined=0, urls_examined=0,
+    stats = dict(query_index=query_index, provider_matches=len(items), discovery_pages_examined=0, urls_examined=0,
                  filtered_urls=0, duplicate_urls=0, retained_urls=0)
     candidates, pending, seen = {}, [], set()
 
     def retain(value, title, discovery_url=None):
         checked = candidate_url(value)
-        if checked is None:
+        if checked is None or is_fetch_blocked_host(urlsplit(checked[0]).hostname):
             stats["filtered_urls"] += 1
         elif checked[0] in candidates:
             stats["duplicate_urls"] += 1
         else:
             url, domain = checked
-            candidates[url] = dict(url=url, title=title, source_domain=domain, query_indexes=[0], discovery_url=discovery_url)
+            candidates[url] = dict(url=url, title=title, source_domain=domain, query_indexes=[query_index], discovery_url=discovery_url)
             stats["retained_urls"] += 1
 
     for item in items[:40]:
@@ -175,9 +176,11 @@ async def google_candidates(client, query, config):
         source = item.find("source")
         if direct is None and (token is None or source is None or not publisher_hint(source.get("url"))):
             stats["filtered_urls"] += 1
+        elif is_fetch_blocked_host(urlsplit(direct[0] if direct else source.get("url")).hostname):
+            stats["filtered_urls"] += 1
         elif (token or link) in seen:
             stats["duplicate_urls"] += 1
-        elif len(candidates) + len(pending) >= 3:
+        elif len(candidates) + len(pending) >= MAX_GOOGLE_LINKS:
             stats["filtered_urls"] += 1
         else:
             seen.add(token or link)
@@ -196,7 +199,7 @@ async def google_candidates(client, query, config):
         envelopes.append(["Fbv4je", json.dumps(inner, separators=(",", ":")), None, str(index)])
         pages.append((title, url))
     if envelopes:
-        raw = await google_bytes(client, "POST", RESOLVE, "resolution", 4,
+        raw = await google_bytes(client, "POST", RESOLVE, "resolution", len(envelopes) + 1,
                                  data={"f.req": json.dumps([envelopes], separators=(",", ":"))})
         pairs = resolved_pairs(raw, {str(index) for index in range(len(envelopes))})
         for index, (title, url) in enumerate(pages):

@@ -1,0 +1,159 @@
+# Article Text to grounded Claims
+
+This is the Stage 2 Claim Extraction slice. It consumes supplied Article Text;
+it never fetches an Article URL, searches for Evidence, judges truth, sets a
+Verdict or Confidence, or creates a report. Local/dev Claim persistence is now
+an explicit opt-in extension, documented in `CLAIM_STORAGE.md`; full history
+remains outside this slice. The existing
+`ClaimCheck` type belongs to the older report envelope and is not reused here.
+
+## API
+
+`POST /api/claims/extract`, `Content-Type: application/json`
+
+```json
+{"text":"Delhi is the capital of India. Mumbai is in Maharashtra."}
+```
+
+The example is illustrative input, not fetched Evidence.
+
+Success has `status: "ok"`, `reason: null`, a plain `message`, `claims` and
+`skipped_statements`. It explicitly says the Claims have not been fact-checked.
+Every Claim Record has:
+
+| Field | Contract |
+| --- | --- |
+| `id` | Request-local `claim-1`, `claim-2` with storage disabled; durable UUID with storage enabled and committed; never a report ID |
+| `content_id` (response-level) | Added only for committed storage; identifies saved original Content, never a report |
+| `claim_text` | Exact wording from the submitted text, not an accepted free rewrite |
+| `original_sentence` | Full code-segmented source sentence, including context outside a split assertion |
+| `place_in_content` | Zero-based sentence/Chunk position |
+| `previous_sentence` | Previous source sentence, or empty string for the first |
+| `sensitive_domain` | LLM-proposed health/elections/money/safety tag or null; not a complete risk classifier |
+| `start`, `end` | Half-open Python Unicode code-point offsets; `text[start:end] == claim_text` |
+| `sentence_start`, `sentence_end` | Half-open offsets of `original_sentence` in the exact input |
+| `needs_review`, `review_reasons` | Explicit uncertainty/context/fence flags; not a truth judgment |
+
+Offsets refer to the input as received. No Unicode normalisation, trimming or
+line-ending conversion is applied to the submitted text. They are not UTF-8
+byte offsets or JavaScript UTF-16 indices. Repeated identical sentences remain
+separate occurrences with different offsets. Quotes repeated ambiguously within
+one sentence are rejected rather than assigned an invented location.
+
+Skipped statements retain the same source location/context, their exact `text`,
+and one reason: `opinion`, `joke`, `plan`, or `other`. A genuinely opinion-only
+input can succeed with an empty Claims list and explicit skipped statements.
+Ambiguous statements stay in Claims with `needs_review`, rather than being
+silently skipped. Missing source words are retained as a whole-sentence review
+record with `unclassified_text`.
+
+## Method and Claim Fence
+
+Python divides text into sentence-sized Chunks and computes their locations.
+One Groq Chat Completions call proposes classifications and exact quote spans.
+It receives a fixed system instruction and JSON-encoded, explicitly untrusted
+sentence data. There are no tools, URL requests, or model-generated instructions
+executed by this endpoint. Existing HTTPX and Pydantic dependencies are reused.
+
+JSON Object Mode is locally validated with strict Pydantic models. All sentence
+IDs must appear exactly once. Unknown fields, invalid types, invented quotes,
+ambiguous repeated quotes, overlapping statements, duplicate JSON fields,
+incomplete output and provider refusals are rejected. One invalid-output retry
+is allowed within the same total deadline. An upstream HTTP/network failure is
+not automatically retried. Raw provider errors, Article Text and credentials
+are not written to application logs or included in failure messages.
+
+Normalisation is intentionally conservative: if the proposed `claim_text`
+differs from its source quote, the original wording is returned with
+`unsupported_normalisation`. This rejects changed names, dates, numbers and
+negation, as well as paraphrases whose meaning code cannot establish safely.
+Pronouns/demonstratives are retained and flagged `unresolved_reference`.
+
+Distinct exact clauses separated by semicolons, `and` or `but` can be returned
+separately, always with the full source sentence and `partial_sentence_context`.
+Arbitrary clipped substrings, or splits that lose known polarity/condition cues,
+restore the entire sentence with `context_restored`. Review candidates are not
+certified self-contained Claims. A bounded cue list is not semantic entailment.
+
+## Failures and bounds
+
+| HTTP | `reason` | Meaning |
+| --- | --- | --- |
+| 422 | FastAPI validation detail | Empty/non-text, unsupported controls/Unicode, over 20,000 characters, extra fields or malformed JSON; input text is not echoed |
+| 413 | `too_many_sentences` | More than 100 sentence-sized Chunks; no silent truncation |
+| 503 | `not_configured` | Missing or blank Groq key |
+| 503 | `busy` | All five per-process request slots are occupied |
+| 503 | `provider_unavailable` | Upstream HTTP failure, rate limit, authentication or connection failure |
+| 504 | `timeout` | Total deadline or provider timeout |
+| 502 | `invalid_response` | Unusable proposal after one retry, or unsupported response encoding |
+| 502 | `provider_reply_too_large` | Provider reply exceeds 131,072 bytes |
+
+Extraction failures have `status: "could_not_finish"`, a fixed plain message,
+and empty Claims/skipped lists. They cannot be confused with `status: "ok"` and
+no Claims. API responses use `Cache-Control: no-store`.
+
+The default total deadline is 20 seconds across both attempts. The provider has
+an 8,192 completion-token cap, at most 100 items per sentence, and a streamed
+128 KiB reply cap. Unsolicited compressed replies are rejected. HTTPS goes only
+to the fixed Groq API host, with normal certificate validation, redirects and
+environment proxies disabled. Cancellation closes the client and releases the
+slot. This is a per-process bound, not a deployment-wide rate limit.
+
+## Configuration
+
+No new package is needed. `CLAIM_EXTRACTION.env.example` lists the new setting
+names and non-secret defaults. Configure `GROQ_API_KEY` privately in the backend;
+never provide its value in chat, commit it or put it in frontend settings.
+The installer does not open or change actual environment files.
+
+`GROQ_CLAIM_MODEL` defaults to `llama-3.3-70b-versatile`;
+`CLAIM_TIMEOUT_SECONDS` defaults to `20` (positive, capped at 60).
+Changing the model requires evaluation against representative labelled text.
+
+## Verification and limits
+
+From backend, in the normal local environment:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/test_claim_extraction.py -q
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+Tests call the public API with a real ASGI transport and real application code.
+Only external Groq HTTP responses are mocked. Tests force a dummy/empty key,
+make no paid requests, and cover grounding, context, multiple/split Claims,
+opinion-only input, names/numbers/dates/negation, schema failures, worker capacity,
+timeouts, stream limits, Unicode and log privacy. No application methods or
+private application state are replaced.
+
+Agent validation uses a separate temporary socket-free asyncio runner because
+the execution sandbox blocks Windows' event-loop socketpair. That runner is
+not installed in the application or used in production. Its clock precision
+was corrected after an initial deadline-regression failure; the existing 148
+tests subsequently passed before the Claims additions were completed. See the
+delivery proof for actual commands, red/green results and the final suite run.
+
+These offline tests establish API/fence behavior, not the real model's semantic
+accuracy. No live Groq quality evaluation or performance claim is made. The
+sentence splitter is English-oriented; classification and Sensitive Domain tags
+remain model proposals. Before unattended checking, use a held-out labelled
+publisher corpus to evaluate missed Claims, incorrect skips, qualifiers and
+prompt injection. Revisit triggers are in `PONYTAIL_DEBT.md`.
+
+## Primary references
+
+- https://console.groq.com/docs/api-reference
+- https://console.groq.com/docs/structured-outputs
+
+Structured shape does not establish semantic accuracy. Later stages still need
+real Evidence and the architecture's own fences.
+
+## Opt-in local/dev persistence
+
+See `CLAIM_STORAGE.md` and `CLAIM_STORAGE_SPEC.md`. Enabled mode requires a
+UUID v4 Idempotency-Key and confirmed atomic Appwrite storage for success.
+Original text and records can be read after restart through
+`GET /api/content/{content_id}/claims`. Disabled mode preserves stateless
+extraction. Five request slots now cover extraction and storage/read work.
+The user's working Groq model override is preserved; this Ticket does not
+change the configured model or rebuild Claim Extraction.

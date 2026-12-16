@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "Frontend Routes and Data Source Seam Data Flow",
+    "output": ".archify/dataflow-routes-data-source/diagram.html",
+    "viewBox": [1080, 520],
+    "animation": "trace",
+    "quality_profile": "showcase"
+  },
+  "stages": [
+    { "label": "Entry (Content)" },
+    { "label": "Screens (Routes)" },
+    { "label": "Data Source Seam" },
+    { "label": "Providers" },
+    { "label": "Report & Cards" }
+  ],
+  "nodes": [
+    { "id": "user_content", "type": "frontend", "label": "User Content", "sublabel": "pasted text or link", "stage": 0, "row": 0, "tag": "content" },
+    { "id": "content_kind_selector", "type": "frontend", "label": "Content Kind Selector", "sublabel": "four kinds hint", "stage": 0, "row": 1, "width": 140, "tag": "selector" },
+    { "id": "feed_stream", "type": "messagebus", "label": "Feed Stream", "sublabel": "Hacker News", "stage": 0, "row": 2, "tag": "articles" },
+    { "id": "check_page", "type": "frontend", "label": "Check Page", "sublabel": "route /", "stage": 1, "row": 0, "tag": "submit" },
+    { "id": "report_dashboard", "type": "frontend", "label": "Report Dashboard", "sublabel": "route /report/[id]", "stage": 1, "row": 1, "tag": "dashboard" },
+    { "id": "live_feed_page", "type": "frontend", "label": "Live Feed Page", "sublabel": "route /feed", "stage": 1, "row": 2, "tag": "feed" },
+    { "id": "data_source", "type": "backend", "label": "Data Source", "sublabel": "seam interface", "stage": 2, "row": 1, "tag": "seam" },
+    { "id": "sample_data", "type": "database", "label": "Sample Data", "sublabel": "mocked reports", "stage": 3, "row": 0, "tag": "default" },
+    { "id": "live_source", "type": "cloud", "label": "Live Source", "sublabel": "FastAPI backend", "stage": 3, "row": 2, "tag": "live mode" },
+    { "id": "verification_report", "type": "backend", "label": "Verification Report", "sublabel": "Claims + Verdict Chips", "stage": 4, "row": 0, "tag": "report" },
+    { "id": "claim_tally", "type": "frontend", "label": "Claim Tally", "sublabel": "verdict counts", "stage": 4, "row": 1, "tag": "tally" },
+    { "id": "feed_card", "type": "frontend", "label": "Feed Card", "sublabel": "Article items", "stage": 4, "row": 2, "tag": "cards" }
+  ],
+  "flows": [
+    { "id": "flow-input", "from": "user_content", "to": "check_page", "label": "pasted Content", "classification": "user submission", "variant": "emphasis", "route": "straight" },
+    { "id": "flow-kind-check", "from": "content_kind_selector", "to": "check_page", "label": "Content Kind hint", "classification": "UI selection", "variant": "default" },
+    { "id": "flow-feed-in", "from": "feed_stream", "to": "live_feed_page", "label": "Articles stream", "classification": "feed ingest", "variant": "default", "route": "straight" },
+    { "id": "flow-check-ds", "from": "check_page", "to": "data_source", "label": "Content Kind", "classification": "API contract", "variant": "emphasis", "labelDy": -20 },
+    { "id": "flow-check-redirect", "from": "check_page", "to": "report_dashboard", "label": "redirects to id", "classification": "routing", "variant": "default", "fromSide": "bottom", "toSide": "top", "route": "straight", "labelAt": [315, 201] },
+    { "id": "flow-dash-ds", "from": "report_dashboard", "to": "data_source", "label": "getReport", "classification": "API contract", "variant": "emphasis", "labelAt": [465, 222] },
+    { "id": "flow-feed-ds", "from": "live_feed_page", "to": "data_source", "label": "listFeedArticles", "classification": "API contract", "variant": "default", "labelDy": 20 },
+    { "id": "flow-ds-sample", "from": "data_source", "to": "sample_data", "label": "Sample Data (default)", "classification": "fallback seam", "variant": "default" },
+    { "id": "flow-ds-live", "from": "data_source", "to": "live_source", "label": "live mode (REST)", "classification": "backend fetch", "variant": "emphasis" },
+    { "id": "flow-sample-rep", "from": "sample_data", "to": "verification_report", "label": "reads report", "classification": "report contract", "variant": "default", "route": "straight" },
+    { "id": "flow-live-cards", "from": "live_source", "to": "feed_card", "label": "returns articles", "classification": "article feed", "variant": "emphasis", "route": "straight" },
+    { "id": "flow-card-tally", "from": "feed_card", "to": "claim_tally", "label": "shows Claim Tally", "classification": "tally view", "variant": "default", "fromSide": "top", "toSide": "bottom", "route": "straight", "labelDy": -10 }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Three Screens (Routes)",
+      "items": [
+        "Check Page (/) features a Content Kind Selector and validates before submit",
+        "Report Dashboard (/report/[id]) renders Count Tiles, Claim List and Proof Groups",
+        "Live Feed Page (/feed) displays 8 Feed Cards with neutral states or Claim Tallies"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Data Source Seam",
+      "items": [
+        "A single seam (getDataSource()) abstracts data provider from UI components",
+        "NEXT_PUBLIC_DATA_SOURCE switches between Sample Data (default) and live FastAPI backend",
+        "Live mode calls GET /api/articles with an 8-second timeout, failing cleanly to Could Not Finish"
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "Verdict Vocabulary & Evidence",
+      "items": [
+        "Verdict Chips combine lucide icons and plain labels, never color alone",
+        "A Feed Card displays a Claim Tally, never a single Verdict for the whole Article",
+        "Proof Cards group accepted Evidence passages into Supports and Challenges"
+      ]
+    }
+  ]
+}

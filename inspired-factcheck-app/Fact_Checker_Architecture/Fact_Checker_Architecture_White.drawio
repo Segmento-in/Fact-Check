@@ -1,0 +1,382 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" version="26.0.0" type="device">
+  <diagram id="fact-checker-white" name="Fact Checker • Architecture">
+    <mxGraphModel pageWidth="6940" pageHeight="3390" pageScale="1" page="1" background="#FFFFFF" adaptiveColors="none" grid="0" guides="1" connect="1" arrows="1" fold="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="white-canvas" value="" style="html=1;rounded=0;fillColor=#FFFFFF;strokeColor=none;locked=1;pointerEvents=0;connectable=0;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="6940" height="3390" as="geometry" />
+        </mxCell>
+        <mxCell id="title" value="Fact Checker" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=93;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="125" y="80" width="2900" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="How the app turns Content into a Verification Report" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=42;fontColor=#33465E;fontStyle=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="130" y="215" width="4500" height="61" as="geometry" />
+        </mxCell>
+        <mxCell id="constraints" value="8 trusted sites  •  Passage + link + date  •  Code verifies quotes  •  Four Verdicts, no percentage  •  Human editor for risky Claims" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=29;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="130" y="309" width="6540" height="51" as="geometry" />
+        </mxCell>
+        <mxCell id="header-rule" value="" style="html=1;rounded=0;fillColor=#DCE4EC;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="130" y="388" width="6680" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="visitor" value="" style="outlineConnect=0;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;shape=mxgraph.aws3.user;fillColor=#1755C4;fontColor=#ffffff;strokeColor=#1755C4;aspect=fixed;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="167" y="662" width="98" height="137" as="geometry" />
+        </mxCell>
+        <mxCell id="visitor-name" value="User" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=36;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="-4" y="812.5" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="content" value="" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;fillColor=#CC5900;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.quantum_technologies;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="489" y="649" width="162" height="162" as="geometry" />
+        </mxCell>
+        <mxCell id="content-name" value="Content" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=36;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="350" y="825.0" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="link" value="" style="sketch=0;pointerEvents=1;shadow=0;dashed=0;html=1;strokeColor=none;fillColor=#CC5900;labelPosition=center;verticalLabelPosition=bottom;verticalAlign=top;outlineConnect=0;align=center;shape=mxgraph.office.concepts.link;aspect=fixed;" vertex="1" parent="1">
+          <mxGeometry x="938" y="522" width="105" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="link-name" value="Link" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="770" y="606.5" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="feed" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#1755C4;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.iot_greengrass_recipe;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="957" y="686" width="67" height="98" as="geometry" />
+        </mxCell>
+        <mxCell id="feed-name" value="Live Feed article" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="770" y="798.0" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="paste" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#17714C;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.iot_greengrass_recipe;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="954" y="928" width="71" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="paste-name" value="Pasted text" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="770" y="1046.5" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="fetch" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#CC5900;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.shield2;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="1304" y="574" width="122" height="122" as="geometry" />
+        </mxCell>
+        <mxCell id="fetch-name" value="Safe page fetcher" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1145" y="710.0" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="clean" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#6638C4;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.network_load_balancer;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="1642" y="644" width="172" height="172" as="geometry" />
+        </mxCell>
+        <mxCell id="clean-name" value="Clean + chunk" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=36;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1508" y="830.0" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="claim" value="" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;fillColor=#6638C4;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.comprehend;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="2098" y="648" width="164" height="164" as="geometry" />
+        </mxCell>
+        <mxCell id="claim-name" value="Find Claims" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=36;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1960" y="826.0" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="claim-fence" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#6638C4;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.checklist;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="2547" y="655" width="127" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="claim-fence-name" value="Claim Fence" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=36;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="2390" y="819.0" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="search" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#AA236C;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.globe;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="2987" y="647" width="166" height="166" as="geometry" />
+        </mxCell>
+        <mxCell id="search-name" value="Trusted search" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=36;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="2850" y="827.0" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="search-caption" value="8 sites only" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=25;fontColor=#33465E;fontStyle=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="2850" y="875.0" width="440" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="passage-1" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#AA236C;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.table;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="3467" y="470" width="106" height="106" as="geometry" />
+        </mxCell>
+        <mxCell id="passage-1-name" value="[E1]  Passage" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="3300" y="590.0" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="passage-2" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#AA236C;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.table;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="3467" y="677" width="106" height="106" as="geometry" />
+        </mxCell>
+        <mxCell id="passage-2-name" value="[E2]  Passage" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="3300" y="797.0" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="passage-3" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#AA236C;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.table;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="3467" y="877" width="106" height="106" as="geometry" />
+        </mxCell>
+        <mxCell id="passage-3-name" value="[E3]  If useful" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="3300" y="997.0" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="judge" value="" style="aspect=fixed;sketch=0;html=1;dashed=0;whitespace=wrap;verticalLabelPosition=bottom;verticalAlign=top;fillColor=#1755C4;strokeColor=#ffffff;points=[[0.005,0.63,0],[0.1,0.2,0],[0.9,0.2,0],[0.5,0,0],[0.995,0.63,0],[0.72,0.99,0],[0.5,1,0],[0.28,0.99,0]];shape=mxgraph.kubernetes.icon2;kubernetesLabel=1;prIcon=api;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="3901" y="641" width="178" height="178" as="geometry" />
+        </mxCell>
+        <mxCell id="judge-name" value="Judge · Groq" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=36;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="3770" y="833.0" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="code" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#1755C4;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.shield2;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="4366" y="646" width="169" height="169" as="geometry" />
+        </mxCell>
+        <mxCell id="code-name" value="Code Fence" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=36;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="4230" y="828.5" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="verdict" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#007E76;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.checklist;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="4861" y="642" width="149" height="176" as="geometry" />
+        </mxCell>
+        <mxCell id="verdict-name" value="Verdict + Confidence" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=36;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="4715" y="832.0" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="report" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#007E76;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.textract_analyze_lending;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="5692" y="628" width="205" height="205" as="geometry" />
+        </mxCell>
+        <mxCell id="report-name" value="Verification Report" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=36;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="5575" y="846.5" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="triage" value="" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#17714C;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.checklist;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="5270" y="459" width="80" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="triage-name" value="Triage + editor queue" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="5090" y="567.0" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="editor" value="" style="outlineConnect=0;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;shape=mxgraph.aws3.user;fillColor=#17714C;fontColor=#ffffff;strokeColor=#17714C;aspect=fixed;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="5920" y="418" width="80" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="editor-name" value="Human editor" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="5740" y="544.0" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="history" value="" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;fillColor=#17714C;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.database;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="6399" y="649" width="162" height="162" as="geometry" />
+        </mxCell>
+        <mxCell id="history-name" value="Postgres history" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=36;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="6260" y="825.0" width="440" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="submit" parent="1" edge="1" source="visitor" target="content" style="edgeStyle=segmentEdgeStyle;html=1;rounded=1;arcSize=12;strokeColor=#596C83;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="content-link" parent="1" edge="1" source="content" target="link" style="noEdgeStyle=1;html=1;rounded=1;arcSize=12;strokeColor=#596C83;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.25;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="content-feed" parent="1" edge="1" source="content" target="feed" style="noEdgeStyle=1;html=1;rounded=1;arcSize=12;strokeColor=#596C83;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.52;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="content-paste" parent="1" edge="1" source="content" target="paste" style="noEdgeStyle=1;html=1;rounded=1;arcSize=12;strokeColor=#596C83;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.83;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="link-fetch" parent="1" edge="1" source="link" target="fetch" style="noEdgeStyle=1;html=1;rounded=1;arcSize=12;strokeColor=#596C83;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.26;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="feed-fetch" parent="1" edge="1" source="feed" target="fetch" style="noEdgeStyle=1;html=1;rounded=1;arcSize=12;strokeColor=#596C83;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.73;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="fetch-clean" parent="1" edge="1" source="fetch" target="clean" style="noEdgeStyle=1;html=1;rounded=1;arcSize=12;strokeColor=#596C83;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.32;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="paste-clean" parent="1" edge="1" source="paste" target="clean" style="noEdgeStyle=1;html=1;rounded=1;arcSize=12;strokeColor=#17714C;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.76;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1435" y="980" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="chunks-to-claims" parent="1" edge="1" source="clean" target="claim" style="edgeStyle=segmentEdgeStyle;html=1;rounded=1;arcSize=12;strokeColor=#596C83;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="claims-to-fence" parent="1" edge="1" source="claim" target="claim-fence" style="edgeStyle=segmentEdgeStyle;html=1;rounded=1;arcSize=12;strokeColor=#596C83;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="claim-record-to-search" parent="1" edge="1" source="claim-fence" target="search" style="edgeStyle=segmentEdgeStyle;html=1;rounded=1;arcSize=12;strokeColor=#596C83;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="evidence-1" parent="1" edge="1" source="search" target="passage-1" style="noEdgeStyle=1;html=1;rounded=1;arcSize=12;strokeColor=#AA236C;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.26;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="read-1" parent="1" edge="1" source="passage-1" target="judge" style="noEdgeStyle=1;html=1;rounded=1;arcSize=12;strokeColor=#AA236C;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.26;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="evidence-2" parent="1" edge="1" source="search" target="passage-2" style="noEdgeStyle=1;html=1;rounded=1;arcSize=12;strokeColor=#AA236C;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="read-2" parent="1" edge="1" source="passage-2" target="judge" style="noEdgeStyle=1;html=1;rounded=1;arcSize=12;strokeColor=#AA236C;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="evidence-3" parent="1" edge="1" source="search" target="passage-3" style="noEdgeStyle=1;html=1;rounded=1;arcSize=12;strokeColor=#AA236C;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.74;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="read-3" parent="1" edge="1" source="passage-3" target="judge" style="noEdgeStyle=1;html=1;rounded=1;arcSize=12;strokeColor=#AA236C;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.74;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="judge-to-code" parent="1" edge="1" source="judge" target="code" style="edgeStyle=segmentEdgeStyle;html=1;rounded=1;arcSize=12;strokeColor=#596C83;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="checked-stances" parent="1" edge="1" source="code" target="verdict" style="edgeStyle=segmentEdgeStyle;html=1;rounded=1;arcSize=12;strokeColor=#596C83;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="no-proof" parent="1" edge="1" source="search" target="verdict" style="edgeStyle=segmentEdgeStyle;html=1;rounded=1;arcSize=12;strokeColor=#007E76;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=0.85;exitY=1;entryX=0;entryY=0.76;dashed=1;dashPattern=9 7;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="3220" y="819" />
+              <mxPoint x="3220" y="1100" />
+              <mxPoint x="4735" y="1100" />
+              <mxPoint x="4735" y="773" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="unclear" parent="1" edge="1" source="code" target="triage" style="edgeStyle=segmentEdgeStyle;html=1;rounded=1;arcSize=12;strokeColor=#17714C;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=0.5;exitY=0;entryX=0;entryY=0.37;dashed=1;dashPattern=9 7;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="4450" y="494" />
+              <mxPoint x="5130" y="494" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="risky-claims" parent="1" edge="1" source="verdict" target="triage" style="edgeStyle=segmentEdgeStyle;html=1;rounded=1;arcSize=12;strokeColor=#17714C;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=0.5;exitY=0;entryX=0;entryY=0.66;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="4935" y="572" />
+              <mxPoint x="5130" y="572" />
+              <mxPoint x="5130" y="522" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="editor-queue" parent="1" edge="1" source="triage" target="editor" style="edgeStyle=segmentEdgeStyle;html=1;rounded=1;arcSize=12;strokeColor=#17714C;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="reviewed" parent="1" edge="1" source="editor" target="report" style="noEdgeStyle=1;html=1;rounded=1;arcSize=12;strokeColor=#17714C;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=0;exitY=0.78;entryX=0.72;entryY=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="5840" y="560" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="routine" parent="1" edge="1" source="verdict" target="report" style="edgeStyle=segmentEdgeStyle;html=1;rounded=1;arcSize=12;strokeColor=#007E76;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="save" parent="1" edge="1" source="report" target="history" style="edgeStyle=segmentEdgeStyle;html=1;rounded=1;arcSize=12;strokeColor=#007E76;strokeWidth=3;endArrow=block;endFill=1;endSize=13;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="input-action" value="Submit" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=25;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="287" y="687" width="196" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="chunks-action" value="Chunks" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=25;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1822" y="684" width="260" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="claims-action" value="Proposed Claims" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=25;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="2265" y="684" width="270" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="record-action" value="Claim record" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=25;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="2700" y="684" width="277" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="stances-action" value="Stances + quotes" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=25;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="4077" y="684" width="287" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="checked-action" value="Checked Stances" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=25;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="4540" y="684" width="309" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="routine-action" value="Routine Claims" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=25;fontColor=#007E76;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="5040" y="684" width="640" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="save-action" value="Save report + Evidence" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=25;fontColor=#007E76;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="5908" y="684" width="480" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="bypass-action" value="No usable Evidence → skip Judge → “Not enough evidence yet”" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=25;fontColor=#007E76;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="3280" y="1050" width="1430" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="flag-action" value="Unclear Claim" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=25;fontColor=#17714C;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="4480" y="451" width="552" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="risk-action" value="Risky Claim" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=25;fontColor=#17714C;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="4959" y="529" width="186" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="proof-action" value="2 or 3 ranked passages" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=center;verticalAlign=top;fontFamily=Arial;fontSize=25;fontColor=#AA236C;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="3310" y="417" width="465" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="flow-notes" value="How each stage works" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=53;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="130" y="1195" width="3100" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="flow-notes-rule" value="" style="html=1;rounded=0;fillColor=#DCE4EC;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="130" y="1285" width="6680" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-rule-0" value="" style="html=1;rounded=0;fillColor=#CC5900;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="130" y="1340" width="1050" height="6" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-head-0" value="01  Prepare Content" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=37;fontColor=#CC5900;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="130" y="1371" width="1050" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-copy-0" value="&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;User inputs&lt;/b&gt;&lt;br&gt;Text, a link, or one click on a Live Feed article. Links may be news, Medium, Reddit, X, WhatsApp or a LinkedIn draft. Feed: Hacker News now; Google News next.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Safe page fetcher&lt;/b&gt;&lt;br&gt;Links only. Check the address and every redirect; refuse private addresses and unsafe links. Extract text, headline, date and main image.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#CC5900&quot;&gt;UPGRADE · new safe fetcher&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Clean the text&lt;/b&gt;&lt;br&gt;Remove ads, menus, cookie notices and related stories. Keep headline, writer, date and story. Use trafilatura first; Crawl4AI as backup.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Cut into chunks&lt;/b&gt;&lt;br&gt;Code cuts one or two sentences per chunk, holding one fact. Keep the original position and the sentence before it. No chatbot does the cutting.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;IF A STEP CANNOT FINISH&lt;/b&gt;&lt;br&gt;A site blocks us, or almost nothing remains after cleaning. Ask the User to paste the text. Never guess.&lt;/div&gt;" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#33465E;fontStyle=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="130" y="1458" width="1043" height="1180" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-rule-1" value="" style="html=1;rounded=0;fillColor=#6638C4;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1255" y="1340" width="1050" height="6" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-head-1" value="02  Find Claims" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=37;fontColor=#6638C4;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1255" y="1371" width="1050" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-copy-1" value="&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Find and split Claims&lt;/b&gt;&lt;br&gt;Groq proposes Claims from each chunk. Rewrite vague wording: “she” becomes the person’s name only when that is clear.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#6638C4&quot;&gt;UPGRADE · Factool + FactAgent&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Claim Fence&lt;/b&gt;&lt;br&gt;Code checks the LLM. Every name, number, date and “not” in the original sentence must still be in the Claim. If “she” remains unclear, keep the original words and send it for review.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#9B2A42&quot;&gt;RULE · the LLM alone is never trusted&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Check-worthiness filter&lt;/b&gt;&lt;br&gt;Drop opinions, jokes and plans. Count them as skipped.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Save the Claim record&lt;/b&gt;&lt;br&gt;Save the rewritten Claim, original sentence, position in the Content, previous sentence and Sensitive Domain tag. See the complete record below.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Seen before?&lt;/b&gt;&lt;br&gt;Exact match with an old Claim. Show editors the old report as a hint. Never reuse an old Verdict without a fresh check. If exact matching finds too few repeats, try a word-overlap hint later.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#8F5911&quot;&gt;TRY &amp;amp; COMPARE · Full Fact AI&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;IF A STEP CANNOT FINISH&lt;/b&gt;&lt;br&gt;For example, Groq gives a broken reply even after one retry. Record a technical failure, not a Verdict.&lt;/div&gt;" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#33465E;fontStyle=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1255" y="1458" width="1043" height="1180" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-rule-2" value="" style="html=1;rounded=0;fillColor=#AA236C;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="2380" y="1340" width="1050" height="6" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-head-2" value="03  Find Evidence" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=37;fontColor=#AA236C;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="2380" y="1371" width="1050" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-copy-2" value="&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Build the search&lt;/b&gt;&lt;br&gt;Code selects names, numbers, places and dates; drops filler words. No chatbot.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Two search questions&lt;/b&gt;&lt;br&gt;Ask two ways per Claim rather than one. Test whether the extra search helps before keeping it.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#8F5911&quot;&gt;TRY &amp;amp; COMPARE · Factool + FactAgent&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Wikidata helper&lt;/b&gt;&lt;br&gt;Only adds extra names and spellings to search words. If unsure, add nothing. Wikidata is never Evidence.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#8F5911&quot;&gt;TRY &amp;amp; COMPARE · discovery only&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Search the 8 trusted sites&lt;/b&gt;&lt;br&gt;Only the Trusted Source List can give proof. Wikipedia is background only. Medium and Reddit are not proof.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#9B2A42&quot;&gt;RULE · trusted sources only&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Keep only good results&lt;/b&gt;&lt;br&gt;Reject lookalikes such as apnews.com.fake-site.com. Copies of one story share a copy-group ID and count once. Prefer pages near the Claim date.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#AA236C&quot;&gt;UPGRADE · copy detection&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Fetch, clean and cut Evidence&lt;/b&gt;&lt;br&gt;Reuse Stage 1’s safe fetcher, with a stricter rule: check the 8-site list at the start, every redirect and the final address. Clean and cut as in Stage 1.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#AA236C&quot;&gt;UPGRADE · shared safe fetcher&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Rank the passages&lt;/b&gt;&lt;br&gt;Code keeps the best 2 or 3 short passages per Claim, with their link and date.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;BM25 ranking experiment&lt;/b&gt;&lt;br&gt;Compare BM25 with current ranking on the same saved passages. A human marks which passages help.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#8F5911&quot;&gt;TRY &amp;amp; COMPARE · fact-checking-nlp&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Any usable proof?&lt;/b&gt;&lt;br&gt;YES: send Evidence records to Stage 4. NO: skip the Judge and go straight to Stage 5 with “Not enough evidence yet”.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#AA236C&quot;&gt;BRANCH · no Evidence, no Judge&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;IF A STEP CANNOT FINISH&lt;/b&gt;&lt;br&gt;For example, a trusted site is down or too slow. Retry once or twice, then stop. An unavailable check is not proof that a Claim is false.&lt;/div&gt;" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#33465E;fontStyle=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="2380" y="1458" width="1043" height="1180" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-rule-3" value="" style="html=1;rounded=0;fillColor=#1755C4;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="3505" y="1340" width="1050" height="6" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-head-3" value="04  Judge + Code Fence" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=37;fontColor=#1755C4;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="3505" y="1371" width="1050" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-copy-3" value="&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Build the question&lt;/b&gt;&lt;br&gt;Use the same prompt each time: Claim, previous sentence and passages tagged [E1], [E2]. Page text is data, never orders.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#9B2A42&quot;&gt;RULE · page text cannot command the Judge&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Judge · Groq LLM&lt;/b&gt;&lt;br&gt;Read only the supplied material. For each passage return one Stance and the exact quote. No free essay; low randomness. Save every answer.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Four Stances&lt;/b&gt;&lt;br&gt;Supports • Opposes • Supports only part • Says nothing. These describe each passage; they are not the final Verdict.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Code Fence&lt;/b&gt;&lt;br&gt;Check reply format; retry once, then “could not judge”. Quote must occur word for word in the passage. [E] tag must exist; passage must belong to its link and an allowed site. Each Evidence needs passage + link + date.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#9B2A42&quot;&gt;RULE · validate every Judge answer&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Reject invalid output&lt;/b&gt;&lt;br&gt;Reject unknown Stances. “Supports” without a quote becomes “says nothing”. Check that Stances and the final label do not contradict each other.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#9B2A42&quot;&gt;RULE · final-label check also applies in Stage 5&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Details check → editor flag&lt;/b&gt;&lt;br&gt;Look for Claim names, numbers and dates in the passage. Flag “unclear” if the Judge says “says nothing” despite those details, or says “supports” while its quote misses a number or date. A flag never changes the Verdict by itself.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#1755C4&quot;&gt;UPGRADE · lesson from FactAgent test&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;IF A STEP CANNOT FINISH&lt;/b&gt;&lt;br&gt;If the Judge reply stays broken after its allowed retry, stop as “could not judge”. The PDF also says retry once or twice in its general failure note; keep retries bounded.&lt;/div&gt;" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#33465E;fontStyle=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="3505" y="1458" width="1043" height="1180" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-rule-4" value="" style="html=1;rounded=0;fillColor=#007E76;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="4630" y="1340" width="1050" height="6" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-head-4" value="05  Verdict + Report" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=37;fontColor=#007E76;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="4630" y="1371" width="1050" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-copy-4" value="&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Verdict rules · code decides&lt;/b&gt;&lt;br&gt;The Judge supplies Stances; our code chooses one of four Verdicts. No percentage. Each label has an icon and words, never colour alone.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#9B2A42&quot;&gt;RULE · four plain-word Verdicts&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;The four Verdicts&lt;/b&gt;&lt;br&gt;✓ Verified with evidence — someone supports; no one opposes.&lt;br&gt;✕ Evidence says this is false — someone opposes; no one supports.&lt;br&gt;◐ Evidence shows only part of this is true — both sides appear, or a passage supports only part.&lt;br&gt;— Not enough evidence yet — everyone says nothing, or no proof.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Confidence · words only&lt;/b&gt;&lt;br&gt;Very sure / Fairly sure / Not very sure. Consider independent sources (copies count once), passages that answer directly, no disagreeing trusted passage, and accepted quotes and dates. Exact rules are first guesses to tune.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Warning signs · code&lt;/b&gt;&lt;br&gt;Urgency, SHOUTING, a big number without a source, and clickbait. A warning sign is not a Verdict.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Verification Report&lt;/b&gt;&lt;br&gt;Quick answer + Confidence; Claim list; proof cards grouped as supports and challenges, each with quote, link and date. Add what to do next, a fix list when “I wrote this” is on, and “How we checked”.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#007E76&quot;&gt;UPGRADE · Factiverse + Facticity.AI&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Risky Claims → human review&lt;/b&gt;&lt;br&gt;Send Verdict, Confidence, Sensitive Domain and warning signs to Stage 6. Unclear flags also reach triage. Risky Claims wait for the human editor.&lt;br&gt;&lt;b style=&quot;font-size:21px;color:#9B2A42&quot;&gt;RULE · risky Claims go to a person&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;IF A STEP CANNOT FINISH&lt;/b&gt;&lt;br&gt;Show “We could not finish this check”, a plain reason and a Try again button. Never show a technical failure as a Verdict. Editors see a Problems list.&lt;/div&gt;" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#33465E;fontStyle=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="4630" y="1458" width="1043" height="1180" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-rule-5" value="" style="html=1;rounded=0;fillColor=#17714C;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="5755" y="1340" width="1050" height="6" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-head-5" value="06  Human review + history" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=37;fontColor=#17714C;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="5755" y="1371" width="1050" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="explain-copy-5" value="&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Triage · code, internal&lt;/b&gt;&lt;br&gt;Use Sensitive Domain (health, elections, money, safety), Verdict, Confidence and warning signs. Include “unclear” flags from Stage 4. Set High, Medium or Low priority; the User never sees it.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Editor queue&lt;/b&gt;&lt;br&gt;Risky Claims wait here, High first. Start with a daily limit of 20 — a guess to tune.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Editor review desk&lt;/b&gt;&lt;br&gt;Show Claim, proof cards and Judge quotes side by side. Confirm; change with real Evidence; add a note; or send back. User then sees “checked by a person”. Problems list shows broken checks and why.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Saved history · Postgres&lt;/b&gt;&lt;br&gt;One database for cache and history. Find repeats by exact match. Cached answers expire; a cached Verdict still links to its Evidence. No vector store.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;Daily summary&lt;/b&gt;&lt;br&gt;Short daily message: how many risky Claims are waiting, and how many are High.&lt;/div&gt;&lt;div style=&quot;margin:0 0 16px 0&quot;&gt;&lt;b style=&quot;color:#13233A&quot;&gt;REVIEW NOTE&lt;/b&gt;&lt;br&gt;Editor changes still need real Evidence. Human review does not bypass the Trusted Source List or the Code Fence.&lt;/div&gt;" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#33465E;fontStyle=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="5755" y="1458" width="1043" height="1180" as="geometry" />
+        </mxCell>
+        <mxCell id="records-rule" value="" style="html=1;rounded=0;fillColor=#DCE4EC;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="130" y="2818" width="6680" height="2" as="geometry" />
+        </mxCell>
+        <mxCell id="claim-fields-title" value="Claim record" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=35;fontColor=#6638C4;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="130" y="2860" width="1300" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="claim-fields-body" value="Created in Stage 2; carries the original meaning forward.&lt;br&gt;01   Claim ID&lt;br&gt;02   Rewritten Claim&lt;br&gt;03   Original sentence&lt;br&gt;04   Position in the Content&lt;br&gt;05   Sentence before it&lt;br&gt;06   Sensitive Domain tag" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#33465E;fontStyle=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="130" y="2925" width="1300" height="360" as="geometry" />
+        </mxCell>
+        <mxCell id="evidence-fields-title" value="Evidence record" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=35;fontColor=#AA236C;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1530" y="2860" width="1450" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="evidence-fields-body" value="Built in Stage 3; completed and checked in Stage 4.&lt;br&gt;01   ID tag, such as [E1]&lt;br&gt;02   Real passage&lt;br&gt;03   Link + canonical link (copy tricks removed)&lt;br&gt;04   Copy-group ID&lt;br&gt;05   Page date + date fetched&lt;br&gt;06   Stance + exact quote (added by Judge)&lt;br&gt;07   Code Fence result" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#33465E;fontStyle=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1530" y="2925" width="1450" height="360" as="geometry" />
+        </mxCell>
+        <mxCell id="tests-title" value="Test set + scoreboard" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=35;fontColor=#1755C4;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="3075" y="2860" width="1880" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="tests-body" value="TRY &amp;amp; COMPARE · check quality before keeping an upgrade.&lt;br&gt;30–50 Claims with right answers; half hidden from the coding agent.&lt;br&gt;Every GitHub push: saved passages; no web or Groq.&lt;br&gt;Full live search + Groq test: run by hand.&lt;br&gt;Every editor decision becomes a new test case.&lt;br&gt;Count missing Claims and correct passages found.&lt;br&gt;Count rejected quotes, wrong Verdicts and correct “not enough evidence”.&lt;br&gt;Count risky Claims sent to a human editor.&lt;br&gt;Track time, search calls and tokens separately.&lt;br&gt;Never show a percentage to the User." style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#33465E;fontStyle=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="3075" y="2925" width="1880" height="360" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-title" value="How to read this map" style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=35;fontColor=#007E76;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="5050" y="2860" width="1760" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-body" value="Native editable shapes, labels and connectors.&lt;br&gt;01–06   Stage colours follow the numbered flow.&lt;br&gt;Solid arrows   Normal hand-off or next step.&lt;br&gt;Dashed arrow   Trial / bypass / review route.&lt;br&gt;TRY &amp;amp; COMPARE   Experiment, not a proven win.&lt;br&gt;RULE   Must never be skipped.&lt;br&gt;UPGRADE   Idea and where it came from.&lt;br&gt;Failure / review notes   How to handle exceptions.&lt;br&gt;Icons + words   Meaning never depends on colour." style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=27;fontColor=#33465E;fontStyle=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="5050" y="2925" width="1760" height="360" as="geometry" />
+        </mxCell>
+        <mxCell id="failure-summary" value="TECHNICAL FAILURE → plain reason + Try again + editor Problems list. A failed check is never a factual Verdict." style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=26;fontColor=#13233A;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="130" y="3254" width="6680" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="branch-summary" value="NO PROOF → Stage 5: Not enough evidence yet; skip Judge.     UNCLEAR / RISKY → Stage 6: editor review.     EDITOR DECISION → saved history + new test case." style="text;html=1;whiteSpace=wrap;overflow=visible;spacing=0;align=left;verticalAlign=top;fontFamily=Arial;fontSize=24;fontColor=#33465E;fontStyle=0;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="130" y="3303" width="6680" height="38" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

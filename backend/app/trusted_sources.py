@@ -57,7 +57,37 @@ TRUSTED_SOURCES: List[TrustedSource] = [
         domain="hindustantimes.com",
         category="News Reporting",
     ),
+    # Eligibility approved 2026-12-16 (passed live Gate G1 capture); membership is not proof or independence.
+    TrustedSource(
+        name="BBC",
+        domain="bbc.com",
+        category="News Reporting",
+    ),
+    TrustedSource(
+        name="BBC UK",
+        domain="bbc.co.uk",
+        category="News Reporting",
+    ),
+    TrustedSource(
+        name="The Hindu",
+        domain="thehindu.com",
+        category="News Reporting",
+    ),
 ]
+
+# ponytail: returns HTTP 401 to our fetcher; remove when a working fetch path exists.
+FETCH_BLOCKED_DOMAINS = frozenset({"reuters.com"})
+
+
+def host_matches_domain(host: str, domain: str) -> bool:
+    return host == domain or host.endswith("." + domain)
+
+
+def is_fetch_blocked_host(host: str | None) -> bool:
+    if not host or not isinstance(host, str):
+        return False
+    normalized = host.strip().lower()
+    return any(host_matches_domain(normalized, domain.lower()) for domain in FETCH_BLOCKED_DOMAINS)
 
 
 def is_trusted_domain(host: str) -> bool:
@@ -80,12 +110,7 @@ def is_trusted_domain(host: str) -> bool:
     if host.startswith("."):
         return False
 
-    for source in TRUSTED_SOURCES:
-        trusted = source.domain.lower()
-        if host == trusted or host.endswith("." + trusted):
-            return True
-
-    return False
+    return any(host_matches_domain(host, source.domain.lower()) for source in TRUSTED_SOURCES)
 
 
 
@@ -101,7 +126,7 @@ def candidate_url(value):
         if len(host) > 253 or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", host):
             return None
         domain = next((source.domain for source in TRUSTED_SOURCES
-                       if host == source.domain or host.endswith("." + source.domain)), None)
+                       if host_matches_domain(host, source.domain)), None)
         if domain is None:
             return None
         return urlunsplit(("https", host, parts.path, parts.query, "")), domain

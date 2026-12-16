@@ -329,3 +329,27 @@ async def test_model_budget_and_untrusted_data_are_explicit(judge_http):
     assert data["claim_text"] == "Delhi is in India."
     assert data["passages"][0]["tag"] == "[E1]"
     assert judge_http["judges"][0].url == "https://api.groq.com/openai/v1/chat/completions"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("model,expected_effort", [
+    ("openai/gpt-oss-120b", "low"),
+    ("llama-3.3-70b-versatile", None),
+])
+async def test_judge_payload_sets_reasoning_effort_low_only_for_gpt_oss_models(
+    judge_http, monkeypatch, model, expected_effort
+):
+    monkeypatch.setenv("GROQ_JUDGE_MODEL", model)
+    ids, _ = await saved_claim(judge_http)
+
+    response = await evidence("classify", {**ids, "url": PAGE_URL})
+
+    assert response.status_code == 200
+    payload = json.loads(judge_http["judges"][0].content)
+    expected_keys = {"model", "temperature", "max_completion_tokens", "response_format", "messages"}
+    if expected_effort is not None:
+        expected_keys.add("reasoning_effort")
+        assert payload["reasoning_effort"] == expected_effort
+    assert set(payload) == expected_keys
+    assert payload["model"] == model
+    assert payload["max_completion_tokens"] == 2048

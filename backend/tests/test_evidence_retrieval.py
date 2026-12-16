@@ -88,9 +88,10 @@ async def test_capture_failures_preserve_partial_pages_or_return_technical_failu
     retrieval_http["handler"] = page
     response = await evidence("retrieve", {**ids, "provider": "newsapi"})
     data = response.json()
-    assert response.status_code == (200 if failure_count == 1 else 502)
-    assert data["status"] == ("ok" if failure_count == 1 else "could_not_finish")
-    assert data["outcome"] == ("partial" if failure_count == 1 else None)
+    assert response.status_code == 200
+    assert data["status"] == "ok"
+    assert data["outcome"] == ("partial" if failure_count == 1 else "no_usable_passages")
+    assert data["reason"] is None
     assert len(data["pages"]) == 2 - failure_count
     assert len(data["problems"]) == failure_count
     assert data["discovery"]["queries"]
@@ -298,3 +299,160 @@ async def test_corrupt_saved_grounding_is_rejected_before_discovery_or_capture(r
     assert response.status_code == 502
     assert response.json()["reason"] == "storage_invalid_response"
     assert retrieval_http["searches"] == retrieval_http["pages"] == []
+
+
+@pytest.mark.asyncio
+async def test_retrieve_skips_failing_first_page_and_uses_second_readable_page(retrieval_http):
+    ids, _ = await saved_claim(retrieval_http)
+    retrieval_http["urls"] = ["https://apnews.com/article/bad", "https://apnews.com/article/good"]
+
+    async def page(request):
+        if request.url.path == "/article/bad":
+            return httpx.Response(403, content=b"denied")
+        return httpx.Response(200, headers={"content-type": "text/html"}, content=retrieval_http["html"])
+
+    retrieval_http["handler"] = page
+    response = await evidence("retrieve", {**ids, "provider": "newsapi"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["outcome"] == "partial"
+    assert len(data["pages"]) == 1
+    assert data["pages"][0]["requested_url"] == "https://apnews.com/article/good"
+    assert data["passages"]
+    assert data["passages"][0]["requested_url"] == "https://apnews.com/article/good"
+    assert len(data["problems"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_retrieve_stops_after_three_readable_pages_from_five_candidates(retrieval_http):
+    ids, _ = await saved_claim(retrieval_http)
+    retrieval_http["urls"] = [f"https://apnews.com/article/{i}" for i in range(5)]
+
+    response = await evidence("retrieve", {**ids, "provider": "newsapi"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["outcome"] == "passages_found"
+    assert len(data["pages"]) == 3
+    assert data["attempted_pages"] == 3
+    assert data["candidate_limit_reached"] is True
+    assert len(retrieval_http["pages"]) == 3
+
+
+@pytest.mark.asyncio
+async def test_retrieve_stops_after_five_failed_attempts_and_marks_limit_reached(retrieval_http):
+    ids, _ = await saved_claim(retrieval_http)
+    retrieval_http["urls"] = [f"https://apnews.com/article/{i}" for i in range(7)]
+    retrieval_http["handler"] = lambda _: asyncio.sleep(0, result=httpx.Response(403, content=b"denied"))
+
+    response = await evidence("retrieve", {**ids, "provider": "newsapi"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ok"
+    assert data["outcome"] == "no_usable_passages"
+    assert data["reason"] is None
+    assert data["attempted_pages"] == 5
+    assert len(retrieval_http["pages"]) == 5
+    assert data["candidate_limit_reached"] is True
+    assert data["pages"] == []
+    assert len(data["problems"]) == 5
+
+
+@pytest.mark.asyncio
+async def test_retrieve_returns_ok_no_usable_passages_when_all_pages_fail_softly(retrieval_http):
+    ids, _ = await saved_claim(retrieval_http)
+    retrieval_http["urls"] = ["https://apnews.com/article/short", "https://apnews.com/article/denied"]
+
+    async def page(request):
+        if request.url.path == "/article/short":
+            return httpx.Response(200, headers={"content-type": "text/html"}, content=b"<html><body><article><p>Too short.</p></article></body></html>")
+        return httpx.Response(403, content=b"denied")
+
+    retrieval_http["handler"] = page
+    response = await evidence("retrieve", {**ids, "provider": "newsapi"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ok"
+    assert data["outcome"] == "no_usable_passages"
+    assert data["reason"] is None
+    assert data["pages"] == []
+    assert data["passages"] == []
+    assert [p["reason"] for p in data["problems"]] == ["too_short", "fetch_failed"]
+    assert "not evidence that the claim is false" in data["message"].lower()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode,expected_status,expected_reason", [
+    ("timeout", 504, "timeout"),
+    ("busy", 503, "busy"),
+])
+async def test_retrieve_fails_when_no_pages_readable_and_timeout_or_busy_occurs(
+    retrieval_http, monkeypatch, mode, expected_status, expected_reason
+):
+    ids, _ = await saved_claim(retrieval_http)
+    retrieval_http["urls"] = ["https://apnews.com/article/denied", "https://apnews.com/article/hard"]
+
+    async def page(request):
+        if request.url.path == "/article/denied":
+            return httpx.Response(403, content=b"denied")
+        if mode == "timeout":
+            raise httpx.ReadTimeout("slow")
+        return httpx.Response(200, headers={"content-type": "text/html"}, content=retrieval_http["html"])
+
+    retrieval_http["handler"] = page
+    if mode == "busy":
+        import app.main as main
+        from app.evidence_capture import get_capture_service
+        from app.content_extraction import result as extract_result
+        service = main.app.dependency_overrides[get_capture_service]()
+        real_extract = service.extract
+
+        async def busy_on_second(url):
+            if url.endswith("/article/hard"):
+                return extract_result("busy")
+            return await real_extract(url)
+
+        monkeypatch.setattr(service, "extract", busy_on_second)
+
+    response = await evidence("retrieve", {**ids, "provider": "newsapi"})
+    assert response.status_code == expected_status
+    data = response.json()
+    assert data["status"] == "could_not_finish"
+    assert data["outcome"] is None
+    assert data["reason"] == expected_reason
+
+
+@pytest.mark.asyncio
+async def test_passages_single_failing_page_still_returns_could_not_finish_502(retrieval_http):
+    ids, _ = await saved_claim(retrieval_http)
+    retrieval_http["handler"] = lambda _: asyncio.sleep(0, result=httpx.Response(403, content=b"denied"))
+
+    response = await evidence("passages", {**ids, "url": PAGE_URL})
+    assert response.status_code == 502
+    data = response.json()
+    assert data["status"] == "could_not_finish"
+    assert data["outcome"] is None
+    assert data["reason"] == "fetch_failed"
+
+
+@pytest.mark.asyncio
+async def test_retrieve_mixed_readable_and_failing_pages_returns_partial(retrieval_http):
+    ids, _ = await saved_claim(retrieval_http)
+    retrieval_http["urls"] = [
+        "https://apnews.com/article/ok1",
+        "https://apnews.com/article/fail1",
+        "https://apnews.com/article/ok2",
+    ]
+
+    async def page(request):
+        if request.url.path == "/article/fail1":
+            return httpx.Response(403, content=b"denied")
+        return httpx.Response(200, headers={"content-type": "text/html"}, content=retrieval_http["html"])
+
+    retrieval_http["handler"] = page
+    response = await evidence("retrieve", {**ids, "provider": "newsapi"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ok"
+    assert data["outcome"] == "partial"
+    assert len(data["pages"]) == 2
+    assert len(data["problems"]) == 1

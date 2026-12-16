@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import Field, field_validator
 
 from app.claim_extraction import GROQ_URL, ClaimRecord, StrictModel, sentences, unique_object
-from app.config import Settings
+from app.config import Settings, evidence_groq_key
 from app.content_extraction import ContentExtractionService
 from app.evidence_capture import get_capture_service
 from app.evidence_passages import FUNCTION_WORDS, RetrievalResponse, select_passages
@@ -120,7 +120,8 @@ def details(text):
 
 async def judge_passages(config, claim, passages):
     model = (config.GROQ_JUDGE_MODEL or config.GROQ_CLAIM_MODEL).strip()
-    if not model or not config.GROQ_API_KEY or not config.GROQ_API_KEY.get_secret_value().strip():
+    api_key = evidence_groq_key(config)
+    if not model or not api_key:
         raise JudgeError("judge_not_configured", 503)
     source = json.dumps({"claim_text": claim.claim_text, "original_sentence": claim.original_sentence,
         "previous_sentence": claim.previous_sentence,
@@ -132,13 +133,15 @@ async def judge_passages(config, claim, passages):
         "response_format": {"type": "json_object"}, "messages": [
             {"role": "system", "content": SYSTEM_PROMPT + json.dumps(JudgeReply.model_json_schema())},
             {"role": "user", "content": source}]}
+    if model.startswith("openai/gpt-oss"):
+        payload["reasoning_effort"] = "low"
     failure_rule = "invalid_response"
     try:
         async with asyncio.timeout(config.EVIDENCE_JUDGE_TIMEOUT_SECONDS):
             async with httpx.AsyncClient(timeout=config.EVIDENCE_JUDGE_TIMEOUT_SECONDS,
                                          trust_env=False, follow_redirects=False) as client:
                 async with client.stream("POST", GROQ_URL, json=payload, headers={
-                    "Authorization": "Bearer " + config.GROQ_API_KEY.get_secret_value(),
+                    "Authorization": "Bearer " + api_key,
                     "Accept-Encoding": "identity"}) as reply:
                     reply.raise_for_status()
                     if reply.status_code != 200:

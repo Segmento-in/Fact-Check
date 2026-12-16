@@ -212,3 +212,5 @@ async def test_ingestion_service_default_feed_setting_override():
     assert med_fake.call_count == 1
     assert hn_fake.call_count == 0
     assert articles == SAMPLE_MED_ARTICLES
+
+

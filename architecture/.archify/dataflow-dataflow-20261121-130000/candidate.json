@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "Fact Checker — Backend Data Flow",
+    "subtitle": "Where data moves: from Feeds and User input to cached ArticleReport and Verification Report",
+    "quality_profile": "showcase",
+    "animation": "trace",
+    "output": ".archify/dataflow-dataflow-20261121-130000/dataflow.html"
+  },
+  "stages": [
+    { "label": "Sources" },
+    { "label": "Ingestion" },
+    { "label": "Extract + Verify" },
+    { "label": "Store" },
+    { "label": "API Response" }
+  ],
+  "nodes": [
+    { "id": "hn_api",        "type": "external",  "label": "Hacker News API",    "sublabel": "Firebase REST",                    "stage": 0, "row": 0, "tag": "Feed" },
+    { "id": "user_link",     "type": "external",  "label": "User Submit",        "sublabel": "Check Page — link or text",        "stage": 0, "row": 1, "tag": "Check" },
+    { "id": "ingest_svc",    "type": "backend",   "label": "Ingestion Service",  "sublabel": "HN + Medium · dedup",              "stage": 1, "row": 0, "tag": "seen_urls set", "width": 124 },
+    { "id": "safe_fetch",    "type": "security",  "label": "Safe Fetcher",       "sublabel": "checks redirects + IPs",           "stage": 1, "row": 1, "tag": "Trusted Sources only" },
+    { "id": "extraction",    "type": "backend",   "label": "Article Extractor",  "sublabel": "trafilatura · async",              "stage": 2, "row": 0, "tag": "ExtractionResult" },
+    { "id": "evidence_ret",  "type": "cloud",     "label": "Evidence Retrieval", "sublabel": "8 Trusted Sources only",           "stage": 2, "row": 1, "tag": "Passage to Evidence" },
+    { "id": "mem_cache",     "type": "database",  "label": "In-Memory Cache",    "sublabel": "per (limit, source) — TTL",        "stage": 3, "row": 0, "tag": "TTL-based" },
+    { "id": "postgres",      "type": "database",  "label": "Postgres",           "sublabel": "Saved History",                    "stage": 3, "row": 1, "tag": "Verification Reports" },
+    { "id": "articles_resp", "type": "backend",   "label": "ArticlesResponse",   "sublabel": "GET /api/articles",                "stage": 4, "row": 0, "tag": "checked=False" },
+    { "id": "report_resp",   "type": "backend",   "label": "Verification Report","sublabel": "Claims + Verdicts",                "stage": 4, "row": 1, "tag": "GET /api/report/{id}" }
+  ],
+  "flows": [
+    { "id": "hn-ingest",       "from": "hn_api",       "to": "ingest_svc",   "label": "top stories + items", "variant": "emphasis", "labelDy": 54 },
+    { "id": "user-safefetch",  "from": "user_link",    "to": "safe_fetch",   "label": "link to fetch",       "variant": "security" },
+    { "id": "ingest-extract",  "from": "ingest_svc",   "to": "extraction",   "label": "Article URLs (batch)","variant": "emphasis", "labelDy": 54 },
+    { "id": "fetch-evidence",  "from": "safe_fetch",   "to": "evidence_ret", "label": "Article Text",        "variant": "default" },
+    { "id": "extract-cache",   "from": "extraction",   "to": "mem_cache",    "label": "ArticleReport (TTL)", "variant": "dashed", "labelDy": 54 },
+    { "id": "evidence-store",  "from": "evidence_ret", "to": "postgres",     "label": "Evidence Records",    "variant": "emphasis" },
+    { "id": "cache-articles",  "from": "mem_cache",    "to": "articles_resp","label": "cached reports",      "variant": "default" },
+    { "id": "postgres-report", "from": "postgres",     "to": "report_resp",  "label": "Verification Report", "variant": "emphasis" }
+  ],
+  "cards": [
+    {
+      "dot": "violet",
+      "title": "Two data entry paths",
+      "items": [
+        "Feed path: Hacker News API → Ingestion Service → Article Extractor → In-Memory Cache → /api/articles",
+        "Check path: User link → Safe Fetcher → Evidence Retrieval → Postgres → /api/report/{id}"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Evidence gate (Never-Broken Rule)",
+      "items": [
+        "Safe Fetcher validates every redirect and rejects private IPs and lookalike domains",
+        "Only pages from the 8 Trusted Sources become Evidence Records in Postgres",
+        "LLM memory is never Evidence"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Cache strategy",
+      "items": [
+        "In-Memory Cache keyed by (limit, source) with a TTL from settings",
+        "ArticleReport always has checked=False until the Verification Pipeline runs",
+        "Postgres holds the full Saved History for repeat Claim detection"
+      ]
+    }
+  ]
+}

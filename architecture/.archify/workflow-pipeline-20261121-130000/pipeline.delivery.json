@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "5385b50c-7dd5-419d-ae66-5ae79b42367b",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\workflow-pipeline-20261121-130000\\candidate.json",
+  "output": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\workflow-pipeline-20261121-130000\\pipeline.html",
+  "specification": {
+    "sha256": "554993125987a0f17cb32a9dc41a12929099f322b81a9229453294113c3b7ca7",
+    "bytes": 7726
+  },
+  "artifact": {
+    "sha256": "8672dbfc00f1630c7f82a64e8aa75d526af792ca6e0ffdc940507b5746d50c3c",
+    "bytes": 867415
+  }
+}

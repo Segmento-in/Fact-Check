@@ -14,6 +14,10 @@ from app.evidence_passages import CapturedPage, PageProblem, RetrievalResponse, 
 from app.evidence_search import SavedClaimRequest, SearchRequest, SearchResponse, SearchRoute, candidate_url, load_saved_claim, discover_saved_claim
 from app.extraction.safe_fetcher import validate_article_url
 
+MAX_READABLE_PAGES = 3
+MAX_ATTEMPTS = 5
+HARD_PROBLEM_REASONS = frozenset({"retrieval_timeout", "timeout", "busy"})
+
 
 class PassageRequest(SavedClaimRequest):
     url: str = Field(min_length=1, max_length=2048)
@@ -61,16 +65,25 @@ class RetrievalRoute(SearchRoute):
 router = APIRouter(prefix="/api/evidence", tags=["Evidence retrieval"], route_class=RetrievalRoute)
 
 
-def finish(data):
+def finish(data, *, allow_unreadable=False):
     data.passages, data.copy_groups = select_passages(data.claim.claim_text, data.pages, data.problems) if data.claim else ([], [])
+    hard_reason = next((problem.reason for problem in data.problems if problem.reason in HARD_PROBLEM_REASONS), None)
     if data.problems:
-        data.status = "ok" if data.pages else "could_not_finish"
-        data.outcome = "partial" if data.pages else None
-        data.reason = None if data.pages else data.problems[0].reason
+        if data.pages:
+            data.status, data.outcome, data.reason = "ok", "partial", None
+        elif allow_unreadable and hard_reason is None:
+            data.status, data.outcome, data.reason = "ok", "no_usable_passages", None
+        else:
+            data.status, data.outcome, data.reason = "could_not_finish", None, hard_reason or data.problems[0].reason
     else:
         data.outcome = "passages_found" if data.passages else "no_usable_passages"
-    data.message = ("Bounded captured passages only. Review warnings remain unresolved; no truth judgment."
-                    if data.status == "ok" else "Retrieval could not finish. This is not evidence that the Claim is false.")
+    data.message = (
+        "Pages were found but none could be read. This is not evidence that the Claim is false."
+        if data.status == "ok" and data.problems and not data.pages else
+        "Bounded captured passages only. Review warnings remain unresolved; no truth judgment."
+        if data.status == "ok" else
+        "Retrieval could not finish. This is not evidence that the Claim is false."
+    )
     code = 200 if data.status == "ok" else {"retrieval_timeout": 504, "timeout": 504, "busy": 503}.get(data.reason, 502)
     return JSONResponse(status_code=code, headers={"Cache-Control": "no-store"}, content=data.model_dump())
 
@@ -141,11 +154,13 @@ async def retrieve(body: RetrievalRequest, service: ContentExtractionService = D
                     data.excluded_pages.append(PageProblem(url=candidate.url, reason="origin_url", message="Known original page excluded."))
                 else:
                     eligible.append(candidate)
-            # ponytail: first three candidates, serial capture, 60-second ceiling and no durable state; revisit after held-out recall misses or an approved resumable-retrieval contract.
-            data.candidate_limit_reached = len(eligible) > 3
-            for candidate in eligible[:3]:
+            # ponytail: up to 5 attempts to reach 3 readable pages serially within 60 seconds, no durable state; revisit if held-out retrieval misses usable pages beyond 5 attempts or requires resumable capture.
+            for candidate in eligible:
+                if len(data.pages) >= MAX_READABLE_PAGES or data.attempted_pages >= MAX_ATTEMPTS:
+                    data.candidate_limit_reached = True
+                    break
                 pending_url = candidate.url
                 await collect_page(candidate.url, body, saved["text"], data, service)
     except TimeoutError:
         data.problems.append(PageProblem(url=pending_url, reason="retrieval_timeout", message="Total retrieval deadline reached; completed pages are retained."))
-    return finish(data)
+    return finish(data, allow_unreadable=True)

@@ -99,10 +99,10 @@ async def test_google_budget_caps_feed_items_page_reads_and_batch_calls(google):
     response = await search({**request, "provider": "google_news"})
     assert response.status_code == 200
     data = response.json()
-    assert len(google["google_calls"]) == 5
-    assert [req.method for req in google["google_calls"]] == ["GET", "GET", "GET", "GET", "POST"]
-    assert data["diagnostics"] == [{"query_index": 0, "provider_matches": 50, "discovery_pages_examined": 3,
-        "urls_examined": 40, "filtered_urls": 37, "duplicate_urls": 2, "retained_urls": 1}]
+    assert len(google["google_calls"]) == 7
+    assert [req.method for req in google["google_calls"]] == ["GET"] * 6 + ["POST"]
+    assert data["diagnostics"] == [{"query_index": 0, "provider_matches": 50, "discovery_pages_examined": 5,
+        "urls_examined": 40, "filtered_urls": 35, "duplicate_urls": 4, "retained_urls": 1}]
     assert len(data["candidates"]) == 1
 
 
@@ -118,7 +118,8 @@ async def test_unsafe_or_homepage_rss_links_are_not_requested_or_used_as_article
     google["google_reply"] = lambda _: httpx.Response(200, text=xml)
     response = await search({**request, "provider": "google_news"})
     assert response.status_code == 200 and response.json()["outcome"] == "no_candidates"
-    assert len(google["google_calls"]) == 1
+    assert len(google["google_calls"]) == 2
+    assert all(req.url.path == "/rss/search" for req in google["google_calls"])
 
 
 @pytest.mark.asyncio

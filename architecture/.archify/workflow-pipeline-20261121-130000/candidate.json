@@ -1,0 +1,94 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Fact Checker — Verification Pipeline (6 Stages)",
+    "subtitle": "What happens inside the backend from raw Content to a saved Verification Report",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-pipeline-20261121-130000/pipeline.html"
+  },
+  "lanes": [
+    { "id": "input",   "label": "Content In" },
+    { "id": "code",    "label": "Code (Our Rules)" },
+    { "id": "llm",     "label": "LLM (Judge — proposes only)" },
+    { "id": "trusted", "label": "Trusted Source List" },
+    { "id": "storage", "label": "Postgres (Saved History)" },
+    { "id": "error",   "label": "Could Not Finish", "variant": "exception" }
+  ],
+  "phases": [
+    { "id": "s1", "label": "Stage 1 — Content in and cleaned", "fromCol": 0, "toCol": 0 },
+    { "id": "s2", "label": "Stage 2 — Find the Claims",        "fromCol": 1, "toCol": 1, "variant": "emphasis" },
+    { "id": "s3", "label": "Stage 3 — Find the Evidence",      "fromCol": 2, "toCol": 2 },
+    { "id": "s4", "label": "Stage 4 — Judge + Code Fence",     "fromCol": 3, "toCol": 3, "variant": "emphasis" },
+    { "id": "s5", "label": "Stage 5 — Verdict + Report",       "fromCol": 4, "toCol": 4 },
+    { "id": "s6", "label": "Stage 6 — Review + History",       "fromCol": 5, "toCol": 5, "variant": "dashed" }
+  ],
+  "mainPath": ["content_in", "safe_fetch", "chunker", "claim_extract", "claim_fence", "ck_filter", "evidence_ret", "judge", "code_fence", "verdict_rules", "warn_finder", "report_build", "report_save"],
+  "nodes": [
+    { "id": "content_in",    "lane": "input",   "col": 0, "type": "external",    "label": "Content",          "sublabel": "text, link, or Feed Article" },
+    { "id": "safe_fetch",    "lane": "code",    "col": 0, "type": "security",    "label": "Safe Fetcher",     "sublabel": "checks address + redirects", "tag": "blocks private IPs" },
+    { "id": "chunker",       "lane": "code",    "col": 1, "type": "backend",     "label": "Chunker",          "sublabel": "cuts Content into Chunks", "tag": "code — not LLM" },
+    { "id": "claim_extract", "lane": "llm",     "col": 1, "type": "messagebus",  "label": "Claim Extraction", "sublabel": "LLM proposes Claims" },
+    { "id": "claim_fence",   "lane": "code",    "col": 2, "type": "security",    "label": "Claim Fence",      "sublabel": "verifies names, numbers, dates", "tag": "Never-Broken Rule", "yOffset": 0 },
+    { "id": "ck_filter",     "lane": "code",    "col": 2, "type": "backend",     "label": "Check-worthiness Filter", "sublabel": "drops opinions + jokes", "yOffset": 90 },
+    { "id": "evidence_ret",  "lane": "trusted", "col": 2, "type": "cloud",       "label": "Evidence Retrieval", "sublabel": "Trusted Source List only", "tag": "8 sources max" },
+    { "id": "no_proof",      "lane": "error",   "col": 2, "type": "security",    "label": "No Proof Found",   "sublabel": "→ Not Enough Evidence", "tag": "Judge skipped" },
+    { "id": "judge",         "lane": "llm",     "col": 3, "type": "messagebus",  "label": "Judge (Groq)",     "sublabel": "gives Stance + exact quote", "tag": "proposes only" },
+    { "id": "code_fence",    "lane": "code",    "col": 3, "type": "security",    "label": "Code Fence",       "sublabel": "checks quote, tag, Stance", "tag": "Never-Broken Rule" },
+    { "id": "verdict_rules", "lane": "code",    "col": 4, "type": "backend",     "label": "Verdict Rules",    "sublabel": "Stances → Verdict (code)", "tag": "no LLM decision", "yOffset": 0 },
+    { "id": "warn_finder",   "lane": "code",    "col": 4, "type": "backend",     "label": "Warning Signs Finder", "sublabel": "urgency, SHOUTING, big numbers", "yOffset": 90 },
+    { "id": "report_build",  "lane": "code",    "col": 4, "type": "backend",     "label": "Report Builder",   "sublabel": "assembles Verification Report", "yOffset": 180 },
+    { "id": "editor_queue",  "lane": "storage", "col": 5, "type": "security",    "label": "Editor Queue",     "sublabel": "High Triage Claims wait here", "yOffset": 0 },
+    { "id": "report_save",   "lane": "storage", "col": 5, "type": "database",    "label": "Saved History",    "sublabel": "Postgres — cache + history", "tag": "exact-match dedupe", "yOffset": 90 },
+    { "id": "could_not",     "lane": "error",   "col": 5, "type": "security",    "label": "Could Not Finish", "sublabel": "plain reason → Problems List", "tag": "no Verdict ever" }
+  ],
+  "edges": [
+    { "id": "in-fetch",         "from": "content_in",    "to": "safe_fetch",    "label": "link → fetch",          "variant": "default" },
+    { "id": "fetch-chunk",      "from": "safe_fetch",    "to": "chunker",       "label": "Article Text",          "variant": "default" },
+    { "id": "chunk-llm",        "from": "chunker",       "to": "claim_extract", "label": "Chunks",                "variant": "default" },
+    { "id": "llm-fence",        "from": "claim_extract", "to": "claim_fence",   "label": "proposed Claims",       "variant": "dashed" },
+    { "id": "fence-filter",     "from": "claim_fence",   "to": "ck_filter",     "label": "normalised Claims",     "variant": "default" },
+    { "id": "filter-evidence",  "from": "ck_filter",     "to": "evidence_ret",  "label": "checkable Claims",      "variant": "emphasis" },
+    { "id": "evidence-noproof", "from": "evidence_ret",  "to": "no_proof",      "label": "no Passage found",      "variant": "security", "role": "branch" },
+    { "id": "evidence-judge",   "from": "evidence_ret",  "to": "judge",         "label": "best 2–3 Passages",     "variant": "emphasis" },
+    { "id": "judge-codefence",  "from": "judge",         "to": "code_fence",    "label": "Stance + quote",        "variant": "dashed" },
+    { "id": "codefence-error",  "from": "code_fence",    "to": "could_not",     "label": "invalid Stance/quote",  "variant": "security", "role": "error" },
+    { "id": "codefence-verdict","from": "code_fence",    "to": "verdict_rules", "label": "valid Stances",         "variant": "emphasis" },
+    { "id": "verdict-warn",     "from": "verdict_rules", "to": "warn_finder",   "label": "Verdict set",           "variant": "default" },
+    { "id": "warn-build",       "from": "warn_finder",   "to": "report_build",  "label": "Warning Signs",         "variant": "default" },
+    { "id": "build-editor",     "from": "report_build",  "to": "editor_queue",  "label": "risky → review",        "variant": "security", "role": "branch" },
+    { "id": "build-save",       "from": "report_build",  "to": "report_save",   "label": "Verification Report",   "variant": "emphasis" },
+    { "id": "fetch-error",      "from": "safe_fetch",    "to": "could_not",     "label": "unsafe link / timeout", "variant": "security", "role": "error" }
+  ],
+  "cards": [
+    {
+      "dot": "violet",
+      "title": "What the LLM can and cannot do",
+      "items": [
+        "Stage 2: LLM proposes Claims. Claim Fence checks every word.",
+        "Stage 4: Judge gives a Stance and quote per Passage. It never picks the Verdict.",
+        "Verdict Rules (code) set the Verdict from Stances."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Evidence gate",
+      "items": [
+        "Only the 8 sources on the Trusted Source List give Evidence",
+        "Lookalike domains are rejected by is_trusted_domain()",
+        "No Proof Found → Not Enough Evidence. Judge is skipped entirely."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Code Fence — Never-Broken Rule",
+      "items": [
+        "Quote must appear word-for-word in the Passage",
+        "[E] tag must be real and match the stated link",
+        "Unknown Stances are rejected",
+        "'supports' with no quote becomes 'says nothing'"
+      ]
+    }
+  ]
+}
+

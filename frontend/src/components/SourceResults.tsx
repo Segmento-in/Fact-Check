@@ -14,6 +14,7 @@ const publishers: Record<string, string> = {
   'reuters.com': 'Reuters', 'apnews.com': 'Associated Press', 'factcheck.org': 'FactCheck.org',
   'fec.gov': 'Federal Election Commission', 'nist.gov': 'NIST', 'arxiv.org': 'arXiv',
   'github.com': 'GitHub', 'arstechnica.com': 'Ars Technica',
+  'bbc.com': 'BBC', 'bbc.co.uk': 'BBC', 'thehindu.com': 'The Hindu',
 };
 const detailNotes: Record<string, string> = {
   numbers_differ: 'Numbers in the claim and quote differ.', names_differ: 'Names in the claim and quote differ.',

@@ -301,7 +301,7 @@ or expose arbitrary upstream text. No new source marker/dependency introduced.
 
 | File | Shortcut | Ceiling | Revisit trigger |
 | --- | --- | --- | --- |
-| app/evidence_google_news.py | Undocumented public link-resolution format; no resolver cache/browser/retry | One RSS query, first40items, three page reads, one batch; existing deadlines | Observed protocol/rate changes or before production access |
+| app/evidence_google_news.py | Undocumented public link-resolution format; no resolver cache/browser/retry | Up to two RSS queries (unquoted fallback if first keeps zero), first 40 items/query, five page reads, one batch; existing deadlines | Observed protocol/rate changes or before production access |
 
 Publisher hints cannot certify a page; only decoded URLs passing the unchanged
 Source fence become Candidate Pages. Index completeness/first-page caps, English
@@ -368,14 +368,14 @@ Current application marker inventory (supersedes earlier line inventories):
 - `backend/app/content_extraction.py:87` — worker capacity is per process; add a shared quota when using multiple API replicas or when one client can starve others.
 - `backend/app/evidence_classification.py:101` — English numeric/capitalization/qualifier cues, not NER or entailment; revisit on held-out missed conflicts or false rejections before public labels.
 - `backend/app/evidence_classification.py:117` — 12,000 input characters, one call/2,048 output tokens/64 KiB, no repair or persistence; revisit on measured held-out failures before widening this pilot.
-- `backend/app/evidence_google_news.py:17` — experimental wire format, one RSS/three page reads/one batch, no cache/retry; revisit on format/rate changes or before production access.
+- `backend/app/evidence_google_news.py:18` — experimental wire format, one RSS/five page reads/one batch per query, up to two queries when first retains zero, no cache/retry; revisit on format/rate changes or before production access.
 - `backend/app/evidence_passages.py:83` — English exact-token overlap, 400 sentences and 1200-character windows; revisit with held-out relevance/recall results before unattended retrieval.
 - `backend/app/evidence_query.py:69` — conservative 100-character NewsData query budget for all plans; revisit on measured useful-query rejections or reviewed provider limit changes.
 - `backend/app/evidence_query.py:71` — short anchors, an English generic/time backstop and three literal occurrence suffixes, not entity recognition; revisit on held-out false rejections, unhelpful accepted plans, or before multilingual search.
 - `backend/app/evidence_query.py:87` — English extractive spans only, <=4,000 characters/256 tokens, no aliases/date resolution; revisit when held-out valid-plan/recall evaluation rejects useful Claims or before multilingual retrieval.
 - `backend/app/evidence_query.py:90` — <=765 exact 1-3-token choices, no phrase ranking; revisit after measured prompt-size/latency failures or before multilingual planning.
 - `backend/app/evidence_query.py:107` — one Groq call; exactly one query for Google, at most two for others; 2,048 completion tokens, no repair/fallback/persistence; revisit after measured malformed-plan failures or before unattended retrieval needs durable budgets.
-- `backend/app/evidence_retrieval.py:144` — first three candidates, serial capture, 60-second ceiling and no durable state; revisit after held-out recall misses or an approved resumable-retrieval contract.
+- `backend/app/evidence_retrieval.py:157` — up to 5 attempts to reach 3 readable pages serially within 60 seconds, no durable state; revisit if held-out retrieval misses usable pages beyond 5 attempts or requires resumable capture.
 - `backend/app/evidence_search.py:22` — three requests per process, no shared quota or search cache; revisit before public/multi-replica access or measured repeated-search quota pressure.
 - `backend/app/evidence_search.py:24` — Wikipedia calls serialize per process; add shared coordination before replicas or measured rate pressure allow overlapping requests from this service.
 - `backend/app/evidence_search.py:209` — two English queries, three pages/query, 100 outbound links/lookup and 40 candidates, without continuation or persistence; revisit after measured trusted-link recall failures or before resumable capture needs saved provenance.
@@ -426,3 +426,32 @@ for every configured model. Revisit only if measured waits/failures remain a
 blocker; evaluate an approved tokenizer/work split before increasing call/token
 budgets. Missing/malformed hints and shared-account traffic remain bounded by
 existing failure/retry rules. No new dependency or cross-process scheduler.
+
+
+## Review flags narrowed - 2026-12-16
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/claim_extraction.py: has_unresolved_reference | English-only lexical pronoun/name rule, not coreference; a common noun capitalized only because it starts the sentence (e.g. "Officials pulled them out.") counts as a proper-name candidate | Held-out missed or falsely flagged references: evaluate context-aware coreference without unsupported rewrites |
+
+
+## Evidence retrieval skips unreadable pages - 2026-12-16
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/evidence_retrieval.py: retrieve | Up to 5 attempts to reach 3 readable pages serially within 60 seconds, no durable state | Held-out retrieval misses usable pages beyond 5 attempts or requires resumable capture |
+
+
+## Google site scope and trusted list - 2026-12-16
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/evidence_google_news.py: google_candidates | Experimental wire format, up to two queries (unquoted fallback if first retains zero), five page reads/batch per query, no cache/retry | Observed protocol/rate changes or before production access |
+| app/evidence_search.py: BOUNDED_DISCOVERY_SOURCES | NewsAPI and NewsData stay bounded to the first 10 Trusted Sources | Revisit before expanding provider source quotas beyond 10 domains |
+
+
+## Judge omission rule and Reuters skip - 2026-12-16
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/trusted_sources.py: FETCH_BLOCKED_DOMAINS | `reuters.com` skipped in Google News discovery because it returns HTTP 401 to our static fetcher; stays in `TRUSTED_SOURCES` | Remove when a working fetch path exists |
