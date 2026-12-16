@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\workflow-userflow-20261121-130000\\candidate.json",
+    "sha256": "fdd6b9bef1678a97477a0115cd8f03785eb4e78ca43e5f0de6d14a17a747c4b8",
+    "bytes": 4545
+  },
+  "artifact": {
+    "path": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\workflow-userflow-20261121-130000\\userflow.html",
+    "sha256": "a98841e265eae4f087e44aded744b8b627fb285a3283eb7cba58bd1e7db3600a",
+    "bytes": 846725
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\workflow-userflow-20261121-130000\\userflow.finalize.json",
+    "summaryReceipt": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\workflow-userflow-20261121-130000\\userflow.finalize-summary.json",
+    "browserCheckReceipt": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\workflow-userflow-20261121-130000\\userflow.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-21T07:42:38.345Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 10321,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

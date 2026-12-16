@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "8e9df47a-3118-4614-bf2e-787b4990f63b",
+  "status": "current",
+  "command": "deliver",
+  "type": "dataflow",
+  "input": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\dataflow-routes-data-source\\candidate.json",
+  "output": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\dataflow-routes-data-source\\diagram.html",
+  "specification": {
+    "sha256": "7b0649a1717510c0443fdf178ea804ec8fbf258ca9b1a3d2ce4aad242fa8ffd0",
+    "bytes": 5680
+  },
+  "artifact": {
+    "sha256": "29e2b13811388e2416f93d5ed4d16b3a324170ca0f019a441f5eddfc9af12da5",
+    "bytes": 849246
+  }
+}

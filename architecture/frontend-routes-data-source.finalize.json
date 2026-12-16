@@ -1,0 +1,2669 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "dataflow",
+  "quality": "showcase",
+  "startedAt": "2026-11-20T11:25:29.310Z",
+  "specification": {
+    "path": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\dataflow-routes-data-source\\candidate.json",
+    "sha256": "40eecc2d60b469ce2d56b794bfa166a6436dfac7310ed069ce23468e07562899",
+    "bytes": 5674
+  },
+  "artifact": {
+    "path": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\frontend-routes-data-source.html"
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.agents\\skills\\archify\\bin\\archify.mjs",
+        "deliver",
+        "dataflow",
+        "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\dataflow-routes-data-source\\candidate.json",
+        "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\frontend-routes-data-source.html",
+        "--quality",
+        "showcase",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "9a0acf06-df65-4ab3-983c-9529e43b6f40",
+        "stage": "render",
+        "type": "dataflow",
+        "input": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\dataflow-routes-data-source\\candidate.json",
+        "output": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\frontend-routes-data-source.html",
+        "error": "Data-flow layout validation failed:\n- Node \"verdict_chip\" exceeds the readable diagram area — keep y within [104, 428] so that y + height does not pass 486. Raising meta.viewBox[1] to at least 602 and at most 696 also fits it and still fits the target viewport.\n- [clean-flow/endpoint-side-direction] dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" first segment 0 [960, 186] -> [955.5, 186] does not honor inferred fromSide \"bottom\" — it must run vertical downward; keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly.\n- [clean-flow/endpoint-side-direction] dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" final segment 2 [955.5, 470] -> [951, 470] does not honor inferred toSide \"top\" — it must run vertical downward from above; keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly.\n- [clean-flow/endpoint-side-direction] dataflow flows[12] id \"flow-tally-chip\" \"claim_tally\" -> \"verdict_chip\" first segment 0 [960, 414] -> [964.5, 414] does not honor inferred fromSide \"bottom\" — it must run vertical downward; keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly.\n- [clean-flow/endpoint-side-direction] dataflow flows[12] id \"flow-tally-chip\" \"claim_tally\" -> \"verdict_chip\" final segment 2 [964.5, 470] -> [969, 470] does not honor inferred toSide \"top\" — it must run vertical downward from above; keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly.\n- [clean-flow/edge-through-node] dataflow flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" crosses node \"data_source\" (unrelated to this relationship) on segment 0 [371, 262] -> [638, 262] (2px clearance) — adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row.\n- [clean-flow/edge-through-node] dataflow flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" crosses node \"sample_data\" (unrelated to this relationship) on segment 2 [638, 166] -> [904, 166] (2px clearance) — adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row.\n- [clean-flow/edge-through-node] dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" crosses node \"feed_card\" (unrelated to this relationship) on segment 1 [956, 186] -> [956, 470] (2px clearance) — adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row.\n- [clean-flow/edge-through-node] dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" crosses node \"claim_tally\" (unrelated to this relationship) on segment 1 [956, 186] -> [956, 470] (2px clearance) — adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row.\n- [clean-flow/edge-through-node] dataflow flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" crosses node \"data_source\" (unrelated to this relationship) on segment 2 [638, 280] -> [371, 280] (2px clearance) — adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row.\n- [composition/ambiguous-corridor] showcase dataflow flows[1] id \"flow-check-ds\" \"check_page\" -> \"data_source\" shares a 51.5px corridor with flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" at [422.5, 262] -> [474, 262] (segments 2 and 0; minimum 8px) — adjust route/via or channelX/channelY so unrelated flows do not visually merge.\n- [composition/ambiguous-corridor] showcase dataflow flows[4] id \"flow-feed-ds\" \"live_feed_page\" -> \"data_source\" shares a 51.5px corridor with flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" at [422.5, 280] -> [474, 280] (segments 2 and 2; minimum 8px) — adjust route/via or channelX/channelY so unrelated flows do not visually merge.\n- [composition/ambiguous-corridor] showcase dataflow flows[5] id \"flow-ds-sample\" \"data_source\" -> \"sample_data\" shares a 96px corridor with flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" at [637.5, 166] -> [637.5, 262] (segments 1 and 1; minimum 8px) — adjust route/via or channelX/channelY so unrelated flows do not visually merge.\n- [composition/ambiguous-corridor] showcase dataflow flows[6] id \"flow-ds-live\" \"data_source\" -> \"live_source\" shares a 96px corridor with flows[10] id \"flow-feed-card\" \"live_feed_page\" -> \"feed_card\" at [637.5, 280] -> [637.5, 376] (segments 1 and 1; minimum 8px) — adjust route/via or channelX/channelY so unrelated flows do not visually merge.\n- [composition/ambiguous-corridor] showcase dataflow flows[6] id \"flow-ds-live\" \"data_source\" -> \"live_source\" shares a 51.5px corridor with flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" at [586, 280] -> [637.5, 280] (segments 0 and 2; minimum 8px) — adjust route/via or channelX/channelY so unrelated flows do not visually merge.\n- [composition/short-interior-segment] showcase dataflow flows[7] id \"flow-sample-rep\" \"sample_data\" -> \"verification_report\" has a 9px interior segment 1 [852.5, 157] -> [852.5, 148] that is below the 16px interior-segment floor — adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor.\n- [composition/micro-segment] showcase dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" has a 4.5px source-stub segment 0 [960, 186] -> [955.5, 186] that is below the 8px micro-segment floor — adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor.\n- [composition/micro-segment] showcase dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" has a 4.5px target-stub segment 2 [955.5, 470] -> [951, 470] that is below the 8px micro-segment floor — adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor.\n- [composition/micro-segment] showcase dataflow flows[12] id \"flow-tally-chip\" \"claim_tally\" -> \"verdict_chip\" has a 4.5px source-stub segment 0 [960, 414] -> [964.5, 414] that is below the 8px micro-segment floor — adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor.\n- [composition/micro-segment] showcase dataflow flows[12] id \"flow-tally-chip\" \"claim_tally\" -> \"verdict_chip\" has a 4.5px target-stub segment 2 [964.5, 470] -> [969, 470] that is below the 8px micro-segment floor — adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor.\n- Label \"shows Claim Tally\" overlaps node \"feed_card\" — adjust labelDx/labelDy/labelSegment or set labelAt.\n  label rect: [912, 279, 95, 27]\n  node \"feed_card\" rect: [904, 242, 112, 58]\n  Suggested fix: set labelAt [960, 315] or set labelDy 25 (below); or set labelAt [960, 222] or set labelDy -68 (above)\n- Labels \"Sample Data (default)\" and \"displays report\" overlap — adjust labelDx/labelDy.\n  \"Sample Data (default)\" [580, 189, 115, 27]; \"displays report\" [595, 193, 86, 27]\n  Suggested fix: adjust labelDx/labelDy/labelSegment, or route one relationship through a separate corridor\n- Labels \"live mode (GET /api/articles)\" and \"renders cards\" overlap — adjust labelDx/labelDy.\n  \"live mode (GET /api/articles)\" [560, 312, 154, 27]; \"renders cards\" [600, 307, 76, 27]\n  Suggested fix: adjust labelDx/labelDy/labelSegment, or route one relationship through a separate corridor\n- [composition/label-route-clearance] showcase dataflow label \"Sample Data (default)\" on flows[5] id \"flow-ds-sample\" \"data_source\" -> \"sample_data\" label \"Sample Data (default)\" is 0px from flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" label \"displays report\" segment 1 [637.5, 262] -> [637.5, 166] (label rect [580, 189, 115, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.\n- [composition/label-route-clearance] showcase dataflow label \"live mode (GET /api/articles)\" on flows[6] id \"flow-ds-live\" \"data_source\" -> \"live_source\" label \"live mode (GET /api/articles)\" is 0px from flows[10] id \"flow-feed-card\" \"live_feed_page\" -> \"feed_card\" label \"renders cards\" segment 1 [637.5, 376] -> [637.5, 280] (label rect [560, 312, 154, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.\n- [composition/label-route-clearance] showcase dataflow label \"displays report\" on flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" label \"displays report\" is 0px from flows[5] id \"flow-ds-sample\" \"data_source\" -> \"sample_data\" label \"Sample Data (default)\" segment 1 [637.5, 262] -> [637.5, 157] (label rect [595, 193, 86, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.\n- [composition/label-route-clearance] showcase dataflow label \"Verdict Chip per Claim\" on flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" label \"Verdict Chip per Claim\" is 0px from flows[11] id \"flow-card-tally\" \"feed_card\" -> \"claim_tally\" label \"shows Claim Tally\" segment 0 [960, 300] -> [960, 356] (label rect [896, 307, 120, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.\n- [composition/label-route-clearance] showcase dataflow label \"renders cards\" on flows[10] id \"flow-feed-card\" \"live_feed_page\" -> \"feed_card\" label \"renders cards\" is 0px from flows[6] id \"flow-ds-live\" \"data_source\" -> \"live_source\" label \"live mode (GET /api/articles)\" segment 1 [637.5, 280] -> [637.5, 385] (label rect [600, 307, 76, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.\n- [composition/label-route-clearance] showcase dataflow label \"shows Claim Tally\" on flows[11] id \"flow-card-tally\" \"feed_card\" -> \"claim_tally\" label \"shows Claim Tally\" is 0px from flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" label \"Verdict Chip per Claim\" segment 1 [955.5, 186] -> [955.5, 470] (label rect [912, 279, 95, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.\n- [composition/label-route-clearance] showcase dataflow label \"small chips\" on flows[12] id \"flow-tally-chip\" \"claim_tally\" -> \"verdict_chip\" label \"small chips\" is 0px from flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" label \"Verdict Chip per Claim\" segment 1 [955.5, 186] -> [955.5, 470] (label rect [924, 421, 81, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.\n- [composition/label-route-clearance] showcase dataflow label \"click opens report\" on flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" label \"click opens report\" is 0px from flows[5] id \"flow-ds-sample\" \"data_source\" -> \"sample_data\" label \"Sample Data (default)\" segment 0 [586, 262] -> [637.5, 262] (label rect [587, 250, 100, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.\n- [composition/label-route-clearance] showcase dataflow label \"click opens report\" on flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" label \"click opens report\" is 3px from flows[6] id \"flow-ds-live\" \"data_source\" -> \"live_source\" label \"live mode (GET /api/articles)\" segment 0 [586, 280] -> [637.5, 280] (label rect [587, 250, 100, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.\n- [composition/label-route-clearance] showcase dataflow label \"click opens report\" on flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" label \"click opens report\" is 0px from flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" label \"displays report\" segment 0 [371, 262] -> [637.5, 262] (label rect [587, 250, 100, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.\n- [composition/label-route-clearance] showcase dataflow label \"click opens report\" on flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" label \"click opens report\" is 3px from flows[10] id \"flow-feed-card\" \"live_feed_page\" -> \"feed_card\" label \"renders cards\" segment 1 [637.5, 376] -> [637.5, 280] (label rect [587, 250, 100, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+        "diagnostics": [
+          {
+            "code": "clean-flow/endpoint-side-direction",
+            "severity": "error",
+            "message": "[clean-flow/endpoint-side-direction] dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" first segment 0 [960, 186] -> [955.5, 186] does not honor inferred fromSide \"bottom\" — it must run vertical downward; keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 9,
+              "id": "flow-rep-chip",
+              "from": "verification_report",
+              "to": "verdict_chip"
+            },
+            "evidence": {
+              "endpoint": "source",
+              "authoredField": "fromSide",
+              "sideOrigin": "inferred",
+              "side": "bottom",
+              "segmentIndex": 0,
+              "from": [
+                960,
+                186
+              ],
+              "to": [
+                955.5,
+                186
+              ],
+              "expectedAxis": "vertical",
+              "expectedDirection": "downward"
+            },
+            "supportedFixes": [
+              "keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly"
+            ]
+          },
+          {
+            "code": "clean-flow/endpoint-side-direction",
+            "severity": "error",
+            "message": "[clean-flow/endpoint-side-direction] dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" final segment 2 [955.5, 470] -> [951, 470] does not honor inferred toSide \"top\" — it must run vertical downward from above; keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 9,
+              "id": "flow-rep-chip",
+              "from": "verification_report",
+              "to": "verdict_chip"
+            },
+            "evidence": {
+              "endpoint": "target",
+              "authoredField": "toSide",
+              "sideOrigin": "inferred",
+              "side": "top",
+              "segmentIndex": 2,
+              "from": [
+                955.5,
+                470
+              ],
+              "to": [
+                951,
+                470
+              ],
+              "expectedAxis": "vertical",
+              "expectedDirection": "downward from above"
+            },
+            "supportedFixes": [
+              "keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly"
+            ]
+          },
+          {
+            "code": "clean-flow/endpoint-side-direction",
+            "severity": "error",
+            "message": "[clean-flow/endpoint-side-direction] dataflow flows[12] id \"flow-tally-chip\" \"claim_tally\" -> \"verdict_chip\" first segment 0 [960, 414] -> [964.5, 414] does not honor inferred fromSide \"bottom\" — it must run vertical downward; keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 12,
+              "id": "flow-tally-chip",
+              "from": "claim_tally",
+              "to": "verdict_chip"
+            },
+            "evidence": {
+              "endpoint": "source",
+              "authoredField": "fromSide",
+              "sideOrigin": "inferred",
+              "side": "bottom",
+              "segmentIndex": 0,
+              "from": [
+                960,
+                414
+              ],
+              "to": [
+                964.5,
+                414
+              ],
+              "expectedAxis": "vertical",
+              "expectedDirection": "downward"
+            },
+            "supportedFixes": [
+              "keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly"
+            ]
+          },
+          {
+            "code": "clean-flow/endpoint-side-direction",
+            "severity": "error",
+            "message": "[clean-flow/endpoint-side-direction] dataflow flows[12] id \"flow-tally-chip\" \"claim_tally\" -> \"verdict_chip\" final segment 2 [964.5, 470] -> [969, 470] does not honor inferred toSide \"top\" — it must run vertical downward from above; keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 12,
+              "id": "flow-tally-chip",
+              "from": "claim_tally",
+              "to": "verdict_chip"
+            },
+            "evidence": {
+              "endpoint": "target",
+              "authoredField": "toSide",
+              "sideOrigin": "inferred",
+              "side": "top",
+              "segmentIndex": 2,
+              "from": [
+                964.5,
+                470
+              ],
+              "to": [
+                969,
+                470
+              ],
+              "expectedAxis": "vertical",
+              "expectedDirection": "downward from above"
+            },
+            "supportedFixes": [
+              "keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly"
+            ]
+          },
+          {
+            "code": "clean-flow/edge-through-node",
+            "severity": "error",
+            "message": "[clean-flow/edge-through-node] dataflow flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" crosses node \"data_source\" (unrelated to this relationship) on segment 0 [371, 262] -> [638, 262] (2px clearance) — adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 8,
+              "id": "flow-dash-rep",
+              "from": "report_dashboard",
+              "to": "verification_report"
+            },
+            "evidence": {
+              "obstacleKind": "node",
+              "obstacleId": "data_source",
+              "segmentIndex": 0,
+              "from": [
+                371,
+                262
+              ],
+              "to": [
+                637.5,
+                262
+              ],
+              "clearancePx": 2
+            },
+            "supportedFixes": [
+              "adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row"
+            ]
+          },
+          {
+            "code": "clean-flow/edge-through-node",
+            "severity": "error",
+            "message": "[clean-flow/edge-through-node] dataflow flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" crosses node \"sample_data\" (unrelated to this relationship) on segment 2 [638, 166] -> [904, 166] (2px clearance) — adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 8,
+              "id": "flow-dash-rep",
+              "from": "report_dashboard",
+              "to": "verification_report"
+            },
+            "evidence": {
+              "obstacleKind": "node",
+              "obstacleId": "sample_data",
+              "segmentIndex": 2,
+              "from": [
+                637.5,
+                166
+              ],
+              "to": [
+                904,
+                166
+              ],
+              "clearancePx": 2
+            },
+            "supportedFixes": [
+              "adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row"
+            ]
+          },
+          {
+            "code": "clean-flow/edge-through-node",
+            "severity": "error",
+            "message": "[clean-flow/edge-through-node] dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" crosses node \"feed_card\" (unrelated to this relationship) on segment 1 [956, 186] -> [956, 470] (2px clearance) — adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 9,
+              "id": "flow-rep-chip",
+              "from": "verification_report",
+              "to": "verdict_chip"
+            },
+            "evidence": {
+              "obstacleKind": "node",
+              "obstacleId": "feed_card",
+              "segmentIndex": 1,
+              "from": [
+                955.5,
+                186
+              ],
+              "to": [
+                955.5,
+                470
+              ],
+              "clearancePx": 2
+            },
+            "supportedFixes": [
+              "adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row"
+            ]
+          },
+          {
+            "code": "clean-flow/edge-through-node",
+            "severity": "error",
+            "message": "[clean-flow/edge-through-node] dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" crosses node \"claim_tally\" (unrelated to this relationship) on segment 1 [956, 186] -> [956, 470] (2px clearance) — adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 9,
+              "id": "flow-rep-chip",
+              "from": "verification_report",
+              "to": "verdict_chip"
+            },
+            "evidence": {
+              "obstacleKind": "node",
+              "obstacleId": "claim_tally",
+              "segmentIndex": 1,
+              "from": [
+                955.5,
+                186
+              ],
+              "to": [
+                955.5,
+                470
+              ],
+              "clearancePx": 2
+            },
+            "supportedFixes": [
+              "adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row"
+            ]
+          },
+          {
+            "code": "clean-flow/edge-through-node",
+            "severity": "error",
+            "message": "[clean-flow/edge-through-node] dataflow flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" crosses node \"data_source\" (unrelated to this relationship) on segment 2 [638, 280] -> [371, 280] (2px clearance) — adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 13,
+              "id": "flow-card-open",
+              "from": "feed_card",
+              "to": "report_dashboard"
+            },
+            "evidence": {
+              "obstacleKind": "node",
+              "obstacleId": "data_source",
+              "segmentIndex": 2,
+              "from": [
+                637.5,
+                280
+              ],
+              "to": [
+                371,
+                280
+              ],
+              "clearancePx": 2
+            },
+            "supportedFixes": [
+              "adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row"
+            ]
+          },
+          {
+            "code": "composition/ambiguous-corridor",
+            "severity": "error",
+            "message": "[composition/ambiguous-corridor] showcase dataflow flows[1] id \"flow-check-ds\" \"check_page\" -> \"data_source\" shares a 51.5px corridor with flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" at [422.5, 262] -> [474, 262] (segments 2 and 0; minimum 8px) — adjust route/via or channelX/channelY so unrelated flows do not visually merge.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 1,
+              "id": "flow-check-ds",
+              "from": "check_page",
+              "to": "data_source"
+            },
+            "evidence": {
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 8,
+                "id": "flow-dash-rep",
+                "from": "report_dashboard",
+                "to": "verification_report"
+              },
+              "overlapLengthPx": 51.5,
+              "minimumPx": 8,
+              "from": [
+                422.5,
+                262
+              ],
+              "to": [
+                474,
+                262
+              ],
+              "segmentIndex": 2,
+              "otherSegmentIndex": 0
+            },
+            "supportedFixes": [
+              "adjust route/via or channelX/channelY so unrelated flows do not visually merge"
+            ]
+          },
+          {
+            "code": "composition/ambiguous-corridor",
+            "severity": "error",
+            "message": "[composition/ambiguous-corridor] showcase dataflow flows[4] id \"flow-feed-ds\" \"live_feed_page\" -> \"data_source\" shares a 51.5px corridor with flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" at [422.5, 280] -> [474, 280] (segments 2 and 2; minimum 8px) — adjust route/via or channelX/channelY so unrelated flows do not visually merge.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 4,
+              "id": "flow-feed-ds",
+              "from": "live_feed_page",
+              "to": "data_source"
+            },
+            "evidence": {
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 13,
+                "id": "flow-card-open",
+                "from": "feed_card",
+                "to": "report_dashboard"
+              },
+              "overlapLengthPx": 51.5,
+              "minimumPx": 8,
+              "from": [
+                422.5,
+                280
+              ],
+              "to": [
+                474,
+                280
+              ],
+              "segmentIndex": 2,
+              "otherSegmentIndex": 2
+            },
+            "supportedFixes": [
+              "adjust route/via or channelX/channelY so unrelated flows do not visually merge"
+            ]
+          },
+          {
+            "code": "composition/ambiguous-corridor",
+            "severity": "error",
+            "message": "[composition/ambiguous-corridor] showcase dataflow flows[5] id \"flow-ds-sample\" \"data_source\" -> \"sample_data\" shares a 96px corridor with flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" at [637.5, 166] -> [637.5, 262] (segments 1 and 1; minimum 8px) — adjust route/via or channelX/channelY so unrelated flows do not visually merge.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 5,
+              "id": "flow-ds-sample",
+              "from": "data_source",
+              "to": "sample_data"
+            },
+            "evidence": {
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 8,
+                "id": "flow-dash-rep",
+                "from": "report_dashboard",
+                "to": "verification_report"
+              },
+              "overlapLengthPx": 96,
+              "minimumPx": 8,
+              "from": [
+                637.5,
+                166
+              ],
+              "to": [
+                637.5,
+                262
+              ],
+              "segmentIndex": 1,
+              "otherSegmentIndex": 1
+            },
+            "supportedFixes": [
+              "adjust route/via or channelX/channelY so unrelated flows do not visually merge"
+            ]
+          },
+          {
+            "code": "composition/ambiguous-corridor",
+            "severity": "error",
+            "message": "[composition/ambiguous-corridor] showcase dataflow flows[6] id \"flow-ds-live\" \"data_source\" -> \"live_source\" shares a 96px corridor with flows[10] id \"flow-feed-card\" \"live_feed_page\" -> \"feed_card\" at [637.5, 280] -> [637.5, 376] (segments 1 and 1; minimum 8px) — adjust route/via or channelX/channelY so unrelated flows do not visually merge.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 6,
+              "id": "flow-ds-live",
+              "from": "data_source",
+              "to": "live_source"
+            },
+            "evidence": {
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 10,
+                "id": "flow-feed-card",
+                "from": "live_feed_page",
+                "to": "feed_card"
+              },
+              "overlapLengthPx": 96,
+              "minimumPx": 8,
+              "from": [
+                637.5,
+                280
+              ],
+              "to": [
+                637.5,
+                376
+              ],
+              "segmentIndex": 1,
+              "otherSegmentIndex": 1
+            },
+            "supportedFixes": [
+              "adjust route/via or channelX/channelY so unrelated flows do not visually merge"
+            ]
+          },
+          {
+            "code": "composition/ambiguous-corridor",
+            "severity": "error",
+            "message": "[composition/ambiguous-corridor] showcase dataflow flows[6] id \"flow-ds-live\" \"data_source\" -> \"live_source\" shares a 51.5px corridor with flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" at [586, 280] -> [637.5, 280] (segments 0 and 2; minimum 8px) — adjust route/via or channelX/channelY so unrelated flows do not visually merge.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 6,
+              "id": "flow-ds-live",
+              "from": "data_source",
+              "to": "live_source"
+            },
+            "evidence": {
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 13,
+                "id": "flow-card-open",
+                "from": "feed_card",
+                "to": "report_dashboard"
+              },
+              "overlapLengthPx": 51.5,
+              "minimumPx": 8,
+              "from": [
+                586,
+                280
+              ],
+              "to": [
+                637.5,
+                280
+              ],
+              "segmentIndex": 0,
+              "otherSegmentIndex": 2
+            },
+            "supportedFixes": [
+              "adjust route/via or channelX/channelY so unrelated flows do not visually merge"
+            ]
+          },
+          {
+            "code": "composition/short-interior-segment",
+            "severity": "error",
+            "message": "[composition/short-interior-segment] showcase dataflow flows[7] id \"flow-sample-rep\" \"sample_data\" -> \"verification_report\" has a 9px interior segment 1 [852.5, 157] -> [852.5, 148] that is below the 16px interior-segment floor — adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 7,
+              "id": "flow-sample-rep",
+              "from": "sample_data",
+              "to": "verification_report"
+            },
+            "evidence": {
+              "segmentIndex": 1,
+              "position": "interior",
+              "lengthPx": 9,
+              "minimumPx": 16,
+              "from": [
+                852.5,
+                157
+              ],
+              "to": [
+                852.5,
+                148
+              ]
+            },
+            "supportedFixes": [
+              "adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor"
+            ]
+          },
+          {
+            "code": "composition/micro-segment",
+            "severity": "error",
+            "message": "[composition/micro-segment] showcase dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" has a 4.5px source-stub segment 0 [960, 186] -> [955.5, 186] that is below the 8px micro-segment floor — adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 9,
+              "id": "flow-rep-chip",
+              "from": "verification_report",
+              "to": "verdict_chip"
+            },
+            "evidence": {
+              "segmentIndex": 0,
+              "position": "source-stub",
+              "lengthPx": 4.5,
+              "minimumPx": 8,
+              "from": [
+                960,
+                186
+              ],
+              "to": [
+                955.5,
+                186
+              ]
+            },
+            "supportedFixes": [
+              "adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor"
+            ]
+          },
+          {
+            "code": "composition/micro-segment",
+            "severity": "error",
+            "message": "[composition/micro-segment] showcase dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" has a 4.5px target-stub segment 2 [955.5, 470] -> [951, 470] that is below the 8px micro-segment floor — adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 9,
+              "id": "flow-rep-chip",
+              "from": "verification_report",
+              "to": "verdict_chip"
+            },
+            "evidence": {
+              "segmentIndex": 2,
+              "position": "target-stub",
+              "lengthPx": 4.5,
+              "minimumPx": 8,
+              "from": [
+                955.5,
+                470
+              ],
+              "to": [
+                951,
+                470
+              ]
+            },
+            "supportedFixes": [
+              "adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor"
+            ]
+          },
+          {
+            "code": "composition/micro-segment",
+            "severity": "error",
+            "message": "[composition/micro-segment] showcase dataflow flows[12] id \"flow-tally-chip\" \"claim_tally\" -> \"verdict_chip\" has a 4.5px source-stub segment 0 [960, 414] -> [964.5, 414] that is below the 8px micro-segment floor — adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 12,
+              "id": "flow-tally-chip",
+              "from": "claim_tally",
+              "to": "verdict_chip"
+            },
+            "evidence": {
+              "segmentIndex": 0,
+              "position": "source-stub",
+              "lengthPx": 4.5,
+              "minimumPx": 8,
+              "from": [
+                960,
+                414
+              ],
+              "to": [
+                964.5,
+                414
+              ]
+            },
+            "supportedFixes": [
+              "adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor"
+            ]
+          },
+          {
+            "code": "composition/micro-segment",
+            "severity": "error",
+            "message": "[composition/micro-segment] showcase dataflow flows[12] id \"flow-tally-chip\" \"claim_tally\" -> \"verdict_chip\" has a 4.5px target-stub segment 2 [964.5, 470] -> [969, 470] that is below the 8px micro-segment floor — adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 12,
+              "id": "flow-tally-chip",
+              "from": "claim_tally",
+              "to": "verdict_chip"
+            },
+            "evidence": {
+              "segmentIndex": 2,
+              "position": "target-stub",
+              "lengthPx": 4.5,
+              "minimumPx": 8,
+              "from": [
+                964.5,
+                470
+              ],
+              "to": [
+                969,
+                470
+              ]
+            },
+            "supportedFixes": [
+              "adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor"
+            ]
+          },
+          {
+            "code": "composition/label-route-clearance",
+            "severity": "error",
+            "message": "[composition/label-route-clearance] showcase dataflow label \"Sample Data (default)\" on flows[5] id \"flow-ds-sample\" \"data_source\" -> \"sample_data\" label \"Sample Data (default)\" is 0px from flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" label \"displays report\" segment 1 [637.5, 262] -> [637.5, 166] (label rect [580, 189, 115, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 5,
+              "id": "flow-ds-sample",
+              "from": "data_source",
+              "to": "sample_data"
+            },
+            "evidence": {
+              "label": "Sample Data (default)",
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 8,
+                "id": "flow-dash-rep",
+                "from": "report_dashboard",
+                "to": "verification_report"
+              },
+              "segmentIndex": 1,
+              "clearancePx": 0,
+              "minimumPx": 4,
+              "labelRect": {
+                "relation": {
+                  "id": "flow-ds-sample",
+                  "from": "data_source",
+                  "to": "sample_data",
+                  "label": "Sample Data (default)",
+                  "classification": "fallback seam",
+                  "variant": "default"
+                },
+                "relationIndex": 5,
+                "label": "Sample Data (default)",
+                "x": 580.05,
+                "y": 188.5,
+                "width": 114.9,
+                "height": 27,
+                "lx": 637.5,
+                "ly": 199.5
+              },
+              "from": [
+                637.5,
+                262
+              ],
+              "to": [
+                637.5,
+                166
+              ]
+            },
+            "supportedFixes": [
+              "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+            ]
+          },
+          {
+            "code": "composition/label-route-clearance",
+            "severity": "error",
+            "message": "[composition/label-route-clearance] showcase dataflow label \"live mode (GET /api/articles)\" on flows[6] id \"flow-ds-live\" \"data_source\" -> \"live_source\" label \"live mode (GET /api/articles)\" is 0px from flows[10] id \"flow-feed-card\" \"live_feed_page\" -> \"feed_card\" label \"renders cards\" segment 1 [637.5, 376] -> [637.5, 280] (label rect [560, 312, 154, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 6,
+              "id": "flow-ds-live",
+              "from": "data_source",
+              "to": "live_source"
+            },
+            "evidence": {
+              "label": "live mode (GET /api/articles)",
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 10,
+                "id": "flow-feed-card",
+                "from": "live_feed_page",
+                "to": "feed_card"
+              },
+              "segmentIndex": 1,
+              "clearancePx": 0,
+              "minimumPx": 4,
+              "labelRect": {
+                "relation": {
+                  "id": "flow-ds-live",
+                  "from": "data_source",
+                  "to": "live_source",
+                  "label": "live mode (GET /api/articles)",
+                  "classification": "backend fetch",
+                  "variant": "emphasis"
+                },
+                "relationIndex": 6,
+                "label": "live mode (GET /api/articles)",
+                "x": 560.45,
+                "y": 311.5,
+                "width": 154.1,
+                "height": 27,
+                "lx": 637.5,
+                "ly": 322.5
+              },
+              "from": [
+                637.5,
+                376
+              ],
+              "to": [
+                637.5,
+                280
+              ]
+            },
+            "supportedFixes": [
+              "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+            ]
+          },
+          {
+            "code": "composition/label-route-clearance",
+            "severity": "error",
+            "message": "[composition/label-route-clearance] showcase dataflow label \"displays report\" on flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" label \"displays report\" is 0px from flows[5] id \"flow-ds-sample\" \"data_source\" -> \"sample_data\" label \"Sample Data (default)\" segment 1 [637.5, 262] -> [637.5, 157] (label rect [595, 193, 86, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 8,
+              "id": "flow-dash-rep",
+              "from": "report_dashboard",
+              "to": "verification_report"
+            },
+            "evidence": {
+              "label": "displays report",
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 5,
+                "id": "flow-ds-sample",
+                "from": "data_source",
+                "to": "sample_data"
+              },
+              "segmentIndex": 1,
+              "clearancePx": 0,
+              "minimumPx": 4,
+              "labelRect": {
+                "relation": {
+                  "id": "flow-dash-rep",
+                  "from": "report_dashboard",
+                  "to": "verification_report",
+                  "label": "displays report",
+                  "classification": "UI presentation",
+                  "variant": "emphasis"
+                },
+                "relationIndex": 8,
+                "label": "displays report",
+                "x": 594.75,
+                "y": 193,
+                "width": 85.5,
+                "height": 27,
+                "lx": 637.5,
+                "ly": 204
+              },
+              "from": [
+                637.5,
+                262
+              ],
+              "to": [
+                637.5,
+                157
+              ]
+            },
+            "supportedFixes": [
+              "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+            ]
+          },
+          {
+            "code": "composition/label-route-clearance",
+            "severity": "error",
+            "message": "[composition/label-route-clearance] showcase dataflow label \"Verdict Chip per Claim\" on flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" label \"Verdict Chip per Claim\" is 0px from flows[11] id \"flow-card-tally\" \"feed_card\" -> \"claim_tally\" label \"shows Claim Tally\" segment 0 [960, 300] -> [960, 356] (label rect [896, 307, 120, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 9,
+              "id": "flow-rep-chip",
+              "from": "verification_report",
+              "to": "verdict_chip"
+            },
+            "evidence": {
+              "label": "Verdict Chip per Claim",
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 11,
+                "id": "flow-card-tally",
+                "from": "feed_card",
+                "to": "claim_tally"
+              },
+              "segmentIndex": 0,
+              "clearancePx": 0,
+              "minimumPx": 4,
+              "labelRect": {
+                "relation": {
+                  "id": "flow-rep-chip",
+                  "from": "verification_report",
+                  "to": "verdict_chip",
+                  "label": "Verdict Chip per Claim",
+                  "classification": "verdict render",
+                  "variant": "emphasis"
+                },
+                "relationIndex": 9,
+                "label": "Verdict Chip per Claim",
+                "x": 895.6,
+                "y": 307,
+                "width": 119.8,
+                "height": 27,
+                "lx": 955.5,
+                "ly": 318
+              },
+              "from": [
+                960,
+                300
+              ],
+              "to": [
+                960,
+                356
+              ]
+            },
+            "supportedFixes": [
+              "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+            ]
+          },
+          {
+            "code": "composition/label-route-clearance",
+            "severity": "error",
+            "message": "[composition/label-route-clearance] showcase dataflow label \"renders cards\" on flows[10] id \"flow-feed-card\" \"live_feed_page\" -> \"feed_card\" label \"renders cards\" is 0px from flows[6] id \"flow-ds-live\" \"data_source\" -> \"live_source\" label \"live mode (GET /api/articles)\" segment 1 [637.5, 280] -> [637.5, 385] (label rect [600, 307, 76, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 10,
+              "id": "flow-feed-card",
+              "from": "live_feed_page",
+              "to": "feed_card"
+            },
+            "evidence": {
+              "label": "renders cards",
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 6,
+                "id": "flow-ds-live",
+                "from": "data_source",
+                "to": "live_source"
+              },
+              "segmentIndex": 1,
+              "clearancePx": 0,
+              "minimumPx": 4,
+              "labelRect": {
+                "relation": {
+                  "id": "flow-feed-card",
+                  "from": "live_feed_page",
+                  "to": "feed_card",
+                  "label": "renders cards",
+                  "classification": "UI cards",
+                  "variant": "default"
+                },
+                "relationIndex": 10,
+                "label": "renders cards",
+                "x": 599.65,
+                "y": 307,
+                "width": 75.7,
+                "height": 27,
+                "lx": 637.5,
+                "ly": 318
+              },
+              "from": [
+                637.5,
+                280
+              ],
+              "to": [
+                637.5,
+                385
+              ]
+            },
+            "supportedFixes": [
+              "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+            ]
+          },
+          {
+            "code": "composition/label-route-clearance",
+            "severity": "error",
+            "message": "[composition/label-route-clearance] showcase dataflow label \"shows Claim Tally\" on flows[11] id \"flow-card-tally\" \"feed_card\" -> \"claim_tally\" label \"shows Claim Tally\" is 0px from flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" label \"Verdict Chip per Claim\" segment 1 [955.5, 186] -> [955.5, 470] (label rect [912, 279, 95, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 11,
+              "id": "flow-card-tally",
+              "from": "feed_card",
+              "to": "claim_tally"
+            },
+            "evidence": {
+              "label": "shows Claim Tally",
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 9,
+                "id": "flow-rep-chip",
+                "from": "verification_report",
+                "to": "verdict_chip"
+              },
+              "segmentIndex": 1,
+              "clearancePx": 0,
+              "minimumPx": 4,
+              "labelRect": {
+                "relation": {
+                  "id": "flow-card-tally",
+                  "from": "feed_card",
+                  "to": "claim_tally",
+                  "label": "shows Claim Tally",
+                  "classification": "tally view",
+                  "variant": "default"
+                },
+                "relationIndex": 11,
+                "label": "shows Claim Tally",
+                "x": 912.35,
+                "y": 279,
+                "width": 95.3,
+                "height": 27,
+                "lx": 960,
+                "ly": 290
+              },
+              "from": [
+                955.5,
+                186
+              ],
+              "to": [
+                955.5,
+                470
+              ]
+            },
+            "supportedFixes": [
+              "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+            ]
+          },
+          {
+            "code": "composition/label-route-clearance",
+            "severity": "error",
+            "message": "[composition/label-route-clearance] showcase dataflow label \"small chips\" on flows[12] id \"flow-tally-chip\" \"claim_tally\" -> \"verdict_chip\" label \"small chips\" is 0px from flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" label \"Verdict Chip per Claim\" segment 1 [955.5, 186] -> [955.5, 470] (label rect [924, 421, 81, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 12,
+              "id": "flow-tally-chip",
+              "from": "claim_tally",
+              "to": "verdict_chip"
+            },
+            "evidence": {
+              "label": "small chips",
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 9,
+                "id": "flow-rep-chip",
+                "from": "verification_report",
+                "to": "verdict_chip"
+              },
+              "segmentIndex": 1,
+              "clearancePx": 0,
+              "minimumPx": 4,
+              "labelRect": {
+                "relation": {
+                  "id": "flow-tally-chip",
+                  "from": "claim_tally",
+                  "to": "verdict_chip",
+                  "label": "small chips",
+                  "classification": "verdict render",
+                  "variant": "default"
+                },
+                "relationIndex": 12,
+                "label": "small chips",
+                "x": 924.2,
+                "y": 421,
+                "width": 80.6,
+                "height": 27,
+                "lx": 964.5,
+                "ly": 432
+              },
+              "from": [
+                955.5,
+                186
+              ],
+              "to": [
+                955.5,
+                470
+              ]
+            },
+            "supportedFixes": [
+              "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+            ]
+          },
+          {
+            "code": "composition/label-route-clearance",
+            "severity": "error",
+            "message": "[composition/label-route-clearance] showcase dataflow label \"click opens report\" on flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" label \"click opens report\" is 0px from flows[5] id \"flow-ds-sample\" \"data_source\" -> \"sample_data\" label \"Sample Data (default)\" segment 0 [586, 262] -> [637.5, 262] (label rect [587, 250, 100, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 13,
+              "id": "flow-card-open",
+              "from": "feed_card",
+              "to": "report_dashboard"
+            },
+            "evidence": {
+              "label": "click opens report",
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 5,
+                "id": "flow-ds-sample",
+                "from": "data_source",
+                "to": "sample_data"
+              },
+              "segmentIndex": 0,
+              "clearancePx": 0,
+              "minimumPx": 4,
+              "labelRect": {
+                "relation": {
+                  "id": "flow-card-open",
+                  "from": "feed_card",
+                  "to": "report_dashboard",
+                  "label": "click opens report",
+                  "classification": "navigation",
+                  "variant": "default"
+                },
+                "relationIndex": 13,
+                "label": "click opens report",
+                "x": 587.4,
+                "y": 250,
+                "width": 100.2,
+                "height": 27,
+                "lx": 637.5,
+                "ly": 261
+              },
+              "from": [
+                586,
+                262
+              ],
+              "to": [
+                637.5,
+                262
+              ]
+            },
+            "supportedFixes": [
+              "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+            ]
+          },
+          {
+            "code": "composition/label-route-clearance",
+            "severity": "error",
+            "message": "[composition/label-route-clearance] showcase dataflow label \"click opens report\" on flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" label \"click opens report\" is 3px from flows[6] id \"flow-ds-live\" \"data_source\" -> \"live_source\" label \"live mode (GET /api/articles)\" segment 0 [586, 280] -> [637.5, 280] (label rect [587, 250, 100, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 13,
+              "id": "flow-card-open",
+              "from": "feed_card",
+              "to": "report_dashboard"
+            },
+            "evidence": {
+              "label": "click opens report",
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 6,
+                "id": "flow-ds-live",
+                "from": "data_source",
+                "to": "live_source"
+              },
+              "segmentIndex": 0,
+              "clearancePx": 3,
+              "minimumPx": 4,
+              "labelRect": {
+                "relation": {
+                  "id": "flow-card-open",
+                  "from": "feed_card",
+                  "to": "report_dashboard",
+                  "label": "click opens report",
+                  "classification": "navigation",
+                  "variant": "default"
+                },
+                "relationIndex": 13,
+                "label": "click opens report",
+                "x": 587.4,
+                "y": 250,
+                "width": 100.2,
+                "height": 27,
+                "lx": 637.5,
+                "ly": 261
+              },
+              "from": [
+                586,
+                280
+              ],
+              "to": [
+                637.5,
+                280
+              ]
+            },
+            "supportedFixes": [
+              "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+            ]
+          },
+          {
+            "code": "composition/label-route-clearance",
+            "severity": "error",
+            "message": "[composition/label-route-clearance] showcase dataflow label \"click opens report\" on flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" label \"click opens report\" is 0px from flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" label \"displays report\" segment 0 [371, 262] -> [637.5, 262] (label rect [587, 250, 100, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 13,
+              "id": "flow-card-open",
+              "from": "feed_card",
+              "to": "report_dashboard"
+            },
+            "evidence": {
+              "label": "click opens report",
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 8,
+                "id": "flow-dash-rep",
+                "from": "report_dashboard",
+                "to": "verification_report"
+              },
+              "segmentIndex": 0,
+              "clearancePx": 0,
+              "minimumPx": 4,
+              "labelRect": {
+                "relation": {
+                  "id": "flow-card-open",
+                  "from": "feed_card",
+                  "to": "report_dashboard",
+                  "label": "click opens report",
+                  "classification": "navigation",
+                  "variant": "default"
+                },
+                "relationIndex": 13,
+                "label": "click opens report",
+                "x": 587.4,
+                "y": 250,
+                "width": 100.2,
+                "height": 27,
+                "lx": 637.5,
+                "ly": 261
+              },
+              "from": [
+                371,
+                262
+              ],
+              "to": [
+                637.5,
+                262
+              ]
+            },
+            "supportedFixes": [
+              "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+            ]
+          },
+          {
+            "code": "composition/label-route-clearance",
+            "severity": "error",
+            "message": "[composition/label-route-clearance] showcase dataflow label \"click opens report\" on flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" label \"click opens report\" is 3px from flows[10] id \"flow-feed-card\" \"live_feed_page\" -> \"feed_card\" label \"renders cards\" segment 1 [637.5, 376] -> [637.5, 280] (label rect [587, 250, 100, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 13,
+              "id": "flow-card-open",
+              "from": "feed_card",
+              "to": "report_dashboard"
+            },
+            "evidence": {
+              "label": "click opens report",
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 10,
+                "id": "flow-feed-card",
+                "from": "live_feed_page",
+                "to": "feed_card"
+              },
+              "segmentIndex": 1,
+              "clearancePx": 3,
+              "minimumPx": 4,
+              "labelRect": {
+                "relation": {
+                  "id": "flow-card-open",
+                  "from": "feed_card",
+                  "to": "report_dashboard",
+                  "label": "click opens report",
+                  "classification": "navigation",
+                  "variant": "default"
+                },
+                "relationIndex": 13,
+                "label": "click opens report",
+                "x": 587.4,
+                "y": 250,
+                "width": 100.2,
+                "height": 27,
+                "lx": 637.5,
+                "ly": 261
+              },
+              "from": [
+                637.5,
+                376
+              ],
+              "to": [
+                637.5,
+                280
+              ]
+            },
+            "supportedFixes": [
+              "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+            ]
+          },
+          {
+            "code": "dataflow/node-below-area",
+            "severity": "error",
+            "message": "Node \"verdict_chip\" exceeds the readable diagram area — keep y within [104, 428] so that y + height does not pass 486. Raising meta.viewBox[1] to at least 602 and at most 696 also fits it and still fits the target viewport.",
+            "subject": {
+              "diagramType": "dataflow",
+              "node": "verdict_chip"
+            },
+            "evidence": {
+              "y": 470,
+              "height": 58,
+              "areaBottom": 486,
+              "requiredViewBoxHeight": 602,
+              "requiredViewBoxFitsViewport": true,
+              "maximumViewBoxHeight": 696,
+              "viewBoxHeight": 560
+            },
+            "supportedFixes": [
+              "lower yOffset on node \"verdict_chip\"",
+              "raise meta.viewBox[1] to at least 602 and at most 696, then rerun deliver and visual-check"
+            ]
+          },
+          {
+            "code": "layout/constraint",
+            "severity": "error",
+            "message": "Label \"shows Claim Tally\" overlaps node \"feed_card\" — adjust labelDx/labelDy/labelSegment or set labelAt.\n  label rect: [912, 279, 95, 27]\n  node \"feed_card\" rect: [904, 242, 112, 58]\n  Suggested fix: set labelAt [960, 315] or set labelDy 25 (below); or set labelAt [960, 222] or set labelDy -68 (above)",
+            "subject": {
+              "diagramType": "dataflow"
+            },
+            "evidence": {},
+            "supportedFixes": []
+          },
+          {
+            "code": "layout/constraint",
+            "severity": "error",
+            "message": "Labels \"Sample Data (default)\" and \"displays report\" overlap — adjust labelDx/labelDy.\n  \"Sample Data (default)\" [580, 189, 115, 27]; \"displays report\" [595, 193, 86, 27]\n  Suggested fix: adjust labelDx/labelDy/labelSegment, or route one relationship through a separate corridor",
+            "subject": {
+              "diagramType": "dataflow"
+            },
+            "evidence": {},
+            "supportedFixes": []
+          },
+          {
+            "code": "layout/constraint",
+            "severity": "error",
+            "message": "Labels \"live mode (GET /api/articles)\" and \"renders cards\" overlap — adjust labelDx/labelDy.\n  \"live mode (GET /api/articles)\" [560, 312, 154, 27]; \"renders cards\" [600, 307, 76, 27]\n  Suggested fix: adjust labelDx/labelDy/labelSegment, or route one relationship through a separate corridor",
+            "subject": {
+              "diagramType": "dataflow"
+            },
+            "evidence": {},
+            "supportedFixes": []
+          }
+        ],
+        "provenance": "absent",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "clean-flow/endpoint-side-direction",
+      "severity": "error",
+      "message": "[clean-flow/endpoint-side-direction] dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" first segment 0 [960, 186] -> [955.5, 186] does not honor inferred fromSide \"bottom\" — it must run vertical downward; keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 9,
+        "id": "flow-rep-chip",
+        "from": "verification_report",
+        "to": "verdict_chip"
+      },
+      "evidence": {
+        "endpoint": "source",
+        "authoredField": "fromSide",
+        "sideOrigin": "inferred",
+        "side": "bottom",
+        "segmentIndex": 0,
+        "from": [
+          960,
+          186
+        ],
+        "to": [
+          955.5,
+          186
+        ],
+        "expectedAxis": "vertical",
+        "expectedDirection": "downward"
+      },
+      "supportedFixes": [
+        "keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly"
+      ]
+    },
+    {
+      "code": "clean-flow/endpoint-side-direction",
+      "severity": "error",
+      "message": "[clean-flow/endpoint-side-direction] dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" final segment 2 [955.5, 470] -> [951, 470] does not honor inferred toSide \"top\" — it must run vertical downward from above; keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 9,
+        "id": "flow-rep-chip",
+        "from": "verification_report",
+        "to": "verdict_chip"
+      },
+      "evidence": {
+        "endpoint": "target",
+        "authoredField": "toSide",
+        "sideOrigin": "inferred",
+        "side": "top",
+        "segmentIndex": 2,
+        "from": [
+          955.5,
+          470
+        ],
+        "to": [
+          951,
+          470
+        ],
+        "expectedAxis": "vertical",
+        "expectedDirection": "downward from above"
+      },
+      "supportedFixes": [
+        "keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly"
+      ]
+    },
+    {
+      "code": "clean-flow/endpoint-side-direction",
+      "severity": "error",
+      "message": "[clean-flow/endpoint-side-direction] dataflow flows[12] id \"flow-tally-chip\" \"claim_tally\" -> \"verdict_chip\" first segment 0 [960, 414] -> [964.5, 414] does not honor inferred fromSide \"bottom\" — it must run vertical downward; keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 12,
+        "id": "flow-tally-chip",
+        "from": "claim_tally",
+        "to": "verdict_chip"
+      },
+      "evidence": {
+        "endpoint": "source",
+        "authoredField": "fromSide",
+        "sideOrigin": "inferred",
+        "side": "bottom",
+        "segmentIndex": 0,
+        "from": [
+          960,
+          414
+        ],
+        "to": [
+          964.5,
+          414
+        ],
+        "expectedAxis": "vertical",
+        "expectedDirection": "downward"
+      },
+      "supportedFixes": [
+        "keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly"
+      ]
+    },
+    {
+      "code": "clean-flow/endpoint-side-direction",
+      "severity": "error",
+      "message": "[clean-flow/endpoint-side-direction] dataflow flows[12] id \"flow-tally-chip\" \"claim_tally\" -> \"verdict_chip\" final segment 2 [964.5, 470] -> [969, 470] does not honor inferred toSide \"top\" — it must run vertical downward from above; keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 12,
+        "id": "flow-tally-chip",
+        "from": "claim_tally",
+        "to": "verdict_chip"
+      },
+      "evidence": {
+        "endpoint": "target",
+        "authoredField": "toSide",
+        "sideOrigin": "inferred",
+        "side": "top",
+        "segmentIndex": 2,
+        "from": [
+          964.5,
+          470
+        ],
+        "to": [
+          969,
+          470
+        ],
+        "expectedAxis": "vertical",
+        "expectedDirection": "downward from above"
+      },
+      "supportedFixes": [
+        "keep automatic routing, or choose fromSide/toSide and via points whose first and final segments cross node borders perpendicularly"
+      ]
+    },
+    {
+      "code": "clean-flow/edge-through-node",
+      "severity": "error",
+      "message": "[clean-flow/edge-through-node] dataflow flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" crosses node \"data_source\" (unrelated to this relationship) on segment 0 [371, 262] -> [638, 262] (2px clearance) — adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 8,
+        "id": "flow-dash-rep",
+        "from": "report_dashboard",
+        "to": "verification_report"
+      },
+      "evidence": {
+        "obstacleKind": "node",
+        "obstacleId": "data_source",
+        "segmentIndex": 0,
+        "from": [
+          371,
+          262
+        ],
+        "to": [
+          637.5,
+          262
+        ],
+        "clearancePx": 2
+      },
+      "supportedFixes": [
+        "adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row"
+      ]
+    },
+    {
+      "code": "clean-flow/edge-through-node",
+      "severity": "error",
+      "message": "[clean-flow/edge-through-node] dataflow flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" crosses node \"sample_data\" (unrelated to this relationship) on segment 2 [638, 166] -> [904, 166] (2px clearance) — adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 8,
+        "id": "flow-dash-rep",
+        "from": "report_dashboard",
+        "to": "verification_report"
+      },
+      "evidence": {
+        "obstacleKind": "node",
+        "obstacleId": "sample_data",
+        "segmentIndex": 2,
+        "from": [
+          637.5,
+          166
+        ],
+        "to": [
+          904,
+          166
+        ],
+        "clearancePx": 2
+      },
+      "supportedFixes": [
+        "adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row"
+      ]
+    },
+    {
+      "code": "clean-flow/edge-through-node",
+      "severity": "error",
+      "message": "[clean-flow/edge-through-node] dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" crosses node \"feed_card\" (unrelated to this relationship) on segment 1 [956, 186] -> [956, 470] (2px clearance) — adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 9,
+        "id": "flow-rep-chip",
+        "from": "verification_report",
+        "to": "verdict_chip"
+      },
+      "evidence": {
+        "obstacleKind": "node",
+        "obstacleId": "feed_card",
+        "segmentIndex": 1,
+        "from": [
+          955.5,
+          186
+        ],
+        "to": [
+          955.5,
+          470
+        ],
+        "clearancePx": 2
+      },
+      "supportedFixes": [
+        "adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row"
+      ]
+    },
+    {
+      "code": "clean-flow/edge-through-node",
+      "severity": "error",
+      "message": "[clean-flow/edge-through-node] dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" crosses node \"claim_tally\" (unrelated to this relationship) on segment 1 [956, 186] -> [956, 470] (2px clearance) — adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 9,
+        "id": "flow-rep-chip",
+        "from": "verification_report",
+        "to": "verdict_chip"
+      },
+      "evidence": {
+        "obstacleKind": "node",
+        "obstacleId": "claim_tally",
+        "segmentIndex": 1,
+        "from": [
+          955.5,
+          186
+        ],
+        "to": [
+          955.5,
+          470
+        ],
+        "clearancePx": 2
+      },
+      "supportedFixes": [
+        "adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row"
+      ]
+    },
+    {
+      "code": "clean-flow/edge-through-node",
+      "severity": "error",
+      "message": "[clean-flow/edge-through-node] dataflow flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" crosses node \"data_source\" (unrelated to this relationship) on segment 2 [638, 280] -> [371, 280] (2px clearance) — adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 13,
+        "id": "flow-card-open",
+        "from": "feed_card",
+        "to": "report_dashboard"
+      },
+      "evidence": {
+        "obstacleKind": "node",
+        "obstacleId": "data_source",
+        "segmentIndex": 2,
+        "from": [
+          637.5,
+          280
+        ],
+        "to": [
+          371,
+          280
+        ],
+        "clearancePx": 2
+      },
+      "supportedFixes": [
+        "adjust fromSide/toSide, set route/via or channelX/channelY, or move the node to another stage/row"
+      ]
+    },
+    {
+      "code": "composition/ambiguous-corridor",
+      "severity": "error",
+      "message": "[composition/ambiguous-corridor] showcase dataflow flows[1] id \"flow-check-ds\" \"check_page\" -> \"data_source\" shares a 51.5px corridor with flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" at [422.5, 262] -> [474, 262] (segments 2 and 0; minimum 8px) — adjust route/via or channelX/channelY so unrelated flows do not visually merge.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 1,
+        "id": "flow-check-ds",
+        "from": "check_page",
+        "to": "data_source"
+      },
+      "evidence": {
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 8,
+          "id": "flow-dash-rep",
+          "from": "report_dashboard",
+          "to": "verification_report"
+        },
+        "overlapLengthPx": 51.5,
+        "minimumPx": 8,
+        "from": [
+          422.5,
+          262
+        ],
+        "to": [
+          474,
+          262
+        ],
+        "segmentIndex": 2,
+        "otherSegmentIndex": 0
+      },
+      "supportedFixes": [
+        "adjust route/via or channelX/channelY so unrelated flows do not visually merge"
+      ]
+    },
+    {
+      "code": "composition/ambiguous-corridor",
+      "severity": "error",
+      "message": "[composition/ambiguous-corridor] showcase dataflow flows[4] id \"flow-feed-ds\" \"live_feed_page\" -> \"data_source\" shares a 51.5px corridor with flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" at [422.5, 280] -> [474, 280] (segments 2 and 2; minimum 8px) — adjust route/via or channelX/channelY so unrelated flows do not visually merge.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 4,
+        "id": "flow-feed-ds",
+        "from": "live_feed_page",
+        "to": "data_source"
+      },
+      "evidence": {
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 13,
+          "id": "flow-card-open",
+          "from": "feed_card",
+          "to": "report_dashboard"
+        },
+        "overlapLengthPx": 51.5,
+        "minimumPx": 8,
+        "from": [
+          422.5,
+          280
+        ],
+        "to": [
+          474,
+          280
+        ],
+        "segmentIndex": 2,
+        "otherSegmentIndex": 2
+      },
+      "supportedFixes": [
+        "adjust route/via or channelX/channelY so unrelated flows do not visually merge"
+      ]
+    },
+    {
+      "code": "composition/ambiguous-corridor",
+      "severity": "error",
+      "message": "[composition/ambiguous-corridor] showcase dataflow flows[5] id \"flow-ds-sample\" \"data_source\" -> \"sample_data\" shares a 96px corridor with flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" at [637.5, 166] -> [637.5, 262] (segments 1 and 1; minimum 8px) — adjust route/via or channelX/channelY so unrelated flows do not visually merge.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 5,
+        "id": "flow-ds-sample",
+        "from": "data_source",
+        "to": "sample_data"
+      },
+      "evidence": {
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 8,
+          "id": "flow-dash-rep",
+          "from": "report_dashboard",
+          "to": "verification_report"
+        },
+        "overlapLengthPx": 96,
+        "minimumPx": 8,
+        "from": [
+          637.5,
+          166
+        ],
+        "to": [
+          637.5,
+          262
+        ],
+        "segmentIndex": 1,
+        "otherSegmentIndex": 1
+      },
+      "supportedFixes": [
+        "adjust route/via or channelX/channelY so unrelated flows do not visually merge"
+      ]
+    },
+    {
+      "code": "composition/ambiguous-corridor",
+      "severity": "error",
+      "message": "[composition/ambiguous-corridor] showcase dataflow flows[6] id \"flow-ds-live\" \"data_source\" -> \"live_source\" shares a 96px corridor with flows[10] id \"flow-feed-card\" \"live_feed_page\" -> \"feed_card\" at [637.5, 280] -> [637.5, 376] (segments 1 and 1; minimum 8px) — adjust route/via or channelX/channelY so unrelated flows do not visually merge.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 6,
+        "id": "flow-ds-live",
+        "from": "data_source",
+        "to": "live_source"
+      },
+      "evidence": {
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 10,
+          "id": "flow-feed-card",
+          "from": "live_feed_page",
+          "to": "feed_card"
+        },
+        "overlapLengthPx": 96,
+        "minimumPx": 8,
+        "from": [
+          637.5,
+          280
+        ],
+        "to": [
+          637.5,
+          376
+        ],
+        "segmentIndex": 1,
+        "otherSegmentIndex": 1
+      },
+      "supportedFixes": [
+        "adjust route/via or channelX/channelY so unrelated flows do not visually merge"
+      ]
+    },
+    {
+      "code": "composition/ambiguous-corridor",
+      "severity": "error",
+      "message": "[composition/ambiguous-corridor] showcase dataflow flows[6] id \"flow-ds-live\" \"data_source\" -> \"live_source\" shares a 51.5px corridor with flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" at [586, 280] -> [637.5, 280] (segments 0 and 2; minimum 8px) — adjust route/via or channelX/channelY so unrelated flows do not visually merge.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 6,
+        "id": "flow-ds-live",
+        "from": "data_source",
+        "to": "live_source"
+      },
+      "evidence": {
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 13,
+          "id": "flow-card-open",
+          "from": "feed_card",
+          "to": "report_dashboard"
+        },
+        "overlapLengthPx": 51.5,
+        "minimumPx": 8,
+        "from": [
+          586,
+          280
+        ],
+        "to": [
+          637.5,
+          280
+        ],
+        "segmentIndex": 0,
+        "otherSegmentIndex": 2
+      },
+      "supportedFixes": [
+        "adjust route/via or channelX/channelY so unrelated flows do not visually merge"
+      ]
+    },
+    {
+      "code": "composition/short-interior-segment",
+      "severity": "error",
+      "message": "[composition/short-interior-segment] showcase dataflow flows[7] id \"flow-sample-rep\" \"sample_data\" -> \"verification_report\" has a 9px interior segment 1 [852.5, 157] -> [852.5, 148] that is below the 16px interior-segment floor — adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 7,
+        "id": "flow-sample-rep",
+        "from": "sample_data",
+        "to": "verification_report"
+      },
+      "evidence": {
+        "segmentIndex": 1,
+        "position": "interior",
+        "lengthPx": 9,
+        "minimumPx": 16,
+        "from": [
+          852.5,
+          157
+        ],
+        "to": [
+          852.5,
+          148
+        ]
+      },
+      "supportedFixes": [
+        "adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor"
+      ]
+    },
+    {
+      "code": "composition/micro-segment",
+      "severity": "error",
+      "message": "[composition/micro-segment] showcase dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" has a 4.5px source-stub segment 0 [960, 186] -> [955.5, 186] that is below the 8px micro-segment floor — adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 9,
+        "id": "flow-rep-chip",
+        "from": "verification_report",
+        "to": "verdict_chip"
+      },
+      "evidence": {
+        "segmentIndex": 0,
+        "position": "source-stub",
+        "lengthPx": 4.5,
+        "minimumPx": 8,
+        "from": [
+          960,
+          186
+        ],
+        "to": [
+          955.5,
+          186
+        ]
+      },
+      "supportedFixes": [
+        "adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor"
+      ]
+    },
+    {
+      "code": "composition/micro-segment",
+      "severity": "error",
+      "message": "[composition/micro-segment] showcase dataflow flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" has a 4.5px target-stub segment 2 [955.5, 470] -> [951, 470] that is below the 8px micro-segment floor — adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 9,
+        "id": "flow-rep-chip",
+        "from": "verification_report",
+        "to": "verdict_chip"
+      },
+      "evidence": {
+        "segmentIndex": 2,
+        "position": "target-stub",
+        "lengthPx": 4.5,
+        "minimumPx": 8,
+        "from": [
+          955.5,
+          470
+        ],
+        "to": [
+          951,
+          470
+        ]
+      },
+      "supportedFixes": [
+        "adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor"
+      ]
+    },
+    {
+      "code": "composition/micro-segment",
+      "severity": "error",
+      "message": "[composition/micro-segment] showcase dataflow flows[12] id \"flow-tally-chip\" \"claim_tally\" -> \"verdict_chip\" has a 4.5px source-stub segment 0 [960, 414] -> [964.5, 414] that is below the 8px micro-segment floor — adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 12,
+        "id": "flow-tally-chip",
+        "from": "claim_tally",
+        "to": "verdict_chip"
+      },
+      "evidence": {
+        "segmentIndex": 0,
+        "position": "source-stub",
+        "lengthPx": 4.5,
+        "minimumPx": 8,
+        "from": [
+          960,
+          414
+        ],
+        "to": [
+          964.5,
+          414
+        ]
+      },
+      "supportedFixes": [
+        "adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor"
+      ]
+    },
+    {
+      "code": "composition/micro-segment",
+      "severity": "error",
+      "message": "[composition/micro-segment] showcase dataflow flows[12] id \"flow-tally-chip\" \"claim_tally\" -> \"verdict_chip\" has a 4.5px target-stub segment 2 [964.5, 470] -> [969, 470] that is below the 8px micro-segment floor — adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 12,
+        "id": "flow-tally-chip",
+        "from": "claim_tally",
+        "to": "verdict_chip"
+      },
+      "evidence": {
+        "segmentIndex": 2,
+        "position": "target-stub",
+        "lengthPx": 4.5,
+        "minimumPx": 8,
+        "from": [
+          964.5,
+          470
+        ],
+        "to": [
+          969,
+          470
+        ]
+      },
+      "supportedFixes": [
+        "adjust route/via or channelX/channelY so each turn uses a clear inter-stage corridor"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase dataflow label \"Sample Data (default)\" on flows[5] id \"flow-ds-sample\" \"data_source\" -> \"sample_data\" label \"Sample Data (default)\" is 0px from flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" label \"displays report\" segment 1 [637.5, 262] -> [637.5, 166] (label rect [580, 189, 115, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 5,
+        "id": "flow-ds-sample",
+        "from": "data_source",
+        "to": "sample_data"
+      },
+      "evidence": {
+        "label": "Sample Data (default)",
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 8,
+          "id": "flow-dash-rep",
+          "from": "report_dashboard",
+          "to": "verification_report"
+        },
+        "segmentIndex": 1,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "flow-ds-sample",
+            "from": "data_source",
+            "to": "sample_data",
+            "label": "Sample Data (default)",
+            "classification": "fallback seam",
+            "variant": "default"
+          },
+          "relationIndex": 5,
+          "label": "Sample Data (default)",
+          "x": 580.05,
+          "y": 188.5,
+          "width": 114.9,
+          "height": 27,
+          "lx": 637.5,
+          "ly": 199.5
+        },
+        "from": [
+          637.5,
+          262
+        ],
+        "to": [
+          637.5,
+          166
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase dataflow label \"live mode (GET /api/articles)\" on flows[6] id \"flow-ds-live\" \"data_source\" -> \"live_source\" label \"live mode (GET /api/articles)\" is 0px from flows[10] id \"flow-feed-card\" \"live_feed_page\" -> \"feed_card\" label \"renders cards\" segment 1 [637.5, 376] -> [637.5, 280] (label rect [560, 312, 154, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 6,
+        "id": "flow-ds-live",
+        "from": "data_source",
+        "to": "live_source"
+      },
+      "evidence": {
+        "label": "live mode (GET /api/articles)",
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 10,
+          "id": "flow-feed-card",
+          "from": "live_feed_page",
+          "to": "feed_card"
+        },
+        "segmentIndex": 1,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "flow-ds-live",
+            "from": "data_source",
+            "to": "live_source",
+            "label": "live mode (GET /api/articles)",
+            "classification": "backend fetch",
+            "variant": "emphasis"
+          },
+          "relationIndex": 6,
+          "label": "live mode (GET /api/articles)",
+          "x": 560.45,
+          "y": 311.5,
+          "width": 154.1,
+          "height": 27,
+          "lx": 637.5,
+          "ly": 322.5
+        },
+        "from": [
+          637.5,
+          376
+        ],
+        "to": [
+          637.5,
+          280
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase dataflow label \"displays report\" on flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" label \"displays report\" is 0px from flows[5] id \"flow-ds-sample\" \"data_source\" -> \"sample_data\" label \"Sample Data (default)\" segment 1 [637.5, 262] -> [637.5, 157] (label rect [595, 193, 86, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 8,
+        "id": "flow-dash-rep",
+        "from": "report_dashboard",
+        "to": "verification_report"
+      },
+      "evidence": {
+        "label": "displays report",
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 5,
+          "id": "flow-ds-sample",
+          "from": "data_source",
+          "to": "sample_data"
+        },
+        "segmentIndex": 1,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "flow-dash-rep",
+            "from": "report_dashboard",
+            "to": "verification_report",
+            "label": "displays report",
+            "classification": "UI presentation",
+            "variant": "emphasis"
+          },
+          "relationIndex": 8,
+          "label": "displays report",
+          "x": 594.75,
+          "y": 193,
+          "width": 85.5,
+          "height": 27,
+          "lx": 637.5,
+          "ly": 204
+        },
+        "from": [
+          637.5,
+          262
+        ],
+        "to": [
+          637.5,
+          157
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase dataflow label \"Verdict Chip per Claim\" on flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" label \"Verdict Chip per Claim\" is 0px from flows[11] id \"flow-card-tally\" \"feed_card\" -> \"claim_tally\" label \"shows Claim Tally\" segment 0 [960, 300] -> [960, 356] (label rect [896, 307, 120, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 9,
+        "id": "flow-rep-chip",
+        "from": "verification_report",
+        "to": "verdict_chip"
+      },
+      "evidence": {
+        "label": "Verdict Chip per Claim",
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 11,
+          "id": "flow-card-tally",
+          "from": "feed_card",
+          "to": "claim_tally"
+        },
+        "segmentIndex": 0,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "flow-rep-chip",
+            "from": "verification_report",
+            "to": "verdict_chip",
+            "label": "Verdict Chip per Claim",
+            "classification": "verdict render",
+            "variant": "emphasis"
+          },
+          "relationIndex": 9,
+          "label": "Verdict Chip per Claim",
+          "x": 895.6,
+          "y": 307,
+          "width": 119.8,
+          "height": 27,
+          "lx": 955.5,
+          "ly": 318
+        },
+        "from": [
+          960,
+          300
+        ],
+        "to": [
+          960,
+          356
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase dataflow label \"renders cards\" on flows[10] id \"flow-feed-card\" \"live_feed_page\" -> \"feed_card\" label \"renders cards\" is 0px from flows[6] id \"flow-ds-live\" \"data_source\" -> \"live_source\" label \"live mode (GET /api/articles)\" segment 1 [637.5, 280] -> [637.5, 385] (label rect [600, 307, 76, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 10,
+        "id": "flow-feed-card",
+        "from": "live_feed_page",
+        "to": "feed_card"
+      },
+      "evidence": {
+        "label": "renders cards",
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 6,
+          "id": "flow-ds-live",
+          "from": "data_source",
+          "to": "live_source"
+        },
+        "segmentIndex": 1,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "flow-feed-card",
+            "from": "live_feed_page",
+            "to": "feed_card",
+            "label": "renders cards",
+            "classification": "UI cards",
+            "variant": "default"
+          },
+          "relationIndex": 10,
+          "label": "renders cards",
+          "x": 599.65,
+          "y": 307,
+          "width": 75.7,
+          "height": 27,
+          "lx": 637.5,
+          "ly": 318
+        },
+        "from": [
+          637.5,
+          280
+        ],
+        "to": [
+          637.5,
+          385
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase dataflow label \"shows Claim Tally\" on flows[11] id \"flow-card-tally\" \"feed_card\" -> \"claim_tally\" label \"shows Claim Tally\" is 0px from flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" label \"Verdict Chip per Claim\" segment 1 [955.5, 186] -> [955.5, 470] (label rect [912, 279, 95, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 11,
+        "id": "flow-card-tally",
+        "from": "feed_card",
+        "to": "claim_tally"
+      },
+      "evidence": {
+        "label": "shows Claim Tally",
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 9,
+          "id": "flow-rep-chip",
+          "from": "verification_report",
+          "to": "verdict_chip"
+        },
+        "segmentIndex": 1,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "flow-card-tally",
+            "from": "feed_card",
+            "to": "claim_tally",
+            "label": "shows Claim Tally",
+            "classification": "tally view",
+            "variant": "default"
+          },
+          "relationIndex": 11,
+          "label": "shows Claim Tally",
+          "x": 912.35,
+          "y": 279,
+          "width": 95.3,
+          "height": 27,
+          "lx": 960,
+          "ly": 290
+        },
+        "from": [
+          955.5,
+          186
+        ],
+        "to": [
+          955.5,
+          470
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase dataflow label \"small chips\" on flows[12] id \"flow-tally-chip\" \"claim_tally\" -> \"verdict_chip\" label \"small chips\" is 0px from flows[9] id \"flow-rep-chip\" \"verification_report\" -> \"verdict_chip\" label \"Verdict Chip per Claim\" segment 1 [955.5, 186] -> [955.5, 470] (label rect [924, 421, 81, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 12,
+        "id": "flow-tally-chip",
+        "from": "claim_tally",
+        "to": "verdict_chip"
+      },
+      "evidence": {
+        "label": "small chips",
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 9,
+          "id": "flow-rep-chip",
+          "from": "verification_report",
+          "to": "verdict_chip"
+        },
+        "segmentIndex": 1,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "flow-tally-chip",
+            "from": "claim_tally",
+            "to": "verdict_chip",
+            "label": "small chips",
+            "classification": "verdict render",
+            "variant": "default"
+          },
+          "relationIndex": 12,
+          "label": "small chips",
+          "x": 924.2,
+          "y": 421,
+          "width": 80.6,
+          "height": 27,
+          "lx": 964.5,
+          "ly": 432
+        },
+        "from": [
+          955.5,
+          186
+        ],
+        "to": [
+          955.5,
+          470
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase dataflow label \"click opens report\" on flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" label \"click opens report\" is 0px from flows[5] id \"flow-ds-sample\" \"data_source\" -> \"sample_data\" label \"Sample Data (default)\" segment 0 [586, 262] -> [637.5, 262] (label rect [587, 250, 100, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 13,
+        "id": "flow-card-open",
+        "from": "feed_card",
+        "to": "report_dashboard"
+      },
+      "evidence": {
+        "label": "click opens report",
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 5,
+          "id": "flow-ds-sample",
+          "from": "data_source",
+          "to": "sample_data"
+        },
+        "segmentIndex": 0,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "flow-card-open",
+            "from": "feed_card",
+            "to": "report_dashboard",
+            "label": "click opens report",
+            "classification": "navigation",
+            "variant": "default"
+          },
+          "relationIndex": 13,
+          "label": "click opens report",
+          "x": 587.4,
+          "y": 250,
+          "width": 100.2,
+          "height": 27,
+          "lx": 637.5,
+          "ly": 261
+        },
+        "from": [
+          586,
+          262
+        ],
+        "to": [
+          637.5,
+          262
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase dataflow label \"click opens report\" on flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" label \"click opens report\" is 3px from flows[6] id \"flow-ds-live\" \"data_source\" -> \"live_source\" label \"live mode (GET /api/articles)\" segment 0 [586, 280] -> [637.5, 280] (label rect [587, 250, 100, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 13,
+        "id": "flow-card-open",
+        "from": "feed_card",
+        "to": "report_dashboard"
+      },
+      "evidence": {
+        "label": "click opens report",
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 6,
+          "id": "flow-ds-live",
+          "from": "data_source",
+          "to": "live_source"
+        },
+        "segmentIndex": 0,
+        "clearancePx": 3,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "flow-card-open",
+            "from": "feed_card",
+            "to": "report_dashboard",
+            "label": "click opens report",
+            "classification": "navigation",
+            "variant": "default"
+          },
+          "relationIndex": 13,
+          "label": "click opens report",
+          "x": 587.4,
+          "y": 250,
+          "width": 100.2,
+          "height": 27,
+          "lx": 637.5,
+          "ly": 261
+        },
+        "from": [
+          586,
+          280
+        ],
+        "to": [
+          637.5,
+          280
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase dataflow label \"click opens report\" on flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" label \"click opens report\" is 0px from flows[8] id \"flow-dash-rep\" \"report_dashboard\" -> \"verification_report\" label \"displays report\" segment 0 [371, 262] -> [637.5, 262] (label rect [587, 250, 100, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 13,
+        "id": "flow-card-open",
+        "from": "feed_card",
+        "to": "report_dashboard"
+      },
+      "evidence": {
+        "label": "click opens report",
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 8,
+          "id": "flow-dash-rep",
+          "from": "report_dashboard",
+          "to": "verification_report"
+        },
+        "segmentIndex": 0,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "flow-card-open",
+            "from": "feed_card",
+            "to": "report_dashboard",
+            "label": "click opens report",
+            "classification": "navigation",
+            "variant": "default"
+          },
+          "relationIndex": 13,
+          "label": "click opens report",
+          "x": 587.4,
+          "y": 250,
+          "width": 100.2,
+          "height": 27,
+          "lx": 637.5,
+          "ly": 261
+        },
+        "from": [
+          371,
+          262
+        ],
+        "to": [
+          637.5,
+          262
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase dataflow label \"click opens report\" on flows[13] id \"flow-card-open\" \"feed_card\" -> \"report_dashboard\" label \"click opens report\" is 3px from flows[10] id \"flow-feed-card\" \"live_feed_page\" -> \"feed_card\" label \"renders cards\" segment 1 [637.5, 376] -> [637.5, 280] (label rect [587, 250, 100, 27]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 13,
+        "id": "flow-card-open",
+        "from": "feed_card",
+        "to": "report_dashboard"
+      },
+      "evidence": {
+        "label": "click opens report",
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 10,
+          "id": "flow-feed-card",
+          "from": "live_feed_page",
+          "to": "feed_card"
+        },
+        "segmentIndex": 1,
+        "clearancePx": 3,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "flow-card-open",
+            "from": "feed_card",
+            "to": "report_dashboard",
+            "label": "click opens report",
+            "classification": "navigation",
+            "variant": "default"
+          },
+          "relationIndex": 13,
+          "label": "click opens report",
+          "x": 587.4,
+          "y": 250,
+          "width": 100.2,
+          "height": 27,
+          "lx": 637.5,
+          "ly": 261
+        },
+        "from": [
+          637.5,
+          376
+        ],
+        "to": [
+          637.5,
+          280
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+      ]
+    },
+    {
+      "code": "dataflow/node-below-area",
+      "severity": "error",
+      "message": "Node \"verdict_chip\" exceeds the readable diagram area — keep y within [104, 428] so that y + height does not pass 486. Raising meta.viewBox[1] to at least 602 and at most 696 also fits it and still fits the target viewport.",
+      "subject": {
+        "diagramType": "dataflow",
+        "node": "verdict_chip"
+      },
+      "evidence": {
+        "y": 470,
+        "height": 58,
+        "areaBottom": 486,
+        "requiredViewBoxHeight": 602,
+        "requiredViewBoxFitsViewport": true,
+        "maximumViewBoxHeight": 696,
+        "viewBoxHeight": 560
+      },
+      "supportedFixes": [
+        "lower yOffset on node \"verdict_chip\"",
+        "raise meta.viewBox[1] to at least 602 and at most 696, then rerun deliver and visual-check"
+      ]
+    },
+    {
+      "code": "layout/constraint",
+      "severity": "error",
+      "message": "Label \"shows Claim Tally\" overlaps node \"feed_card\" — adjust labelDx/labelDy/labelSegment or set labelAt.\n  label rect: [912, 279, 95, 27]\n  node \"feed_card\" rect: [904, 242, 112, 58]\n  Suggested fix: set labelAt [960, 315] or set labelDy 25 (below); or set labelAt [960, 222] or set labelDy -68 (above)",
+      "subject": {
+        "diagramType": "dataflow"
+      },
+      "evidence": {},
+      "supportedFixes": []
+    },
+    {
+      "code": "layout/constraint",
+      "severity": "error",
+      "message": "Labels \"Sample Data (default)\" and \"displays report\" overlap — adjust labelDx/labelDy.\n  \"Sample Data (default)\" [580, 189, 115, 27]; \"displays report\" [595, 193, 86, 27]\n  Suggested fix: adjust labelDx/labelDy/labelSegment, or route one relationship through a separate corridor",
+      "subject": {
+        "diagramType": "dataflow"
+      },
+      "evidence": {},
+      "supportedFixes": []
+    },
+    {
+      "code": "layout/constraint",
+      "severity": "error",
+      "message": "Labels \"live mode (GET /api/articles)\" and \"renders cards\" overlap — adjust labelDx/labelDy.\n  \"live mode (GET /api/articles)\" [560, 312, 154, 27]; \"renders cards\" [600, 307, 76, 27]\n  Suggested fix: adjust labelDx/labelDy/labelSegment, or route one relationship through a separate corridor",
+      "subject": {
+        "diagramType": "dataflow"
+      },
+      "evidence": {},
+      "supportedFixes": []
+    }
+  ],
+  "evidence": {
+    "receipt": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\frontend-routes-data-source.finalize.json",
+    "summaryReceipt": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\frontend-routes-data-source.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-11-20T11:25:29.968Z",
+  "durationMs": 658,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-20T11:25:29.619Z",
+    "source": "network",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

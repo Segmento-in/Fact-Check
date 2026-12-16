@@ -1,0 +1,215 @@
+import '@testing-library/jest-dom/vitest';
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import CheckPage from './page';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
+// Synthetic external HTTP fixtures, never runtime Evidence or saved report seeds.
+const articleUrl = 'https://timesofindia.indiatimes.com/city/riverford/original';
+const publisherUrl = 'https://www.hindustantimes.com/india-news/bridge-report';
+const contentId = 'a'.repeat(32);
+const claim = {
+  id: 'b'.repeat(32), claim_text: 'Riverford bridge opened in 2024.',
+  original_sentence: 'Riverford bridge opened in 2024.', previous_sentence: '',
+  place_in_content: 0, sensitive_domain: 'safety', needs_review: true,
+  review_reasons: ['context_restored'],
+  proposal_spans: [{ quote: 'Riverford bridge', start: 0, end: 16, kind: 'claim', sensitive_domain: 'safety' }],
+};
+const saved = { status: 'ok', reason: null, message: 'Saved.', content_id: contentId,
+  schema_version: 2, claims: [claim], skipped_statements: [] };
+const quote = 'The Riverford bridge opened in 2024.';
+const captured = { text: '🚀 ' + quote, page_index: 0, final_url: publisherUrl,
+  requested_url: publisherUrl, canonical_url: null, source_domain: 'hindustantimes.com',
+  page_date: null, fetched_at: '2026-12-02T11:40:03Z', copy_group_id: 'G1' };
+const found = { status: 'ok', outcome: 'passages_found', reason: null, message: 'Passages found.',
+  content_id: contentId, claim, review_warnings_acknowledged: true, origin_status: 'known',
+  pages: [captured], passages: [{ ...captured, tag: '[E1]', text: quote, start: 2, end: 38 }],
+  problems: [], excluded_pages: [], copy_groups: [{ id: 'G1', page_indexes: [0], basis: 'single_page', independence: 'not_established' }],
+  discovery: { coverage_note: 'Bounded discovery can miss pages.', candidates: [{ url: publisherUrl }] } };
+
+const requests: { url: string; init: RequestInit }[] = [];
+let claimsReply: () => unknown;
+let evidenceReply: () => unknown;
+let evidenceStatus: number;
+
+beforeEach(() => {
+  vi.stubEnv('NEXT_PUBLIC_DATA_SOURCE', 'live');
+  vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', 'http://localhost:8000');
+  requests.length = 0;
+  claimsReply = () => structuredClone(saved);
+  evidenceReply = () => structuredClone(found);
+  evidenceStatus = 200;
+  vi.stubGlobal('fetch', vi.fn(async (input: string, init: RequestInit) => {
+    requests.push({ url: input, init });
+    const data = input.endsWith('/api/content/extract')
+      ? { status: 'ok', text: claim.claim_text, word_count: 5, final_url: articleUrl, message: 'Extracted.' }
+      : input.endsWith('/api/claims/extract') ? claimsReply()
+      : input.endsWith('/api/evidence/retrieve') ? evidenceReply()
+      : (() => { throw new Error('Unexpected external HTTP request'); })();
+    return new Response(JSON.stringify(data), { status: input.endsWith('/api/evidence/retrieve') ? evidenceStatus : 200, headers: { 'Content-Type': 'application/json' } });
+  }));
+});
+
+it('does not present a contradictory HTTP failure body as successful passages', async () => {
+  await extractAndChoose();
+  evidenceStatus = 503;
+  fireEvent.click(screen.getByLabelText('I understand these review notes and want to find sources.'));
+  fireEvent.click(screen.getByRole('button', { name: 'Find sources' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('unexpected response');
+  expect(screen.queryByText(quote)).not.toBeInTheDocument();
+  expect(requests).toHaveLength(3);
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+
+function startArticle() {
+  render(<CheckPage />);
+  fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: articleUrl } });
+  fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+}
+async function extractAndChoose() {
+  startArticle();
+  fireEvent.click(await screen.findByRole('radio', { name: claim.claim_text }));
+}
+
+it('takes an Article URL through saved Claims and one acknowledged evidence search without a fake report', async () => {
+  await extractAndChoose();
+  const find = screen.getByRole('button', { name: 'Find sources' });
+  expect(find).toBeDisabled();
+  expect(requests).toHaveLength(2);
+  fireEvent.click(screen.getByLabelText('I understand these review notes and want to find sources.'));
+  fireEvent.click(find);
+  expect(await screen.findByText(quote)).toBeInTheDocument();
+  expect(screen.getByText('Publication date not supplied')).toBeInTheDocument();
+  const link = screen.getByRole('link', { name: 'Read source article' });
+  expect(link).toHaveAttribute('href', publisherUrl);
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(requests).toHaveLength(3);
+  expect(JSON.parse(requests[0].init.body as string)).toEqual({ url: articleUrl });
+  expect(JSON.parse(requests[1].init.body as string)).toEqual({ text: claim.claim_text });
+  const key = new Headers(requests[1].init.headers).get('Idempotency-Key');
+  expect(key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  expect(JSON.parse(requests[2].init.body as string)).toEqual({ content_id: contentId, claim_id: claim.id,
+    provider: 'google_news', query_strategy: 'llm', acknowledge_review_warnings: true, origin_url: articleUrl });
+  expect(screen.queryByText('Supported', { exact: true })).not.toBeInTheDocument();
+  expect(document.querySelector('a[href^="/report/"]')).not.toBeInTheDocument();
+});
+
+it('retries an uncertain Claim save with the identical key/text and a new intended extraction gets a new key', async () => {
+  let fail = true;
+  claimsReply = () => { if (fail) { fail = false; throw new TypeError('connection lost'); } return structuredClone(saved); };
+  startArticle();
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry Claims' }));
+  await screen.findByRole('radio', { name: claim.claim_text });
+  expect(requests).toHaveLength(3);
+  expect(requests[1].url).toBe(requests[2].url);
+  expect(requests[1].init.body).toBe(requests[2].init.body);
+  const key = new Headers(requests[1].init.headers).get('Idempotency-Key');
+  expect(new Headers(requests[2].init.headers).get('Idempotency-Key')).toBe(key);
+  fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+  await screen.findByRole('radio', { name: claim.claim_text });
+  expect(requests).toHaveLength(5);
+  expect(new Headers(requests[4].init.headers).get('Idempotency-Key')).not.toBe(key);
+});
+
+it.each([1, 2])('allows a safety-tagged warning-free Claim without acknowledgement in schema %s', async version => {
+  const ordinary = { ...claim, needs_review: false, review_reasons: [], proposal_spans: version === 1 ? undefined : claim.proposal_spans };
+  claimsReply = () => ({ ...saved, schema_version: version, claims: [ordinary] });
+  evidenceReply = () => ({ ...found, claim: ordinary, review_warnings_acknowledged: false });
+  await extractAndChoose();
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Find sources' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Find sources' }));
+  await screen.findByText(quote);
+  expect(JSON.parse(requests[2].init.body as string).acknowledge_review_warnings).toBe(false);
+});
+
+it('resets acknowledgement when another Claim is selected and never searches on selection or option changes', async () => {
+  const second = { ...claim, id: 'c'.repeat(32), claim_text: 'The council approved the bridge.', original_sentence: 'The council approved the bridge.', previous_sentence: claim.claim_text };
+  claimsReply = () => ({ ...saved, claims: [claim, second] });
+  await extractAndChoose();
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('radio', { name: second.claim_text }));
+  expect(screen.getByRole('checkbox')).not.toBeChecked();
+  expect(screen.getByRole('button', { name: 'Find sources' })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Search provider'), { target: { value: 'newsapi' } });
+  fireEvent.change(screen.getByLabelText('Query method'), { target: { value: 'deterministic' } });
+  expect(requests).toHaveLength(2);
+  expect(screen.getByText('Preceding context')).toBeInTheDocument();
+});
+
+it.each(['empty', 'partial', 'failure'])('shows %s retrieval distinctly without a retry or fallback', async mode => {
+  evidenceReply = () => mode === 'partial' ? { ...found, outcome: 'partial', problems: [{ url: null, reason: 'timeout', message: 'A second page timed out.' }] }
+    : { ...found, status: mode === 'failure' ? 'could_not_finish' : 'ok', outcome: mode === 'failure' ? null : 'no_usable_passages',
+        reason: mode === 'failure' ? 'provider_unavailable' : null, pages: [], passages: [] };
+  evidenceStatus = mode === 'failure' ? 503 : 200;
+  await extractAndChoose();
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('button', { name: 'Find sources' }));
+  const heading = mode === 'partial' ? 'Some passages found; search incomplete' : mode === 'empty' ? 'No usable passages found in this search' : 'Search could not finish';
+  expect(await screen.findByText(heading)).toBeInTheDocument();
+  if (mode === 'partial') { expect(screen.getByText(quote)).toBeInTheDocument(); expect(screen.getByText('A second page timed out.')).toBeInTheDocument(); }
+  else expect(screen.queryByText(quote)).not.toBeInTheDocument();
+  expect(requests).toHaveLength(3);
+});
+
+it.each(['offset', 'unsafe_link', 'claim', 'content', 'warnings'])('rejects mismatched %s in the returned passages', async fault => {
+  evidenceReply = () => {
+    const result = structuredClone(found);
+    if (fault === 'offset') result.passages[0].start = 3;
+    if (fault === 'unsafe_link') result.pages[0].final_url = result.passages[0].final_url = 'javascript:alert(1)';
+    if (fault === 'claim') result.claim.id = 'd'.repeat(32);
+    if (fault === 'content') result.content_id = 'e'.repeat(32);
+    if (fault === 'warnings') { result.claim.needs_review = false; result.claim.review_reasons = []; }
+    return result;
+  };
+  await extractAndChoose();
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('button', { name: 'Find sources' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('unexpected response');
+  expect(screen.queryByText(quote)).not.toBeInTheDocument();
+  expect(requests).toHaveLength(3);
+});
+
+it('keeps unsaved extraction from becoming searchable', async () => {
+  claimsReply = () => ({ ...saved, content_id: null });
+  startArticle();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Claims were not saved');
+  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  expect(requests).toHaveLength(2);
+});
+
+it('shows no checkable Claims without a report or an evidence call', async () => {
+  claimsReply = () => ({ ...saved, claims: [] });
+  startArticle();
+  expect(await screen.findByText('No checkable Claims were found. Try another article.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Find sources' })).toBeDisabled();
+  expect(requests).toHaveLength(2);
+});
+
+it('clears old Claims and passages when the Article URL changes', async () => {
+  await extractAndChoose();
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('button', { name: 'Find sources' }));
+  await screen.findByText(quote);
+  fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: 'https://apnews.com/article/another' } });
+  expect(screen.queryByText(quote)).not.toBeInTheDocument();
+  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  expect(requests).toHaveLength(3);
+});
+
+it('bounds a stalled request and leaves retry explicit', async () => {
+  await extractAndChoose();
+  fireEvent.click(screen.getByRole('checkbox'));
+  vi.useFakeTimers();
+  vi.mocked(fetch).mockImplementationOnce((input, init) => {
+    requests.push({ url: String(input), init: init! });
+    return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))));
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Find sources' }));
+  expect(screen.getByLabelText('Article URL')).toBeDisabled();
+  await act(async () => { await vi.advanceTimersByTimeAsync(70_000); });
+  expect(screen.getByRole('alert')).toHaveTextContent('took too long');
+  expect(screen.getByRole('button', { name: 'Find sources' })).toBeEnabled();
+  expect(requests).toHaveLength(3);
+});

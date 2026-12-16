@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "command": "deliver",
+  "status": "pending",
+  "receiptId": "9a0acf06-df65-4ab3-983c-9529e43b6f40",
+  "input": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\dataflow-routes-data-source\\candidate.json",
+  "output": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\frontend-routes-data-source.html"
+}

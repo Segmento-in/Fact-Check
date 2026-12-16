@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "dataflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\dataflow-routes-data-source\\candidate.json",
+    "sha256": "7b0649a1717510c0443fdf178ea804ec8fbf258ca9b1a3d2ce4aad242fa8ffd0",
+    "bytes": 5680
+  },
+  "artifact": {
+    "path": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\dataflow-routes-data-source\\diagram.html",
+    "sha256": "29e2b13811388e2416f93d5ed4d16b3a324170ca0f019a441f5eddfc9af12da5",
+    "bytes": 849246
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\dataflow-routes-data-source\\diagram.finalize.json",
+    "summaryReceipt": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\dataflow-routes-data-source\\diagram.finalize-summary.json",
+    "browserCheckReceipt": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\dataflow-routes-data-source\\diagram.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-21T07:42:38.345Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 5269,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

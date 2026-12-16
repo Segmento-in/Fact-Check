@@ -1,0 +1,75 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Fact Checker — User Flow",
+    "subtitle": "How a User moves from submitting Content to reading a Verification Report",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-userflow-20261121-130000/userflow.html"
+  },
+  "lanes": [
+    { "id": "user", "label": "User" },
+    { "id": "frontend", "label": "Frontend (Next.js)" },
+    { "id": "api", "label": "FastAPI Backend" },
+    { "id": "error", "label": "Could Not Finish", "variant": "exception" }
+  ],
+  "phases": [
+    { "id": "submit", "label": "Submit Content", "fromCol": 0, "toCol": 1 },
+    { "id": "process", "label": "Verification Pipeline", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "result", "label": "Report", "fromCol": 4, "toCol": 5, "variant": "dashed" }
+  ],
+  "mainPath": ["actor", "check_page", "ingest", "pipeline", "report_api", "report_dash"],
+  "nodes": [
+    { "id": "actor",      "lane": "user",     "col": 0, "type": "external", "label": "User",           "sublabel": "pastes text or link" },
+    { "id": "check_page", "lane": "frontend",  "col": 1, "type": "frontend", "label": "Check Page",    "sublabel": "/ route · Check Box" },
+    { "id": "feed_page",  "lane": "frontend",  "col": 0, "type": "frontend", "label": "Live Feed Page","sublabel": "/feed route" },
+    { "id": "ingest",     "lane": "api",       "col": 2, "type": "backend",  "label": "Content Ingestion", "sublabel": "Stage 1 — clean + chunk", "tag": "Safe Fetcher" },
+    { "id": "pipeline",   "lane": "api",       "col": 3, "type": "backend",  "label": "Verification Pipeline", "sublabel": "Stages 2–5", "tag": "Never-Broken Rules" },
+    { "id": "report_api", "lane": "api",       "col": 4, "type": "backend",  "label": "Verification Report", "sublabel": "Claims + Verdicts + Evidence" },
+    { "id": "report_dash","lane": "frontend",  "col": 5, "type": "frontend", "label": "Report Dashboard", "sublabel": "/report/[id] route" },
+    { "id": "could_not",  "lane": "error",     "col": 3, "type": "security", "label": "Could Not Finish", "sublabel": "plain reason + Try again", "tag": "no Verdict" },
+    { "id": "editor_q",   "lane": "api",       "col": 5, "type": "security", "label": "Editor Queue", "sublabel": "Stage 6 — risky Claims", "tag": "High Triage first" }
+  ],
+  "edges": [
+    { "id": "user-check",       "from": "actor",      "to": "check_page",  "label": "submit Content",    "variant": "emphasis" },
+    { "id": "feed-auto",        "from": "feed_page",  "to": "ingest",      "label": "Article from Feed", "variant": "dashed",  "role": "branch" },
+    { "id": "check-ingest",     "from": "check_page", "to": "ingest",      "label": "text or link",      "variant": "emphasis" },
+    { "id": "ingest-pipeline",  "from": "ingest",     "to": "pipeline",    "label": "Chunks + Claims",   "variant": "default" },
+    { "id": "pipeline-report",  "from": "pipeline",   "to": "report_api",  "label": "Verdict + Evidence","variant": "emphasis" },
+    { "id": "report-dash",      "from": "report_api", "to": "report_dash", "label": "Verification Report", "variant": "default", "role": "return" },
+    { "id": "dash-user",        "from": "report_dash","to": "actor",       "label": "reads report",      "variant": "default",  "role": "return" },
+    { "id": "pipeline-error",   "from": "pipeline",   "to": "could_not",   "label": "step fails",        "variant": "security", "role": "error" },
+    { "id": "report-editor",    "from": "report_api", "to": "editor_q",    "label": "risky Claim → review", "variant": "security", "role": "branch" }
+  ],
+  "cards": [
+    {
+      "dot": "violet",
+      "title": "Two entry paths",
+      "items": [
+        "User submits text or a link on the Check Page",
+        "The platform submits Articles automatically via the Live Feed Page",
+        "Both enter the same Verification Pipeline"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Never-Broken Rules",
+      "items": [
+        "Only the Trusted Source List gives Evidence",
+        "No Verdict without real fetched Evidence",
+        "A broken step shows Could Not Finish — never a Verdict",
+        "No percent score — four plain-word Verdicts only"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Report Dashboard",
+      "items": [
+        "One Verification Report per Content",
+        "One Verdict per Claim — never one for the whole Article",
+        "Risky Claims go to the Editor Queue (Stage 6) before publish"
+      ]
+    }
+  ]
+}
+

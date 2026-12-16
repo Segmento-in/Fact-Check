@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "621e2f66-6020-4688-b4b5-c8e8bdcc8043",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\workflow-userflow-20261121-130000\\candidate.json",
+  "output": "C:\\Users\\Dell\\Desktop\\Segmento\\fact-checker\\architecture\\.archify\\workflow-userflow-20261121-130000\\userflow.html",
+  "specification": {
+    "sha256": "fdd6b9bef1678a97477a0115cd8f03785eb4e78ca43e5f0de6d14a17a747c4b8",
+    "bytes": 4545
+  },
+  "artifact": {
+    "sha256": "a98841e265eae4f087e44aded744b8b627fb285a3283eb7cba58bd1e7db3600a",
+    "bytes": 846725
+  }
+}

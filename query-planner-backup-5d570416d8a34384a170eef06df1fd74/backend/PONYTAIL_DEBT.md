@@ -1,0 +1,102 @@
+# Backend deliberate limits
+
+Updated: 2026-11-29. Paths are relative to backend/.
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/content_extraction.py:84 | Per-process worker capacity; no shared per-client quota | Multiple API replicas or evidence that one client starves others: add a shared quota |
+| app/extraction/safe_fetcher.py:105 | One validated public address, preferring IPv4 | A representative publisher fails because its first address is unavailable: add validated address fallback |
+| app/extraction/article_text.py:99 | Static HTML extraction only | Representative publisher failures justify the cost: evaluate an approved renderer; never invent blocked content |
+
+## Claim Extraction slice
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/claim_extraction.py: request slots | Five concurrent requests per process; no shared client quota | Multiple replicas or evidence of one client starving others: add a shared quota |
+| app/claim_extraction.py: sentences | English-oriented deterministic sentence boundaries | A multilingual/abbreviation evaluation set shows incorrect splits: improve segmentation with measured examples |
+| app/claim_extraction.py: normalisation fence | Exact source wording only; proposed rewrites are retained in original words for review | A held-out entity/coreference fence evaluation passes: consider semantic normalisation |
+| app/claim_extraction.py: endpoint input | One model call over up to 100 sentence-sized Chunks; no batching | Representative Articles exceed the bound: add bounded batching without truncation |
+
+
+
+Classification quality is a separate evaluation limit: offline boundary fixtures
+do not establish live model precision/recall, correct opinion filtering, complete
+Sensitive Domain tagging, or resistance to prompt injection. Before unattended
+checking, evaluate a held-out publisher corpus and preserve uncertainty for review.
+
+Separate existing scope limit: the legacy GET /api/articles fetch path has not
+been migrated to SafeFetcher. It requires its own Feed extraction hardening work.
+
+## Claim persistence slice
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/claim_extraction.py: is_local_request | Loopback-only backend; no identity or ownership model | Before public access, reverse proxies or multiple users: design authenticated ownership |
+| app/claim_extraction.py: replay_claims | Idempotency replays committed results, not in-progress model work | Concurrent retries/crashes cause measured duplicate model quota: add durable in-progress lease/recovery |
+| app/claim_storage.py: save limits | One transaction, 1 Content + at most 99 Claims, serialized operations <= 1 MiB | Representative extractions exceed bounds: design atomic staging/publication or reassess plan; never truncate |
+| app/claim_storage.py: record_json | Canonical Claim Records stored as JSON; database index is Content ID only | An approved query needs fields inside Claim Records: add typed columns/indexes with schema migration |
+| app/claim_storage.py: transaction TTL | Failed/uncommitted staging relies on native 60-second expiry; no cleanup worker | Pending transactions approach shared quota or need faster release: add bounded explicit cleanup |
+| app/claim_storage.py: append-only storage | Local/dev records have no automatic retention or delete API | Before sustained shared-project use or first quota alert: agree retention and deletion behavior |
+
+Schema version 1 covers record shape, ID derivation and text segmentation.
+Before changing any of these, plan backward reads or migration; never
+silently accept incompatible saved grounding.
+
+Tables share Pulse's project quotas and server-key security boundary.
+Dedicated names and fixed routing are not hard table-scoped credentials.
+Before public deployment or stronger separation requirements, revisit the
+database/project boundary along with authentication.
+
+Offline HTTP fixtures do not verify live Appwrite compatibility, real
+transactions, configured scopes or remaining quota. The user-run smoke
+test in CLAIM_STORAGE.md remains required.
+
+## Candidate Page search slice
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/evidence_search.py: request slots | Three requests per process; no shared quota or search cache | Before public/multi-replica access, or repeated-search quota pressure: agree ownership/quota and measured cache policy |
+| app/evidence_search.py: query baseline | English phrase + keywords; no semantic/entity expansion | Held-out Candidate Page recall/relevance trial before unattended retrieval: compare query methods using actual usable URLs |
+| app/evidence_search.py: search pages | One NewsAPI page/query, up to 40 candidates; ephemeral results and exact URL deduplication only | After live coverage evaluation, or before resumable capture needs saved search provenance: decide pagination/provider coverage and persistence; Copy Groups belong to passage work |
+
+NewsAPI's development allowance, delay, archive window and news-focused index
+limit coverage. Search quality and accessible publisher text remain unproven
+until a live trial. A successful empty search is never No Proof Found. No
+automatic paid upgrade or fallback is introduced. See EVIDENCE_SEARCH.md.
+
+## Wikipedia background discovery slice
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/evidence_search.py: Wikipedia slot | One provider phase at a time per process; no cross-replica coordinator | Before replicas or measured rate pressure: add shared coordination/caching only as needed |
+| app/evidence_search.py: wikipedia_candidates | English; two queries, three pages/query, first 100 outbound links/lookup, 40 candidates; no continuation/persistence | Measured trusted-link recall failures or resumable capture requirements: reassess query/page limits and provenance storage |
+
+Only main-namespace pages and HTTPS outward links are used. Old HTTP citations,
+later link batches and pages outside the first three matches can be missed.
+The lookup is not an immutable Wikipedia revision or proof an outbound link is
+a citation/relevant Evidence. Live usefulness is unmeasured. Wikipedia text
+stays background and the eight Evidence domains remain unchanged. DuckDuckGo
+HTML's confirmed challenge is a failed evaluation, not implemented code debt.
+
+Backend markers: 18. Markers without a revisit trigger: 0.
+
+## Current marker audit
+
+- `app/claim_extraction.py:47` - five concurrent requests per process; add a shared client quota if replicas or traffic allow one client to starve others.
+- `app/claim_extraction.py:151` - replay committed requests only; add a durable in-progress lease if concurrent retries or crashes make duplicate model calls a measured quota problem.
+- `app/claim_extraction.py:160` - loopback-only development API; replace with authenticated ownership before public access, reverse proxies or multiple users.
+- `app/claim_extraction.py:193` - English-oriented boundaries, not an NLP parser; revisit when a multilingual/abbreviation evaluation set shows incorrect splits.
+- `app/claim_extraction.py:257` - extractive wording only; enable semantic normalisation only after a held-out entity/coreference fence evaluation passes.
+- `app/claim_extraction.py:308` - one bounded Article Text call, up to 100 sentences; add batching when representative articles exceed this limit.
+- `app/claim_storage.py:85` - append-only local/dev records, no retention/delete API; agree retention before sustained shared-project use or the first quota alert.
+- `app/claim_storage.py:86` - one Free-plan transaction, 1 Content + at most 99 Claims, payload <= 1 MiB; revisit when representative extractions exceed either bound.
+- `app/claim_storage.py:94` - Claim Records remain JSON, indexed only by Content; add typed columns when an approved query needs fields inside a Claim Record.
+- `app/claim_storage.py:110` - uncommitted staging relies on Appwrite's 60-second expiry; add explicit cleanup if pending transactions approach shared quota or require faster release.
+- `app/content_extraction.py:84` - worker capacity is per process; add a shared quota when using multiple API replicas or when one client can starve others.
+- `app/evidence_search.py:20` - three requests per process, no shared quota or search cache; revisit before public/multi-replica access or measured repeated-search quota pressure.
+- `app/evidence_search.py:22` - Wikipedia calls serialize per process; add shared coordination before replicas or measured rate pressure allow overlapping requests from this service.
+- `app/evidence_search.py:173` - two English queries, three pages/query, 100 outbound links/lookup and 40 candidates, without continuation or persistence; revisit after measured trusted-link recall failures or before resumable capture needs saved provenance.
+- `app/evidence_search.py:253` - English phrase + keyword baseline, no semantic expansion; revisit on a held-out Candidate Page recall/precision trial before unattended retrieval.
+- `app/evidence_search.py:262` - one NewsAPI page per query, at most 40 candidates, no persistence or Copy Groups; revisit after live coverage evaluation or before resumable page capture needs saved search provenance.
+- `app/extraction/article_text.py:99` - static HTML only; consider an approved renderer when representative publisher failures justify its cost, keeping blocked pages as failures.
+- `app/extraction/safe_fetcher.py:105` - try one public IP, preferring IPv4; add validated address fallback when a real publisher fails because its first address is unavailable.
