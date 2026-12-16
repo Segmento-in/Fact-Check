@@ -9,7 +9,7 @@ from pydantic import Field
 from typing import Literal
 
 from app.claim_extraction import StrictModel, unique_object
-from app.trusted_sources import candidate_url, is_trusted_domain
+from app.trusted_sources import candidate_url, is_fetch_blocked_host, is_trusted_domain
 
 GOOGLE = "https://news.google.com"
 RSS = GOOGLE + "/rss/search"
@@ -156,7 +156,7 @@ async def google_candidates(client, query, config, query_index=0):
 
     def retain(value, title, discovery_url=None):
         checked = candidate_url(value)
-        if checked is None:
+        if checked is None or is_fetch_blocked_host(urlsplit(checked[0]).hostname):
             stats["filtered_urls"] += 1
         elif checked[0] in candidates:
             stats["duplicate_urls"] += 1
@@ -175,6 +175,8 @@ async def google_candidates(client, query, config, query_index=0):
         direct = candidate_url(link)
         source = item.find("source")
         if direct is None and (token is None or source is None or not publisher_hint(source.get("url"))):
+            stats["filtered_urls"] += 1
+        elif is_fetch_blocked_host(urlsplit(direct[0] if direct else source.get("url")).hostname):
             stats["filtered_urls"] += 1
         elif (token or link) in seen:
             stats["duplicate_urls"] += 1

@@ -448,3 +448,10 @@ existing failure/retry rules. No new dependency or cross-process scheduler.
 | --- | --- | --- |
 | app/evidence_google_news.py: google_candidates | Experimental wire format, up to two queries (unquoted fallback if first retains zero), five page reads/batch per query, no cache/retry | Observed protocol/rate changes or before production access |
 | app/evidence_search.py: BOUNDED_DISCOVERY_SOURCES | NewsAPI and NewsData stay bounded to the first 10 Trusted Sources | Revisit before expanding provider source quotas beyond 10 domains |
+
+
+## Judge omission rule and Reuters skip - 2026-12-16
+
+| Location | Deliberate limit | Trigger and upgrade |
+| --- | --- | --- |
+| app/trusted_sources.py: FETCH_BLOCKED_DOMAINS | `reuters.com` skipped in Google News discovery because it returns HTTP 401 to our static fetcher; stays in `TRUSTED_SOURCES` | Remove when a working fetch path exists |

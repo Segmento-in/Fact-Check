@@ -501,3 +501,10 @@ Flagged Claims still require discovery acknowledgement. Claims with a blocking r
 - When the first Google News discovery query keeps 0 usable candidates, code makes one fallback Google call with double quotes removed (retaining the `site:` clause when enabled), with zero extra Groq calls, recorded as `queries[1]` and `diagnostics[1]` (`query_index: 1`). Maximum 2 Google discovery queries per request; no fallback when the first query keeps at least 1 candidate.
 - Google wrapper link resolution cap increased from 3 to 5 (`GoogleProviderIssue.request_index` bounded `0..6`).
 - Added `bbc.com`, `bbc.co.uk`, and `thehindu.com` after all three passed Gate G1 live `/api/evidence/passages` capture (`13` Trusted Sources total). NewsAPI and NewsData remain bounded to the original first 10 domains.
+
+
+## Judge omission rule and Reuters skip - 2026-12-16
+
+- Step 0 Gate B confirmed `[E3]` (`supports_only_part`) omitted `not` (along with `said`) and `[E2]` (`says_nothing`) omitted `said` and `would`. The Code Fence was right to reject; `evidence_classification.py` remains unchanged.
+- `FETCH_BLOCKED_DOMAINS` (`reuters.com`) skips Reuters and its subdomains in Google News discovery before they count toward the 5-link resolution cap (counted in `filtered_urls`), while `reuters.com` stays in `TRUSTED_SOURCES`.
+- Step 3 scope A/B repeat on two G20 Claims (`051f3420`, `51ba2835`) yielded 3 readable pages unscoped (`1 + 2`) vs 0 scoped (`0 + 0`); `GOOGLE_NEWS_SITE_SCOPE` stays `False` (safer option kept).
