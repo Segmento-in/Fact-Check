@@ -181,7 +181,7 @@ async def test_unsupported_rewrites_keep_names_numbers_dates_and_negation(groq, 
     assert response.status_code == 200
     [claim] = response.json()["claims"]
     assert claim["claim_text"] == original
-    assert claim["needs_review"] is True
+    assert claim["needs_review"] is False
     assert "unsupported_normalisation" in claim["review_reasons"]
 
 

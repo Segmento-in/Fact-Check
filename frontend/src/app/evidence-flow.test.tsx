@@ -323,3 +323,49 @@ it('verifies locked text contrast on canvas is at least 4.5:1', () => {
   const ratio = getContrastBetweenTokens('ink-mute', 'canvas');
   expect(ratio).toBeGreaterThanOrEqual(4.5);
 });
+
+it('accepts a new note-only Claim without an acknowledgement checkbox and sends acknowledge_review_warnings false', async () => {
+  const noteOnly = { ...claim, needs_review: false, review_reasons: ['unsupported_normalisation'] };
+  claimsReply = () => ({ ...saved, claims: [noteOnly] });
+  evidenceReply = () => ({ ...found, claim: noteOnly, review_warnings_acknowledged: false });
+
+  startArticle();
+  const radio = await screen.findByRole('radio', { name: noteOnly.claim_text });
+  expect(radio).toBeInTheDocument();
+  fireEvent.click(radio);
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  await screen.findByRole('button', { name: 'Check again' });
+  expect(JSON.parse(requests[2].init.body as string).acknowledge_review_warnings).toBe(false);
+});
+
+it('accepts a legacy note-only Claim with needs_review true and shows the acknowledgement checkbox', async () => {
+  const legacyNoteOnly = { ...claim, needs_review: true, review_reasons: ['unsupported_normalisation'] };
+  claimsReply = () => ({ ...saved, claims: [legacyNoteOnly] });
+  evidenceReply = () => ({ ...found, claim: legacyNoteOnly, review_warnings_acknowledged: true });
+
+  await extractAndChoose();
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  const checkbox = screen.getByLabelText('I understand these review notes and want to find sources.');
+  expect(checkbox).toBeInTheDocument();
+  expect(checkbox).not.toBeChecked();
+  fireEvent.click(checkbox);
+  expect(await screen.findByText(quote)).toBeInTheDocument();
+  expect(JSON.parse(requests[2].init.body as string).acknowledge_review_warnings).toBe(true);
+});
+
+it.each([
+  { label: 'blocking reason with needs_review false', needs_review: false, review_reasons: ['unresolved_reference'] },
+  { label: 'empty reasons with needs_review true', needs_review: true, review_reasons: [] as string[] },
+])('rejects invalid review flag combination ($label)', async ({ needs_review, review_reasons }) => {
+  const invalidClaim = { ...claim, needs_review, review_reasons };
+  claimsReply = () => ({ ...saved, claims: [invalidClaim] });
+
+  startArticle();
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('unexpected response');
+  expect(screen.queryByRole('radio', { name: invalidClaim.claim_text })).not.toBeInTheDocument();
+  expect(requests).toHaveLength(2);
+});

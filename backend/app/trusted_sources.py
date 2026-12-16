@@ -57,6 +57,22 @@ TRUSTED_SOURCES: List[TrustedSource] = [
         domain="hindustantimes.com",
         category="News Reporting",
     ),
+    # Eligibility approved 2026-12-16 (passed live Gate G1 capture); membership is not proof or independence.
+    TrustedSource(
+        name="BBC",
+        domain="bbc.com",
+        category="News Reporting",
+    ),
+    TrustedSource(
+        name="BBC UK",
+        domain="bbc.co.uk",
+        category="News Reporting",
+    ),
+    TrustedSource(
+        name="The Hindu",
+        domain="thehindu.com",
+        category="News Reporting",
+    ),
 ]
 
 

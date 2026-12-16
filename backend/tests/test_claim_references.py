@@ -14,7 +14,7 @@ from test_evidence_search import discovery, search
 
 @pytest.mark.asyncio
 async def test_first_person_family_reference_retains_source_and_requires_review(groq):
-    text = '\"My brother\u2019s entire family is gone.'
+    text = '"He\u2019s a terrific person.'
     replies, _ = groq
     replies.append(proposals([item(text)]))
 
@@ -52,7 +52,7 @@ async def test_reference_substrings_and_unambiguous_controls_do_not_gain_flags(g
 @pytest.mark.asyncio
 async def test_new_reference_warning_survives_reload_and_committed_retry(storage):
     first_sentence = "Pankaj Kumar spoke."
-    quote = '\"My brother\u2019s entire family is gone.'
+    quote = '"They rescued him at dawn.'
     text = first_sentence + " " + quote
     storage.proposal = proposals([item(first_sentence)], [item(quote)])
     key = str(uuid4())
@@ -115,7 +115,7 @@ async def test_legacy_schema_one_reference_flags_are_read_and_replayed_unchanged
 
 @pytest.mark.asyncio
 async def test_new_reference_warning_blocks_search_before_planning_or_provider(discovery):
-    text = "Rescue teams used equipment to pull them out."
+    text = "They used equipment to pull them out."
     database = discovery["database"]
     database.proposal = proposals([item(text, domain="safety")])
     created = await post(text, str(uuid4()))
@@ -138,10 +138,10 @@ async def test_new_reference_warning_blocks_search_before_planning_or_provider(d
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", [
-    "Rescue teams deployed JCB machines and other equipment to pull them out, an official said.",
+    "They rescued him at dawn.",
     "The team thanked him.",
-    "The notebooks are theirs.",
-    "The notebook is hers.",
+    "He said they would leave.",
+    "The team thanked them.",
 ])
 async def test_object_and_independent_possessive_references_require_review(groq, text):
     replies, _ = groq

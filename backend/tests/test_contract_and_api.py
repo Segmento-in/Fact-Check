@@ -94,10 +94,10 @@ def test_verdict_labels_and_colors_match_contract_and_contain_no_fake():
 # ---------------------------------------------------------------------------
 # Test 3: TRUSTED_SOURCES list length and unique domains
 # ---------------------------------------------------------------------------
-def test_trusted_sources_has_exactly_ten_unique_domains():
-    assert len(TRUSTED_SOURCES) == 10
+def test_trusted_sources_has_expected_unique_domains():
+    assert len(TRUSTED_SOURCES) == 13
     domains = [s.domain for s in TRUSTED_SOURCES]
-    assert len(set(domains)) == 10
+    assert len(set(domains)) == 13
 
 
 # ---------------------------------------------------------------------------
@@ -123,13 +123,13 @@ def test_is_trusted_domain_accepts_valid_and_rejects_lookalikes():
 # ---------------------------------------------------------------------------
 # Test 5: /api/trusted-sources endpoint returns 10 sources
 # ---------------------------------------------------------------------------
-def test_api_trusted_sources_returns_ten_sources():
+def test_api_trusted_sources_returns_configured_sources():
     client = TestClient(app)
     response = client.get("/api/trusted-sources")
     assert response.status_code == 200
     data = response.json()
     assert "sources" in data
-    assert len(data["sources"]) == 10
+    assert len(data["sources"]) == 13
     names = [s["name"] for s in data["sources"]]
     assert "Associated Press" in names
     assert "Reuters" in names

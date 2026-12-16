@@ -45,6 +45,13 @@ router = APIRouter(prefix="/api/claims", tags=["Claims"], route_class=ClaimsRout
 saved_claims_router = APIRouter(prefix="/api/content", tags=["Claims"], route_class=ClaimsRoute)
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 Domain = Literal["health", "elections", "money", "safety"]
+NOTE_ONLY_REASONS = frozenset({"unsupported_normalisation"})
+REFERENCE_PRONOUNS = re.compile(r"\b(?:he|she|it|they|him|them|this|these|those)\b", re.I)
+NAME_STOPWORDS = frozenset(
+    "i me my mine we us our ours you your yours he him his she her hers it its they them their theirs "
+    "this that these those the a an and but or so if when while as then now also however meanwhile "
+    "later earlier after before according in on at by for with from to of".split()
+)
 # ponytail: five concurrent requests per process; add a shared client quota if replicas or traffic allow one client to starve others.
 _claim_slots = asyncio.Semaphore(5)
 
@@ -157,7 +164,10 @@ class SavedClaimsResponse(ClaimExtractionResponse):
                     or not record.sentence_start <= record.start < record.end <= record.sentence_end
                     or self.text[record.start:record.end] != quote):
                 raise ValueError("Saved text is not grounded")
-            if isinstance(record, ClaimRecord) and record.needs_review != bool(record.review_reasons):
+            if isinstance(record, ClaimRecord) and (
+                (has_blocking_reason(record.review_reasons) and not record.needs_review)
+                or (record.needs_review and not record.review_reasons)
+            ):
                 raise ValueError("Inconsistent review flags")
             if isinstance(record, ClaimRecord):
                 if self.schema_version == 1:
@@ -257,6 +267,22 @@ def failure(reason: str, message: str, status_code: int, *, issue=None, retry_af
     })
 
 
+def has_blocking_reason(reasons: list[str]) -> bool:
+    return any(reason not in NOTE_ONLY_REASONS for reason in reasons)
+
+
+def has_unresolved_reference(quote: str) -> bool:
+    # ponytail: English lexical pronoun/name rule, not coreference; sentence-initial common nouns (e.g. "Officials pulled them out.") count as names; revisit when held-out missed or falsely flagged references justify coreference.
+    match = REFERENCE_PRONOUNS.search(quote)
+    if match is None:
+        return False
+    for word in re.finditer(r"[^\W_]+", quote[:match.start()]):
+        token = word.group()
+        if token[0].isupper() and token.casefold() not in NAME_STOPWORDS and not token.casefold().endswith("ing"):
+            return False
+    return True
+
+
 def grounded_records(proposal: Proposal, chunks: list[dict]) -> dict:
     by_id = {s.sentence_id: s for s in proposal.sentences}
     if len(by_id) != len(proposal.sentences) or set(by_id) != set(range(len(chunks))):
@@ -280,7 +306,7 @@ def grounded_records(proposal: Proposal, chunks: list[dict]) -> dict:
             for existing in claims:
                 if existing["start"] == fields["start"] and existing["end"] == fields["end"]:
                     existing["review_reasons"] = sorted(set(existing["review_reasons"] + reasons))
-                    existing["needs_review"] = bool(existing["review_reasons"])
+                    existing["needs_review"] = has_blocking_reason(existing["review_reasons"])
                     # ponytail: keep the first non-null tag; agree conflicting-tag representation before automated triage.
                     if existing["sensitive_domain"] is None:
                         existing["sensitive_domain"] = domain
@@ -289,7 +315,7 @@ def grounded_records(proposal: Proposal, chunks: list[dict]) -> dict:
                     return
             claims.append(ClaimRecord(
                 id=f"claim-{len(claims) + 1}", claim_text=quote,
-                sensitive_domain=domain, needs_review=bool(reasons),
+                sensitive_domain=domain, needs_review=has_blocking_reason(reasons),
                 review_reasons=reasons, proposal_spans=[proposal_span] if proposal_span is not None else [], **fields,
             ).model_dump())
 
@@ -321,8 +347,7 @@ def grounded_records(proposal: Proposal, chunks: list[dict]) -> dict:
                         reasons.append("context_restored")
                     else:
                         reasons.append("partial_sentence_context")
-                # ponytail: lexical reference cues, not coreference; revisit on held-out missed or falsely flagged references before widening search readiness.
-                if re.search(r"\b(?:my|he|she|it|they|him|them|his|her|hers|its|their|theirs|this|that|these|those)\b", quote, re.I):
+                if has_unresolved_reference(quote):
                     reasons.append("unresolved_reference")
                 keep_claim(quote, offset, item.sensitive_domain, reasons, proposal_span)
         if any(not all(classified[m.start():m.end()]) and m.group().casefold() not in {"and", "but", "also"}

@@ -502,3 +502,27 @@ async def test_candidate_limit_is_visible_in_wikipedia_filter_counts(planner):
         "query_index": 0, "provider_matches": 5, "discovery_pages_examined": 1,
         "urls_examined": 41, "filtered_urls": 1, "duplicate_urls": 0, "retained_urls": 40,
     }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("model,expected_effort", [
+    ("openai/gpt-oss-120b", "low"),
+    ("llama-3.3-70b-versatile", None),
+])
+async def test_planner_payload_sets_reasoning_effort_low_only_for_gpt_oss_models(
+    planner, monkeypatch, model, expected_effort
+):
+    monkeypatch.setenv("GROQ_QUERY_MODEL", model)
+    request = await saved_text(planner, "NIST released 3 standards in 2024.")
+
+    response = await search({**request, "query_strategy": "llm"})
+
+    assert response.status_code == 200
+    payload = json.loads(planner["plans"][0].content)
+    expected_keys = {"model", "temperature", "max_completion_tokens", "response_format", "messages"}
+    if expected_effort is not None:
+        expected_keys.add("reasoning_effort")
+        assert payload["reasoning_effort"] == expected_effort
+    assert set(payload) == expected_keys
+    assert payload["model"] == model
+    assert payload["max_completion_tokens"] == 2048

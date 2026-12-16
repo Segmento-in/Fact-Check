@@ -116,6 +116,8 @@ async def planned_queries(config, text, provider):
             {"role": "user", "content": json.dumps({"claim_text": text, "phrases": phrases}, ensure_ascii=False)},
         ],
     }
+    if model.startswith("openai/gpt-oss"):
+        payload["reasoning_effort"] = "low"
     try:
         async with asyncio.timeout(config.EVIDENCE_QUERY_TIMEOUT_SECONDS):
             async with httpx.AsyncClient(timeout=config.EVIDENCE_QUERY_TIMEOUT_SECONDS,

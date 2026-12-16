@@ -1,6 +1,8 @@
 import type { SensitiveDomain } from '../contract';
 import type { EvidenceRequest, EvidenceWorkflow, FoundEvidence, SavedClaim, SourceComparisonRequest, SourceComparison, ComparedQuote } from '../evidence-contract';
 
+const NOTE_ONLY_REASONS = new Set(['unsupported_normalisation']);
+
 function invalid(): never { throw new Error('The service returned an unexpected response. No new results are shown.'); }
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return invalid();
@@ -40,7 +42,8 @@ function claim(value: unknown): SavedClaim {
   const raw = object(value);
   if (typeof raw.needs_review !== 'boolean') return invalid();
   const reasons = array(raw.review_reasons, 30).map(text);
-  if (raw.needs_review !== (reasons.length > 0)) return invalid();
+  const blocking = reasons.some(reason => !NOTE_ONLY_REASONS.has(reason));
+  if ((blocking && !raw.needs_review) || (raw.needs_review && reasons.length === 0)) return invalid();
   return {
     id: id(raw.id), claimText: text(raw.claim_text), originalSentence: text(raw.original_sentence),
     previousSentence: text(raw.previous_sentence), placeInContent: integer(raw.place_in_content),

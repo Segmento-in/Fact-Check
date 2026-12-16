@@ -38,3 +38,10 @@ record and the two updated glossaries change that number to ten while preserving
 all six stages. An editable diagram source was not found in the architecture
 root; this change updates the architecture note rather than claiming to have
 rewritten that PDF or its semantic graph.
+
+## Addendum - 2026-12-16 (13 Trusted Sources)
+
+Appended `bbc.com`, `bbc.co.uk`, and `thehindu.com` (all passed live static
+capture under Gate G1), bringing the Trusted Source List to **13** domains.
+Look-alike and plain-HTTP rejections remain unchanged. NewsAPI and NewsData
+remain bounded to the original first 10 domains.

@@ -17,7 +17,7 @@ Status: **v3.3** (2026-12-12). Split from the single v1 file and rebuilt from th
 | **Claim Record** | A Claim with its original sentence, location, preceding context, Sensitive Domain tag and review flags; its ID is durable only when Claim storage is enabled and committed. | Claim row, claim object |
 | **Content ID** | The durable identifier of one saved Content and its extracted Claim Records; never a Verification Report ID. | Report ID, article ID |
 | **Source** | A site on the Trusted Source List that can give Evidence. | Blogs, news, website |
-| **Trusted Source List** | The reviewed list of 10 Sources eligible to supply Evidence; membership alone does not establish truth or independence. | Whitelist, allowlist, source pool |
+| **Trusted Source List** | The reviewed list of 13 Sources eligible to supply Evidence; membership alone does not establish truth or independence. | Whitelist, allowlist, source pool |
 | **Discovery Page** | A background page used to find links to original Sources; its text is not Evidence. | Evidence page, proof |
 | **Search Anchor** | A short exact span of a saved Claim used in a Search Query; never an added fact or Evidence. | Added keyword, proof |
 | **Search Plan** | Up to two code-validated Search Queries proposed for one saved Claim; never a Claim rewrite or Evidence. | Research result, proof, Verdict |
@@ -276,7 +276,8 @@ integration remain pending. See backend/EVIDENCE_SEARCH.md.
 
 Wikipedia is a background Discovery Page provider, not an Evidence Source.
 Its official API can find matching pages and outbound URLs. Only original
-URLs on the same eight Trusted Sources become Candidate Pages; outward links
+URLs on the Trusted Sources (eight originally, expanded to 10 on 2026-11-30 and
+13 on 2026-12-16) become Candidate Pages; outward links
 are not all citations. Unknown publisher titles stay null. Discovery Page
 identity/title/URL is kept separately. No page capture or second Claim
 Extraction pass is delivered. DuckDuckGo HTML is parked after a real bot
@@ -291,6 +292,7 @@ context stay exact. This lexical warning is not a truth judgment or certified
 coreference resolution. Unflagged text is not guaranteed self-contained.
 Existing saved schema-1 Claim Records retain original flags on read/replay;
 the search readiness gate is unchanged. Shared term definitions are unchanged.
+(Superseded on 2026-12-16 by "Review flags narrowed - 2026-12-16" below.)
 
 ## Claim restoration warning meanings - 2026-12-01
 
@@ -328,8 +330,9 @@ three overall. English lexical ranking is a baseline, not semantic entailment
 or measured relevance. Copy Groups currently use only identical cleaned text or
 identical final URLs; other copying and all independence remain unproven.
 Known origin URLs and identical saved Content are excluded; unknown origin is
-explicit. Retrieval captures at most three pages serially within 60 seconds,
-retains completed pages on partial failure and makes no Evidence database writes.
+explicit. Retrieval captures up to three readable pages from at most five
+attempts serially within 60 seconds (see the 2026-12-16 update below), retains
+completed pages on partial failure and makes no Evidence database writes.
 See EVIDENCE_RETRIEVAL.md and the dated validation record for current delivery
 versus native/live verification status. Earlier pending notes are historical.
 
@@ -466,9 +469,35 @@ Check again explicitly starts another bounded attempt after the previous ends.
 A technical comparison failure stops later sources; valid earlier labels remain.
 Empty search/fresh capture makes no manufactured label. Exact fresh quote/identity
 fences, review flags, 180/280-second Claim timing and sample/live separation remain.
-Flagged Claims still require discovery acknowledgement and can never be judged
-through this flow. No whole-Claim Verdict, Confidence, report or new persistence.
+Flagged Claims still require discovery acknowledgement. Claims with a blocking review reason can never be judged; note-only reasons do not block. No whole-Claim Verdict, Confidence, report or new persistence.
 
 | Term | Definition |
 | --- | --- |
 | **Automatic Check** | One bounded source search for one selected saved Claim, followed by up to three sequential source-page comparisons; no automatic retry or final Claim Verdict. |
+
+
+## Review flags narrowed - 2026-12-16
+
+- `unsupported_normalisation` is a note only: saved text is the original sentence, so it does not block the Judge.
+- `unresolved_reference` flags only a standalone pronoun (`he`, `she`, `it`, `they`, `him`, `them`, `this`, `these`, `those`) with no proper-name candidate before it in the same quote; `his`, `her`, `its`, `their`, `my`, `hers`, `theirs` and `that` never flag by themselves. English lexical rule, not coreference resolution.
+- Claims with a blocking review reason can never be judged; note-only reasons do not block.
+- Old saved Claims keep old flags; re-extract to get new flags.
+
+
+## Evidence retrieval skips unreadable pages - 2026-12-16
+
+- `/api/evidence/retrieve` tries eligible candidates in order and stops when 3 pages are readable or after 5 attempts, within the existing 60-second total deadline (completed pages are kept on timeout).
+- A failed page capture never stops the loop; the next eligible candidate is tried.
+- `candidate_limit_reached` is true whenever eligible candidates remain untried.
+- When no page is readable and none of the problem reasons is `retrieval_timeout`, `timeout`, or `busy`, `/retrieve` returns HTTP 200 with `status` `"ok"`, `outcome` `"no_usable_passages"`, `reason` `null`, `pages` `[]`, keeping `problems` and `excluded_pages`, and an honest message that does not call the Claim false.
+- When no page is readable and any problem reason is `retrieval_timeout`, `timeout`, or `busy`, `/retrieve` still returns `could_not_finish` (504/503). Mixed readable and failing pages still return `"partial"` (200). `/passages` and `/classify` remain unchanged.
+- Planner and Judge send `reasoning_effort` `"low"` on `gpt-oss` models.
+
+
+## Google site scope and trusted list - 2026-12-16
+
+- `GOOGLE_NEWS_SITE_SCOPE` defaults to `False` (safer option kept after Gate G2: scoped yielded 0 readable pages vs 1 unscoped across 4 saved Claims, with Claim `ae768af0` dropping from 1 to 0).
+- When `GOOGLE_NEWS_SITE_SCOPE` is `True`, code appends `" (site:d1 OR site:d2 ...)"` built directly from `TRUSTED_SOURCES`; the Query Planner LLM never writes the `site:` clause.
+- When the first Google News discovery query keeps 0 usable candidates, code makes one fallback Google call with double quotes removed (retaining the `site:` clause when enabled), with zero extra Groq calls, recorded as `queries[1]` and `diagnostics[1]` (`query_index: 1`). Maximum 2 Google discovery queries per request; no fallback when the first query keeps at least 1 candidate.
+- Google wrapper link resolution cap increased from 3 to 5 (`GoogleProviderIssue.request_index` bounded `0..6`).
+- Added `bbc.com`, `bbc.co.uk`, and `thehindu.com` after all three passed Gate G1 live `/api/evidence/passages` capture (`13` Trusted Sources total). NewsAPI and NewsData remain bounded to the original first 10 domains.

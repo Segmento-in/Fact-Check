@@ -132,6 +132,8 @@ async def judge_passages(config, claim, passages):
         "response_format": {"type": "json_object"}, "messages": [
             {"role": "system", "content": SYSTEM_PROMPT + json.dumps(JudgeReply.model_json_schema())},
             {"role": "user", "content": source}]}
+    if model.startswith("openai/gpt-oss"):
+        payload["reasoning_effort"] = "low"
     failure_rule = "invalid_response"
     try:
         async with asyncio.timeout(config.EVIDENCE_JUDGE_TIMEOUT_SECONDS):

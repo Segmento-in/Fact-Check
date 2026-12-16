@@ -16,7 +16,7 @@ Status: **v3.6** (2026-12-15). Split from the single v1 file. This file holds th
 | **Claim Record** | A Claim with its original sentence, location, preceding context, Sensitive Domain tag and review flags; its ID is durable only when Claim storage is enabled and committed. | Claim row, claim object |
 | **Content ID** | The durable identifier of one saved Content and its extracted Claim Records; never a Verification Report ID. | Report ID, article ID |
 | **Source** | A site on the Trusted Source List that can give Evidence. | Blogs, news, website |
-| **Trusted Source List** | The reviewed list of 10 Sources eligible to supply Evidence; membership alone does not establish truth or independence. | Whitelist, allowlist, source pool |
+| **Trusted Source List** | The reviewed list of 13 Sources eligible to supply Evidence; membership alone does not establish truth or independence. | Whitelist, allowlist, source pool |
 | **Discovery Page** | A background page used to find links to original Sources; its text is not Evidence. | Evidence page, proof |
 | **Search Anchor** | A short exact span of a saved Claim used in a Search Query; never an added fact or Evidence. | Added keyword, proof |
 | **Search Plan** | Up to two code-validated Search Queries proposed for one saved Claim; never a Claim rewrite or Evidence. | Research result, proof, Verdict |
@@ -197,7 +197,8 @@ integration remain pending. See backend/EVIDENCE_SEARCH.md.
 
 Wikipedia is a background Discovery Page provider, not an Evidence Source.
 Its official API can find matching pages and outbound URLs. Only original
-URLs on the same eight Trusted Sources become Candidate Pages; outward links
+URLs on the Trusted Sources (eight originally, expanded to 10 on 2026-11-30 and
+13 on 2026-12-16) become Candidate Pages; outward links
 are not all citations. Unknown publisher titles stay null. Discovery Page
 identity/title/URL is kept separately. No page capture or second Claim
 Extraction pass is delivered. DuckDuckGo HTML is parked after a real bot
@@ -236,7 +237,9 @@ screen is a separate Ticket. Shared definitions above remain unchanged.
 ## Local Stage 4 classification pilot - 2026-12-11
 
 The approved pilot accepts one saved Claim only when needs_review=false. This
-means no current warning, not certified truth/context sufficiency. Discovery
+means no blocking review reason (a Claim can be needs_review=false and still carry
+a note-only reason such as unsupported_normalisation), not certified truth/context
+sufficiency. Discovery
 Acknowledgement remains discovery-only; the new classification request has no
 review override. Saved Claims and Evidence are never edited by classification.
 
@@ -314,8 +317,9 @@ Check again explicitly starts another bounded attempt after the previous ends.
 A technical comparison failure stops later sources; valid earlier labels remain.
 Empty search/fresh capture makes no manufactured label. Exact fresh quote/identity
 fences, review flags, 180/280-second Claim timing and sample/live separation remain.
-Flagged Claims still require discovery acknowledgement and can never be judged
-through this flow. No whole-Claim Verdict, Confidence, report or new persistence.
+Flagged Claims still require discovery acknowledgement. Claims with a blocking
+review reason can never be judged; note-only reasons (unsupported_normalisation)
+do not block. No whole-Claim Verdict, Confidence, report or new persistence.
 
 | Term | Definition |
 | --- | --- |
