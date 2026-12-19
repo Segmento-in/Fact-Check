@@ -8,7 +8,7 @@ import pytest
 from test_evidence_classification import judge_http, reply
 from test_evidence_passages import retrieval_http, saved_claim, evidence
 from test_evidence_capture import PAGE_URL
-from test_claim_storage import get
+from test_claim_storage import get, seed_v2_claim
 
 
 @pytest.mark.asyncio
@@ -111,7 +111,7 @@ async def test_exact_quote_location_rejections_identify_the_real_passage(judge_h
     ("Alice\u2019s library is in Delhi.", "Alice's library is in Delhi.", "support_names_mismatch")])
 async def test_existing_detail_rejections_are_observable_without_loosening_fence(judge_http, claim, quote, rule):
     ids, saved = await saved_claim(judge_http, claim)
-    assert saved["needs_review"] is False
+    assert not saved.get("needs_review")
     judge_http["html"] = judge_http["html"].replace(b"Delhi is in India.", quote.encode())
     judge_http["judge_reply"] = lambda request: reply([{"tag": "[E1]", "stance": "supports", "quote": quote}])
     response = await evidence("classify", {**ids, "url": PAGE_URL})
@@ -150,7 +150,11 @@ async def test_later_invalid_entry_discards_all_labels_and_identifies_its_tag(ju
 @pytest.mark.parametrize("mode,status", [("success", 200), ("empty", 200), ("provider", 503),
     ("warning", 409), ("disabled", 503), ("capture", 502)])
 async def test_other_outcomes_do_not_claim_a_judge_validation_issue(judge_http, monkeypatch, mode, status):
-    ids, _ = await saved_claim(judge_http, "It has 20 labs." if mode == "warning" else "Delhi is in India.")
+    if mode == "warning":
+        seeded = seed_v2_claim(judge_http["database"], "It has 20 labs.")
+        ids = {"content_id": seeded["content_id"], "claim_id": seeded["claims"][0]["id"]}
+    else:
+        ids, _ = await saved_claim(judge_http, "Delhi is in India.")
     if mode == "empty":
         judge_http["html"] = judge_http["html"].replace(b"Delhi is in India.", b"Oranges grow in warm places.")
     if mode == "provider": judge_http["judge_reply"] = lambda request: httpx.Response(429, text="private")

@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 import app.main as main
-from test_claim_storage import get, post
+from test_claim_storage import get, post, seed_v2_claim
 
 from test_evidence_query_planner import planner
 from test_evidence_query_quality import plan_for
@@ -71,13 +71,13 @@ async def test_broadening_is_not_permission_for_arbitrary_anchor_edits(planner, 
 @pytest.mark.asyncio
 async def test_broadening_preserves_saved_warnings_restart_reads_and_exact_replay(planner):
     text = "An earthquake occurred near Lake Wren."
-    key = str(uuid4())
-    planner["database"].proposal = {"sentences": [{"sentence_id": 0, "items": [
-        {"kind": "claim", "quote": "earthquake", "claim_text": "earthquake", "sensitive_domain": "safety"},
-    ]}]}
-    created = await post(text, key)
-    assert created.status_code == 200
-    saved = created.json()
+    saved = seed_v2_claim(planner["database"], text, claims=[{
+        "claim_text": text, "original_sentence": text, "place_in_content": 0,
+        "previous_sentence": "", "start": 0, "end": len(text),
+        "sentence_start": 0, "sentence_end": len(text), "sensitive_domain": "safety",
+        "needs_review": True, "review_reasons": ["context_restored", "unclassified_text"],
+        "proposal_spans": [{"quote": "earthquake", "start": 3, "end": 13, "kind": "claim", "sensitive_domain": "safety"}],
+    }])
     claim = saved["claims"][0]
     assert claim["needs_review"] is True
     planner["plan"] = plan_for(text, [["Lake Wren", "earthquake occurred"], ["Lake Wren", "earthquake"]])
@@ -91,6 +91,6 @@ async def test_broadening_preserves_saved_warnings_restart_reads_and_exact_repla
     fresh_app = importlib.reload(main).app
     retrieved = await get(saved["content_id"], application=fresh_app)
     assert retrieved.status_code == 200 and retrieved.json()["claims"] == saved["claims"]
-    replay = await post(text, key, application=fresh_app)
-    assert replay.status_code == 200 and replay.json() == saved
+    replay = await post(text, saved["key"], application=fresh_app)
+    assert replay.status_code == 200 and replay.json()["claims"] == saved["claims"]
     assert len(planner["plans"]) == 1 and len(planner["searches"]) == 2

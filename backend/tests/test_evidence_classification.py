@@ -7,7 +7,7 @@ import pytest
 
 from test_evidence_passages import retrieval_http, saved_claim, evidence
 from test_evidence_capture import PAGE_URL
-from test_claim_storage import get
+from test_claim_storage import get, seed_v2_claim
 
 
 def reply(items):
@@ -65,7 +65,9 @@ async def test_supporting_output_cannot_ignore_a_conflicting_claim_number(judge_
 
 @pytest.mark.asyncio
 async def test_flagged_claim_is_blocked_before_capture_or_judge(judge_http):
-    ids, claim = await saved_claim(judge_http, "It has 20 labs.")
+    seeded = seed_v2_claim(judge_http["database"], "It has 20 labs.")
+    claim = seeded["claims"][0]
+    ids = {"content_id": seeded["content_id"], "claim_id": claim["id"]}
     response = await evidence("classify", {**ids, "url": PAGE_URL})
     assert response.status_code == 409
     assert response.json()["claim"] == claim
@@ -115,7 +117,7 @@ async def test_invalid_judge_output_fails_whole_call_without_says_nothing_fallba
     ("supports", "Delhi hosts 20 cafés.", "Delhi hosts 20 cafés.")])
 async def test_four_pilot_stances_and_unicode_quotes_are_grounded(judge_http, stance, claim_text, quote):
     ids, claim = await saved_claim(judge_http, claim_text)
-    assert not claim["needs_review"]
+    assert not claim.get("needs_review")
     judge_http["html"] = judge_http["html"].replace(b"Delhi is in India.", quote.encode()).replace(b"<article>", "<article><p>🧪 Café opening notes.</p>".encode())
     judge_http["judge_reply"] = lambda request: reply([{"tag": "[E1]", "stance": stance, "quote": quote}])
     response = await evidence("classify", {**ids, "url": PAGE_URL})
@@ -222,7 +224,7 @@ async def test_known_original_is_not_judged(judge_http):
     ("Delhi is in India.", "Alice claimed Delhi is in India.")])
 async def test_support_must_not_change_names_dates_negation_conditions_or_attribution(judge_http, claim_text, quote):
     ids, claim = await saved_claim(judge_http, claim_text)
-    assert not claim["needs_review"]
+    assert not claim.get("needs_review")
     judge_http["html"] = judge_http["html"].replace(b"Delhi is in India.", quote.encode())
     judge_http["judge_reply"] = lambda request: reply([{"tag": "[E1]", "stance": "supports", "quote": quote}])
     response = await evidence("classify", {**ids, "url": PAGE_URL})
@@ -297,8 +299,15 @@ async def test_missing_judge_configuration_does_not_call_model(judge_http, monke
 @pytest.mark.asyncio
 async def test_oversized_claim_context_is_rejected_without_truncation_or_model_call(judge_http):
     text = "Delhi " + "laboratory " * 650 + "is in India."
-    ids, claim = await saved_claim(judge_http, text)
-    assert not claim["needs_review"]
+    seeded = seed_v2_claim(judge_http["database"], text, claims=[{
+        "claim_text": text, "original_sentence": text, "place_in_content": 0,
+        "previous_sentence": "", "start": 0, "end": len(text),
+        "sentence_start": 0, "sentence_end": len(text), "sensitive_domain": None,
+        "needs_review": False, "review_reasons": [],
+        "proposal_spans": [{"quote": text, "start": 0, "end": len(text),
+                            "kind": "claim", "sensitive_domain": None}],
+    }])
+    ids = {"content_id": seeded["content_id"], "claim_id": seeded["claims"][0]["id"]}
     response = await evidence("classify", {**ids, "url": PAGE_URL})
     assert response.status_code == 422
     assert response.json()["reason"] == "judge_input_too_large"
@@ -353,3 +362,26 @@ async def test_judge_payload_sets_reasoning_effort_low_only_for_gpt_oss_models(
     assert set(payload) == expected_keys
     assert payload["model"] == model
     assert payload["max_completion_tokens"] == 2048
+
+
+@pytest.mark.asyncio
+async def test_t1_old_evidence_endpoints_work_via_http_on_v3_claim(judge_http):
+    ids, claim = await saved_claim(judge_http, "Delhi is in India.")
+    assert "needs_review" not in claim
+    assert claim["previous_sentence"] is None
+
+    search_res = await evidence("search", {**ids, "provider": "newsapi"})
+    assert search_res.status_code == 200
+    assert not search_res.json().get("review_warnings_acknowledged", False)
+
+    passages_res = await evidence("passages", {**ids, "url": PAGE_URL})
+    assert passages_res.status_code == 200
+    assert passages_res.json()["review_warnings_acknowledged"] is False
+
+    retrieve_res = await evidence("retrieve", {**ids, "provider": "newsapi"})
+    assert retrieve_res.status_code == 200
+    assert retrieve_res.json()["review_warnings_acknowledged"] is False
+
+    classify_res = await evidence("classify", {**ids, "url": PAGE_URL})
+    assert classify_res.status_code == 200
+    assert classify_res.json()["outcome"] == "classified"

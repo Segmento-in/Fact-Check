@@ -288,7 +288,7 @@ async def load_saved_claim(body, config):
     claim = next((claim for claim in saved["claims"] if claim["id"] == body.claim_id), None)
     if claim is None:
         return failed("claim_not_found", "Claim was not found in this saved Content.", 404)
-    if claim["needs_review"] and not body.acknowledge_review_warnings:
+    if claim.get("needs_review") and not body.acknowledge_review_warnings:
         return failed("claim_needs_review", "Review this Claim before searching. Original wording and flags are retained.", 409,
                       content_id=body.content_id, claim=claim, provider=getattr(body, "provider", None))
     return saved, claim
@@ -438,7 +438,7 @@ async def discover_saved_claim(body, config, loaded=None):
         status="ok", outcome="candidates_found" if candidates else "no_candidates", reason=None,
         message=("Candidate Pages only. Pages have not been fetched or checked." if candidates else
                  "No Candidate Pages retained from this bounded search. Evidence may still exist.")
-                + (" Review warnings remain unresolved; discovery is not approval." if claim["needs_review"] else ""),
+                + (" Review warnings remain unresolved; discovery is not approval." if claim.get("needs_review") else ""),
         content_id=body.content_id, claim=claim, provider=body.provider,
         queries=queries, candidates=list(candidates.values()), query_strategy=body.query_strategy, diagnostics=diagnostics,
         coverage_note={
@@ -446,7 +446,7 @@ async def discover_saved_claim(body, config, loaded=None):
             "newsapi": "NewsAPI's free Developer plan has a 24-hour article delay. Coverage and first-page limits can omit relevant pages. Empty results are not proof that Evidence is absent.",
             "newsdata": "NewsData's free plan has a 12-hour article delay. The broader validated query targets approved Sources in two groups of five, examining at most ten results per group. Index coverage and first-page limits can omit relevant pages. Returned URLs are checked locally. Empty results are not proof that Evidence is absent.",
         }.get(body.provider),
-        review_warnings_acknowledged=claim["needs_review"] and body.acknowledge_review_warnings,
+        review_warnings_acknowledged=bool(claim.get("needs_review")) and body.acknowledge_review_warnings,
     )
 
 

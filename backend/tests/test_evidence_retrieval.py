@@ -6,6 +6,7 @@ import json
 import httpx
 import pytest
 
+from test_claim_storage import seed_v2_claim
 from test_evidence_passages import retrieval_http, saved_claim, evidence
 from test_evidence_capture import BASE_HTML, PAGE_URL
 from test_evidence_search import search
@@ -140,7 +141,9 @@ async def test_known_origin_is_skipped_before_capture_budget_is_spent(retrieval_
 
 @pytest.mark.asyncio
 async def test_warning_acknowledgement_enables_only_this_retrieval(retrieval_http):
-    ids, claim = await saved_claim(retrieval_http, "It has 20 labs.")
+    seeded = seed_v2_claim(retrieval_http["database"], "It has 20 labs.")
+    claim = seeded["claims"][0]
+    ids = {"content_id": seeded["content_id"], "claim_id": claim["id"]}
     body = {**ids, "provider": "newsapi"}
     assert (await evidence("retrieve", body)).status_code == 409
     assert retrieval_http["pages"] == retrieval_http["searches"] == []
@@ -262,8 +265,14 @@ async def test_retrieval_rejects_disabled_remote_or_overridden_input(retrieval_h
 @pytest.mark.asyncio
 @pytest.mark.parametrize("endpoint", ["passages", "retrieve"])
 async def test_legacy_schema_one_claims_remain_readable_without_invented_provenance(retrieval_http, endpoint):
-    ids, claim = await saved_claim(retrieval_http)
-    legacy = {key: value for key, value in claim.items() if key != "proposal_spans"}
+    seeded = seed_v2_claim(retrieval_http["database"], "Delhi is in India.", claims=[{
+        "claim_text": "Delhi is in India.", "original_sentence": "Delhi is in India.",
+        "place_in_content": 0, "previous_sentence": "", "start": 0, "end": 18,
+        "sentence_start": 0, "sentence_end": 18, "sensitive_domain": None,
+        "needs_review": False, "review_reasons": [],
+    }])
+    claim = seeded["claims"][0]
+    ids = {"content_id": seeded["content_id"], "claim_id": claim["id"]}
 
     def legacy_reply(table, row):
         if table == "fact_checker_content":
@@ -271,16 +280,14 @@ async def test_legacy_schema_one_claims_remain_readable_without_invented_provena
             metadata = json.loads(row["result_json"])
             metadata.pop("schema_version", None)
             row["result_json"] = json.dumps(metadata)
-        else:
-            row["record_json"] = json.dumps(legacy)
         return row
 
     retrieval_http["database"].corrupt = legacy_reply
     body = {**ids, **({"url": PAGE_URL} if endpoint == "passages" else {"provider": "newsapi"})}
     response = await evidence(endpoint, body)
     assert response.status_code == 200
-    assert response.json()["claim"] == legacy
-    assert retrieval_http["database"].groq_calls == 1
+    assert response.json()["claim"] == claim
+    assert retrieval_http["database"].groq_calls == 0
 
 
 @pytest.mark.asyncio

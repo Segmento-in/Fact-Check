@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 import app.main as main
-from test_claim_storage import AppwriteHTTP, post
+from test_claim_storage import AppwriteHTTP, post, seed_v2_claim
 
 
 @pytest.fixture
@@ -123,14 +123,12 @@ async def test_provider_error_body_is_could_not_finish_not_successful_empty_sear
 
 @pytest.mark.asyncio
 async def test_ambiguous_claim_stays_flagged_and_does_not_spend_search_quota(discovery):
-    created = await post("Delhi is in India. It has 20 labs. I like tea.", str(uuid4()))
-    data = created.json()
-    claim = data["claims"][1]
+    data = seed_v2_claim(discovery["database"], "It has 20 labs.")
+    claim = data["claims"][0]
     response = await search({"content_id": data["content_id"], "claim_id": claim["id"], "provider": "newsapi"})
     assert response.status_code == 409
     assert response.json()["reason"] == "claim_needs_review"
     assert response.json()["claim"] == claim
-    assert response.json()["claim"]["previous_sentence"] == "Delhi is in India."
     assert discovery["calls"] == []
 
 
@@ -211,9 +209,10 @@ async def test_search_provider_bounds_and_failures_are_explicit(discovery, kind)
 
 
 async def saved_text(discovery, text):
-    discovery["database"].proposal = {"sentences": [{"sentence_id": 0, "items": [
-        {"kind": "claim", "quote": text, "claim_text": text, "sensitive_domain": None},
-    ]}]}
+    discovery["database"].proposal = {"items": [
+        {"kind": "claim", "source_sentence": text, "claim_text": text,
+         "sensitive_domain": None, "search_queries": [text[:200]]},
+    ]}
     response = await post(text, str(uuid4()))
     assert response.status_code == 200
     data = response.json()
@@ -293,7 +292,7 @@ async def test_search_uses_only_claims_belonging_to_valid_saved_content(discover
         def corrupt(table, row):
             if table == "fact_checker_claims":
                 record = json.loads(row["record_json"])
-                record["claim_text"] = "Invented details."
+                record["original_sentence"] = "Invented details."
                 row["record_json"] = json.dumps(record)
             return row
         discovery["database"].corrupt = corrupt

@@ -1,6 +1,6 @@
 # Ubiquitous Language — Fact Checker (Backend)
 
-Status: **v3.3** (2026-12-12). Split from the single v1 file and rebuilt from the 6-stage architecture ("factcheck architecture_v1.drawio"). This file holds the **pipeline terms**. Screen terms live in the frontend file.
+Status: **v3.4** (2026-12-17). Split from the single v1 file and rebuilt from the 6-stage architecture ("factcheck architecture_v1.drawio"). This file holds the **pipeline terms**. Screen terms live in the frontend file.
 
 - **Shared terms** (first section) are word-for-word identical in both files. Change one, change both.
 - Terms marked *(open)* are not decided yet.
@@ -14,7 +14,13 @@ Status: **v3.3** (2026-12-12). Split from the single v1 file and rebuilt from th
 | **Content** | Any text, post, article or link that enters the system to be checked, either submitted by a User or delivered by a Feed. | News, post, info, AI content |
 | **Content Kind** | What sort of Content the User says they are giving: Claim or text, Article link, Social post, or Headline. A hint that helps the pipeline. It never changes a Verdict, and the pipeline still checks the Content itself. | Tab, Mode, Tool, Type |
 | **Claim** | One single, checkable statement about the world, pulled out of Content. | Fact, news, statement, info |
-| **Claim Record** | A Claim with its original sentence, location, preceding context, Sensitive Domain tag and review flags; its ID is durable only when Claim storage is enabled and committed. | Claim row, claim object |
+| **Claim Record** | A saved Claim with its Source Sentence, its place and offsets in the Content, the sentence before it, its Sensitive Domain tag and its Search Queries. | Claim row, claim object |
+| **Source Sentence** | The exact ORIGINAL span of the Content that a Claim was taken from (not the model's string). Code finds it in the Content and keeps its start and end offsets. | Quote (for a Claim), Proposal Span |
+| **Source Sentence Check** | The one code check on a Claim: its Source Sentence must occur in the Content. A Claim that fails is a Removed Claim. | Claim Fence |
+| **Removed Claim** | A Claim the model returned that code dropped because its Source Sentence was not found, or it was a duplicate, or it went over the limit. The User sees only a count. | Rejected claim, failed claim, skipped claim |
+| **Skipped Statement** | An opinion, joke, plan or other statement the model marked as not checkable. The User sees only a count. | Removed Claim |
+| **Search Queries** | Up to three short keyword queries the model writes for one Claim in the same call that writes the Claim. They are search words only, never a Claim rewrite and never Evidence. | Keywords, Search Plan, Search Anchors, phrases |
+| **Article Cap** | The longest Article Text the Claim step accepts. | Text limit |
 | **Content ID** | The durable identifier of one saved Content and its extracted Claim Records; never a Verification Report ID. | Report ID, article ID |
 | **Source** | A site on the Trusted Source List that can give Evidence. | Blogs, news, website |
 | **Trusted Source List** | The reviewed list of 13 Sources eligible to supply Evidence; membership alone does not establish truth or independence. | Whitelist, allowlist, source pool |
@@ -505,7 +511,7 @@ Flagged Claims still require discovery acknowledgement. Claims with a blocking r
 
 ## Judge omission rule and Reuters skip - 2026-12-16
 
-- Step 0 Gate B confirmed `[E3]` (`supports_only_part`) omitted `not` (along with `said`) and `[E2]` (`says_nothing`) omitted `said` and `would`. The Code Fence was right to reject; `evidence_classification.py` remains unchanged.
+- Step 0 Gate B confirmed `[E3]` (`supports_only_part`) omitted `not` (along with `said`) and `[E2]` (`says_nothing`) omitted `said` and `would`. The Code Fence was right to reject; the Code Fence rules in `evidence_classification.py` remain unchanged.
 - `FETCH_BLOCKED_DOMAINS` (`reuters.com`) skips Reuters and its subdomains in Google News discovery before they count toward the 5-link resolution cap (counted in `filtered_urls`), while `reuters.com` stays in `TRUSTED_SOURCES`.
 - Step 3 scope A/B repeat on two G20 Claims (`051f3420`, `51ba2835`) yielded 3 readable pages unscoped (`1 + 2`) vs 0 scoped (`0 + 0`); `GOOGLE_NEWS_SITE_SCOPE` stays `False` (safer option kept).
 

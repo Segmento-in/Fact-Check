@@ -413,13 +413,9 @@ async def test_preflight_failures_spend_no_planner_or_search_quota(planner, monk
     elif case == "missing_provider":
         monkeypatch.setenv("NEWSAPI_API_KEY", "")
     elif case == "review":
-        from test_evidence_search import saved
-        planner["database"].proposal = None
-        created = await saved()
-        # The shared public fixture includes an unresolved-pronoun Claim.
-        from test_claim_storage import get
-        loaded = (await get(created["content_id"])).json()
-        request = {**created, "claim_id": loaded["claims"][1]["id"]}
+        from test_claim_storage import seed_v2_claim
+        seeded = seed_v2_claim(planner["database"], "It has 20 labs.")
+        request = {"content_id": seeded["content_id"], "claim_id": seeded["claims"][0]["id"], "provider": "newsapi"}
     elif case == "wrong_claim":
         request["claim_id"] = "0" * 32
     mode = "unbounded_agent" if case == "invalid_mode" else "llm"
@@ -458,7 +454,16 @@ async def test_planner_deadline_and_cancelled_request_release_search_capacity(pl
 @pytest.mark.asyncio
 @pytest.mark.parametrize("text", ["NIST " + "a " * 256 + "reported standards.", "NIST " + "a" * 4000 + "."])
 async def test_oversized_planner_input_is_not_truncated_or_sent_to_the_model(planner, text):
-    request = await saved_text(planner, text)
+    from test_claim_storage import seed_v2_claim
+    seeded = seed_v2_claim(planner["database"], text, claims=[{
+        "claim_text": text, "original_sentence": text, "place_in_content": 0,
+        "previous_sentence": "", "start": 0, "end": len(text),
+        "sentence_start": 0, "sentence_end": len(text), "sensitive_domain": None,
+        "needs_review": False, "review_reasons": [],
+        "proposal_spans": [{"quote": text, "start": 0, "end": len(text),
+                            "kind": "claim", "sensitive_domain": None}],
+    }])
+    request = {"content_id": seeded["content_id"], "claim_id": seeded["claims"][0]["id"], "provider": "newsapi"}
     planner["plan"] = {"queries": [{"anchors": [{"start": 0, "end": 4}]}]}
     response = await search({**request, "query_strategy": "llm"})
     assert response.status_code == 422 and response.json()["reason"] == "planner_input_too_large"

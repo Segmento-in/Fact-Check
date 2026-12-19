@@ -6,10 +6,10 @@ import pytest
 from app.main import app
 
 
-def reply(rows):
+def reply(article_text):
     return httpx.Response(200, json={'choices': [{'finish_reason': 'stop', 'message': {'content': json.dumps({
-        'sentences': [{'sentence_id': row['sentence_id'], 'items': [{'kind': 'claim', 'quote': row['text'],
-            'claim_text': row['text'], 'sensitive_domain': None}]} for row in rows]})}}]})
+        'items': [{'kind': 'claim', 'source_sentence': article_text, 'claim_text': article_text,
+                   'sensitive_domain': None, 'search_queries': [article_text[:200]]}]})}}]})
 
 
 async def extract(text):
@@ -24,36 +24,27 @@ def offline(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_fourth_call_waits_when_prompt_plus_reply_exceeds_remaining_headroom(monkeypatch):
-    # Measured rejection: 8000 allowance - 3403 used = 4597 left; request needed 5345.
-    # A prior grouped length reply uses a call, so a late 429 cannot be retried.
-    originals = ['A' * 1800 + '.', 'B' * 1800 + '.', 'C' * 2000 + '.']
-    calls, third_reply_at = [], []
+async def test_retry_waits_when_prompt_plus_reply_exceeds_remaining_headroom(monkeypatch):
+    calls, first_reply_at = [], []
 
     async def handle(request):
-        body = json.loads(request.content)
-        rows = json.loads(body['messages'][1]['content'])['sentences']
-        calls.append([row['sentence_id'] for row in rows])
+        article = json.loads(json.loads(request.content)['messages'][1]['content'])['article_text']
+        calls.append(article)
         if len(calls) == 1:
-            return httpx.Response(200, json={'choices': [{'finish_reason': 'length', 'message': {'content': 'private incomplete draft'}}]})
-        if len(calls) == 3:
-            third_reply_at.append(time.monotonic())
-            result = reply(rows)
-            result.headers.update({'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-tokens': '4597', 'x-ratelimit-reset-tokens': '0.04s'})
+            first_reply_at.append(time.monotonic())
+            result = httpx.Response(200, json={'choices': [{'finish_reason': 'length', 'message': {'content': 'private incomplete draft'}}]})
+            result.headers.update({'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-tokens': '4597', 'x-ratelimit-reset-tokens': '0.1s'})
             return result
-        if len(calls) == 4 and time.monotonic() - third_reply_at[0] < 0.04:
+        if len(calls) == 2 and time.monotonic() - first_reply_at[0] < 0.05:
             return httpx.Response(429, headers={'Retry-After': '0.04'}, text='private account details')
-        return reply(rows)
+        return reply(article)
 
     transport = httpx.MockTransport(handle)
     monkeypatch.setattr(httpx.AsyncHTTPTransport, 'handle_async_request', transport.handle_async_request)
-    response = await extract('\n'.join(originals))
+    response = await extract('Delhi is in India.')
     assert response.status_code == 200
-    data = response.json()
-    assert [row['claim_text'] for row in data['claims']] == originals
-    assert [row['start'] for row in data['claims']] == [0, 1802, 3604]
-    assert [row['previous_sentence'] for row in data['claims']] == ['', originals[0], originals[1]]
-    assert calls == [[0, 1], [0], [1], [2]]
+    assert response.json()['claims'][0]['claim_text'] == 'Delhi is in India.'
+    assert len(calls) == 2
 
 
 @pytest.mark.asyncio
@@ -61,11 +52,13 @@ async def test_full_reported_allowance_does_not_wait_for_an_unnecessarily_large_
     calls = []
 
     async def handle(request):
-        rows = json.loads(json.loads(request.content)['messages'][1]['content'])['sentences']
-        calls.append(rows)
-        result = reply(rows)
-        result.headers.update({'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-tokens': '8000', 'x-ratelimit-reset-tokens': '3600s'})
-        return result
+        article = json.loads(json.loads(request.content)['messages'][1]['content'])['article_text']
+        calls.append(article)
+        if len(calls) == 1:
+            result = httpx.Response(200, json={'choices': [{'finish_reason': 'stop', 'message': {'content': '{}'}}]})
+            result.headers.update({'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-tokens': '8000', 'x-ratelimit-reset-tokens': '3600s'})
+            return result
+        return reply(article)
 
     transport = httpx.MockTransport(handle)
     monkeypatch.setattr(httpx.AsyncHTTPTransport, 'handle_async_request', transport.handle_async_request)
@@ -79,11 +72,13 @@ async def test_malformed_hint_does_not_invent_a_wait_or_crash(monkeypatch, bad):
     calls = []
 
     async def handle(request):
-        rows = json.loads(json.loads(request.content)['messages'][1]['content'])['sentences']
-        calls.append(rows)
-        result = reply(rows)
-        result.headers.update({'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-tokens': '4597', 'x-ratelimit-reset-tokens': '3600s', bad: 'invalid'})
-        return result
+        article = json.loads(json.loads(request.content)['messages'][1]['content'])['article_text']
+        calls.append(article)
+        if len(calls) == 1:
+            result = httpx.Response(200, json={'choices': [{'finish_reason': 'stop', 'message': {'content': '{}'}}]})
+            result.headers.update({'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-tokens': '4597', 'x-ratelimit-reset-tokens': '3600s', bad: 'invalid'})
+            return result
+        return reply(article)
 
     transport = httpx.MockTransport(handle)
     monkeypatch.setattr(httpx.AsyncHTTPTransport, 'handle_async_request', transport.handle_async_request)
@@ -97,9 +92,9 @@ async def test_whole_request_wait_past_deadline_returns_no_accepted_prefix(monke
     calls = []
 
     async def handle(request):
-        rows = json.loads(json.loads(request.content)['messages'][1]['content'])['sentences']
-        calls.append(rows)
-        result = reply(rows)
+        article = json.loads(json.loads(request.content)['messages'][1]['content'])['article_text']
+        calls.append(article)
+        result = httpx.Response(200, json={'choices': [{'finish_reason': 'stop', 'message': {'content': '{}'}}]})
         result.headers.update({'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-tokens': '4597', 'x-ratelimit-reset-tokens': '60s'})
         return result
 

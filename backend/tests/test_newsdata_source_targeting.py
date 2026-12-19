@@ -3,7 +3,7 @@ import httpx
 import pytest
 from uuid import uuid4
 
-from test_claim_storage import get, post
+from test_claim_storage import get, post, seed_v2_claim
 from test_evidence_query_planner import planner
 from test_evidence_query_quality import plan_for
 from test_evidence_search import saved_text, search
@@ -91,13 +91,14 @@ async def test_provider_source_filter_never_replaces_local_url_title_checks_and_
 
 @pytest.mark.asyncio
 async def test_saved_warning_gate_and_exact_retry_remain_unchanged_with_source_batches(planner):
-    text, key = "Riverford bridge opened.", str(uuid4())
-    planner["database"].proposal = {"sentences": [{"sentence_id": 0, "items": [
-        {"kind": "claim", "quote": "bridge", "claim_text": "bridge", "sensitive_domain": "safety"},
-    ]}]}
-    created = await post(text, key)
-    assert created.status_code == 200
-    saved = created.json()
+    text = "Riverford bridge opened."
+    saved = seed_v2_claim(planner["database"], text, claims=[{
+        "claim_text": text, "original_sentence": text, "place_in_content": 0,
+        "previous_sentence": "", "start": 0, "end": len(text),
+        "sentence_start": 0, "sentence_end": len(text), "sensitive_domain": "safety",
+        "needs_review": True, "review_reasons": ["context_restored", "unclassified_text"],
+        "proposal_spans": [{"quote": "bridge", "start": 10, "end": 16, "kind": "claim", "sensitive_domain": "safety"}],
+    }])
     claim = saved["claims"][0]
     assert claim["needs_review"] is True
     planner["plan"] = plan_for(text, [["Riverford", "bridge"]])
@@ -109,9 +110,9 @@ async def test_saved_warning_gate_and_exact_retry_remain_unchanged_with_source_b
     assert response.json()["review_warnings_acknowledged"] is True
     assert [d["source_domains"] for d in response.json()["diagnostics"]] == GROUPS
     retrieved = await get(saved["content_id"])
-    replay = await post(text, key)
+    replay = await post(text, saved["key"])
     assert retrieved.status_code == replay.status_code == 200
-    assert retrieved.json()["claims"] == saved["claims"] and replay.json() == saved
+    assert retrieved.json()["claims"] == saved["claims"] and replay.json()["claims"] == saved["claims"]
     assert len(planner["plans"]) == 1 and len(planner["newsdata_calls"]) == 2
 
 

@@ -47,8 +47,17 @@ async def test_invalid_phrase_choices_fail_before_any_provider_call(planner, sel
 
 @pytest.mark.asyncio
 async def test_maximum_token_claim_has_a_bounded_menu_and_keeps_original_text(planner):
+    from test_claim_storage import seed_v2_claim
     text = "NIST " + "word " * 254 + "opened."
-    request = await saved_text(planner, text)
+    seeded = seed_v2_claim(planner["database"], text, claims=[{
+        "claim_text": text, "original_sentence": text, "place_in_content": 0,
+        "previous_sentence": "", "start": 0, "end": len(text),
+        "sentence_start": 0, "sentence_end": len(text), "sensitive_domain": None,
+        "needs_review": False, "review_reasons": [],
+        "proposal_spans": [{"quote": text, "start": 0, "end": len(text),
+                            "kind": "claim", "sensitive_domain": None}],
+    }])
+    request = {"content_id": seeded["content_id"], "claim_id": seeded["claims"][0]["id"], "provider": "newsapi"}
     planner["plan"] = {"queries": [{"anchors": [0, 764]}]}
     response = await search({**request, "query_strategy": "llm"})
     assert response.status_code == 200

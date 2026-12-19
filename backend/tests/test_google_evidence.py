@@ -9,7 +9,7 @@ from test_evidence_query_planner import planner
 from test_evidence_query_quality import plan_for
 from test_evidence_search import saved_text, search
 from test_evidence_passages import retrieval_http, saved_claim, evidence
-from test_claim_storage import get, post
+from test_claim_storage import get, post, seed_v2_claim
 from uuid import uuid4
 
 
@@ -214,11 +214,14 @@ async def test_global_discovery_deadline_reports_unknown_subrequest_and_releases
 
 @pytest.mark.asyncio
 async def test_google_warning_acknowledgement_keeps_saved_records_and_exact_retry_unchanged(google):
-    text, key = "Riverford bridge opened.", str(uuid4())
-    google["database"].proposal = {"sentences": [{"sentence_id": 0, "items": [
-        {"kind": "claim", "quote": "bridge", "claim_text": "bridge", "sensitive_domain": "safety"}]}]}
-    created = await post(text, key)
-    saved = created.json()
+    text = "Riverford bridge opened."
+    saved = seed_v2_claim(google["database"], text, claims=[{
+        "claim_text": text, "original_sentence": text, "place_in_content": 0,
+        "previous_sentence": "", "start": 0, "end": len(text),
+        "sentence_start": 0, "sentence_end": len(text), "sensitive_domain": "safety",
+        "needs_review": True, "review_reasons": ["context_restored", "unclassified_text"],
+        "proposal_spans": [{"quote": "bridge", "start": 10, "end": 16, "kind": "claim", "sensitive_domain": "safety"}],
+    }])
     claim = saved["claims"][0]
     assert claim["needs_review"]
     request = {"content_id": saved["content_id"], "claim_id": claim["id"], "provider": "google_news"}
@@ -226,7 +229,7 @@ async def test_google_warning_acknowledgement_keeps_saved_records_and_exact_retr
     response = await search({**request, "acknowledge_review_warnings": True})
     assert response.status_code == 200 and response.json()["claim"] == claim
     assert (await get(saved["content_id"])).json()["claims"] == saved["claims"]
-    assert (await post(text, key)).json() == saved
+    assert (await post(text, saved["key"])).json()["claims"] == saved["claims"]
 
 
 @pytest.mark.asyncio

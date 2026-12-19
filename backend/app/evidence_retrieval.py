@@ -118,7 +118,7 @@ async def passages(body: PassageRequest, service: ContentExtractionService = Dep
                 return saved_failure(loaded)
             saved, claim = loaded
             data.claim = ClaimRecord.model_validate(claim)
-            data.review_warnings_acknowledged = claim["needs_review"] and body.acknowledge_review_warnings
+            data.review_warnings_acknowledged = bool(claim.get("needs_review")) and body.acknowledge_review_warnings
             await collect_page(body.url, body, saved["text"], data, service)
     except TimeoutError:
         data.problems.append(PageProblem(url=body.url, reason="retrieval_timeout", message="Total retrieval deadline reached."))
@@ -140,7 +140,7 @@ async def retrieve(body: RetrievalRequest, service: ContentExtractionService = D
                 return saved_failure(loaded)
             saved, claim = loaded
             data.claim = ClaimRecord.model_validate(claim)
-            data.review_warnings_acknowledged = claim["needs_review"] and body.acknowledge_review_warnings
+            data.review_warnings_acknowledged = bool(claim.get("needs_review")) and body.acknowledge_review_warnings
             discovery = await discover_saved_claim(body, config, loaded)
             if isinstance(discovery, JSONResponse):
                 failed_discovery = SearchResponse.model_validate_json(discovery.body)

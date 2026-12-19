@@ -11,7 +11,7 @@ from app.config import Settings
 from app.content_extraction import ContentExtractionService
 from app.evidence_capture import get_capture_service, validate_capture_url
 from app.extraction.safe_fetcher import SafeFetcher
-from test_claim_storage import AppwriteHTTP, post, get
+from test_claim_storage import AppwriteHTTP, post, get, seed_v2_claim
 from test_evidence_query_planner import choice_fixture
 from test_evidence_capture import BASE_HTML, PAGE_URL
 
@@ -91,8 +91,9 @@ def retrieval_http(monkeypatch):
 
 
 async def saved_claim(state, text="Delhi is in India."):
-    state["database"].proposal = {"sentences": [{"sentence_id": 0, "items": [
-        {"kind": "claim", "quote": text, "claim_text": text, "sensitive_domain": None}]}]}
+    state["database"].proposal = {"items": [
+        {"kind": "claim", "source_sentence": text, "claim_text": text,
+         "sensitive_domain": None, "search_queries": [text[:200]]}]}
     response = await post(text, str(uuid4()))
     assert response.status_code == 200
     data = response.json()
@@ -131,7 +132,9 @@ async def test_passages_return_exact_source_text_offsets_and_unchanged_saved_cla
 
 @pytest.mark.asyncio
 async def test_warning_acknowledgement_is_required_and_never_changes_saved_records(retrieval_http):
-    ids, claim = await saved_claim(retrieval_http, "It has 20 labs.")
+    seeded = seed_v2_claim(retrieval_http["database"], "It has 20 labs.")
+    claim = seeded["claims"][0]
+    ids = {"content_id": seeded["content_id"], "claim_id": claim["id"]}
     assert claim["needs_review"]
     response = await evidence("passages", {**ids, "url": PAGE_URL})
     assert response.status_code == 409
@@ -182,8 +185,9 @@ async def test_identical_saved_content_cannot_be_used_as_its_own_corroboration(r
     first_ids, _ = await saved_claim(retrieval_http)
     captured = (await evidence("passages", {**first_ids, "url": PAGE_URL})).json()["pages"][0]["text"]
     from app.claim_extraction import sentences
-    retrieval_http["database"].proposal = {"sentences": [{"sentence_id": s["sentence_id"], "items": [
-        {"kind": "claim", "quote": s["text"], "claim_text": s["text"], "sensitive_domain": None}]} for s in sentences(captured)]}
+    retrieval_http["database"].proposal = {"items": [
+        {"kind": "claim", "source_sentence": s["text"], "claim_text": s["text"],
+         "sensitive_domain": None, "search_queries": [s["text"][:200]]} for s in sentences(captured)]}
     stored = (await post(captured, str(uuid4()))).json()
     response = await evidence("passages", {"content_id": stored["content_id"], "claim_id": stored["claims"][0]["id"], "url": PAGE_URL})
     assert response.status_code == 200

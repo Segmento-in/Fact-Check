@@ -3,16 +3,14 @@ from uuid import uuid4
 
 import pytest
 
-from test_claim_storage import get, post
+from test_claim_storage import get, post, seed_v2_claim
 from test_evidence_search import discovery, search
 
 
 @pytest.mark.asyncio
 async def test_explicit_acknowledgement_allows_discovery_without_changing_saved_claim(discovery):
-    created = await post("Delhi is in India. It has 20 labs. I like tea.", str(uuid4()))
-    assert created.status_code == 200
-    saved = created.json()
-    claim = saved["claims"][1]
+    saved = seed_v2_claim(discovery["database"], "It has 20 labs.")
+    claim = saved["claims"][0]
     assert claim["needs_review"] is True
 
     response = await search({"content_id": saved["content_id"], "claim_id": claim["id"],
@@ -30,9 +28,8 @@ async def test_explicit_acknowledgement_allows_discovery_without_changing_saved_
 @pytest.mark.asyncio
 @pytest.mark.parametrize("ack", [None, False])
 async def test_default_and_explicit_false_keep_the_review_gate_without_provider_work(discovery, ack):
-    created = await post("Delhi is in India. It has 20 labs. I like tea.", str(uuid4()))
-    saved = created.json()
-    claim = saved["claims"][1]
+    saved = seed_v2_claim(discovery["database"], "It has 20 labs.")
+    claim = saved["claims"][0]
     body = {"content_id": saved["content_id"], "claim_id": claim["id"], "provider": "newsapi"}
     if ack is not None:
         body["acknowledge_review_warnings"] = ack
@@ -42,7 +39,7 @@ async def test_default_and_explicit_false_keep_the_review_gate_without_provider_
     assert response.status_code == 409
     assert response.json()["claim"] == claim
     assert discovery["calls"] == []
-    assert discovery["database"].groq_calls == 1
+    assert discovery["database"].groq_calls == 0
 
 
 @pytest.mark.asyncio
@@ -66,9 +63,8 @@ async def test_acknowledgement_cannot_supply_replacement_text_or_flags(discovery
 
 @pytest.mark.asyncio
 async def test_acknowledgement_is_request_local_and_does_not_resolve_review(discovery):
-    created = await post("Delhi is in India. It has 20 labs. I like tea.", str(uuid4()))
-    saved = created.json()
-    body = {"content_id": saved["content_id"], "claim_id": saved["claims"][1]["id"], "provider": "newsapi"}
+    saved = seed_v2_claim(discovery["database"], "It has 20 labs.")
+    body = {"content_id": saved["content_id"], "claim_id": saved["claims"][0]["id"], "provider": "newsapi"}
     acknowledged = await search({**body, "acknowledge_review_warnings": True})
     assert acknowledged.status_code == 200
     assert "not approval" in acknowledged.json()["message"]

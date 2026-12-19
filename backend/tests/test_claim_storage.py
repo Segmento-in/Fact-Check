@@ -31,13 +31,14 @@ class AppwriteHTTP:
     async def handle(self, request):
         if request.url.host == "api.groq.com":
             self.groq_calls += 1
-            proposal = {"sentences": [
-                {"sentence_id": 0, "items": [{"kind": "claim", "quote": "Delhi is in India.",
-                    "claim_text": "Delhi is in India.", "sensitive_domain": None}]},
-                {"sentence_id": 1, "items": [{"kind": "uncertain", "quote": "It has 20 labs.",
-                    "claim_text": "It has 20 labs.", "sensitive_domain": None}]},
-                {"sentence_id": 2, "items": [{"kind": "opinion", "quote": "I like tea.",
-                    "claim_text": "I like tea.", "sensitive_domain": None}]},
+            proposal = {"items": [
+                {"kind": "claim", "source_sentence": "Delhi is in India.",
+                    "claim_text": "Delhi is in India.", "sensitive_domain": None,
+                    "search_queries": ["Delhi in India", "Delhi India capital", "Delhi India fact"]},
+                {"kind": "claim", "source_sentence": "It has 20 labs.",
+                    "claim_text": "It has 20 labs.", "sensitive_domain": None,
+                    "search_queries": ["20 labs", "twenty labs", "20 labs fact"]},
+                {"kind": "opinion", "source_sentence": "I like tea."},
             ]}
             proposal = self.proposal or proposal
             return httpx.Response(200, json={"choices": [{"finish_reason": "stop",
@@ -139,6 +140,49 @@ async def get(content_id, *, application=None):
         return await client.get(f"/api/content/{content_id}/claims")
 
 
+def seed_v2_claim(database, text, *, claims=None, skipped=None, key=None):
+    """Seed a valid schema-2 Content and Claim fixture into AppwriteHTTP without calling /extract."""
+    from uuid import UUID, uuid5
+    key = key or str(uuid4())
+    content_id = UUID(key).hex
+    if claims is None:
+        claims = [{
+            "claim_text": text,
+            "original_sentence": text,
+            "place_in_content": 0,
+            "previous_sentence": "",
+            "start": 0,
+            "end": len(text),
+            "sentence_start": 0,
+            "sentence_end": len(text),
+            "sensitive_domain": None,
+            "needs_review": True,
+            "review_reasons": ["unresolved_reference"],
+            "proposal_spans": [{"quote": text, "start": 0, "end": len(text),
+                                "kind": "claim", "sensitive_domain": None}],
+        }]
+    claims = [{**c, "id": c.get("id") or uuid5(UUID(key), str(i)).hex} for i, c in enumerate(claims)]
+    metadata = {
+        "status": "ok",
+        "reason": None,
+        "schema_version": 2,
+        "message": "Claims extracted. They have not been fact-checked.",
+        "content_id": content_id,
+        "skipped_statements": skipped or [],
+    }
+    database.rows["fact_checker_content", content_id] = {
+        "$id": content_id, "$permissions": [], "text": text,
+        "result_json": json.dumps(metadata), "claim_count": len(claims),
+        "model_name": "legacy-v2-fixture", "schema_version": 2,
+    }
+    for i, claim in enumerate(claims):
+        database.rows["fact_checker_claims", claim["id"]] = {
+            "$id": claim["id"], "$permissions": [], "content_id": content_id,
+            "position": i, "record_json": json.dumps(claim),
+        }
+    return {"content_id": content_id, "claims": claims, "key": key, **metadata}
+
+
 @pytest.mark.asyncio
 async def test_extracted_claims_and_original_text_can_be_read_after_app_restart(storage):
     text = "Delhi is in India. It has 20 labs. I like tea."
@@ -146,11 +190,13 @@ async def test_extracted_claims_and_original_text_can_be_read_after_app_restart(
     assert response.status_code == 200
     saved = response.json()
     assert saved.get("content_id"), "Successful durable extraction must identify saved Content"
+    assert saved["schema_version"] == 3
     assert [(c["claim_text"], c["start"], c["end"]) for c in saved["claims"]] == [
         ("Delhi is in India.", 0, 18), ("It has 20 labs.", 19, 34),
     ]
-    assert saved["claims"][1]["needs_review"] is True
-    assert "ambiguous_statement" in saved["claims"][1]["review_reasons"]
+    assert saved["claims"][0]["previous_sentence"] is None
+    assert not {"needs_review", "review_reasons", "proposal_spans"} & set(saved["claims"][1])
+    assert saved["claims"][1]["search_queries"]
     fresh_app = importlib.reload(main).app
     retrieved = await get(saved["content_id"], application=fresh_app)
     assert retrieved.status_code == 200
@@ -176,23 +222,27 @@ async def test_committed_retry_reuses_records_without_another_model_call(storage
 
 
 @pytest.mark.asyncio
-async def test_failed_later_batch_saves_nothing_then_same_key_finishes_once_and_replays(storage, monkeypatch):
-    text = 'A' * 2000 + '.\n' + 'B' * 2000 + '.'
+async def test_failed_extraction_saves_nothing_then_same_key_finishes_once_and_replays(storage, monkeypatch):
+    text = 'A' * 200 + '.\n' + 'B' * 200 + '.'
     key = str(uuid4())
     seen, writes = [], []
-    fail_later = True
+    fail_first = True
 
     async def handle(request):
         if request.url.host != 'api.groq.com':
             if request.method != 'GET':
                 writes.append(request.method + ' ' + request.url.path)
             return await storage.handle(request)
-        rows = json.loads(json.loads(request.content)['messages'][1]['content'])['sentences']
-        seen.append([row['sentence_id'] for row in rows])
-        if fail_later and rows[0]['sentence_id'] == 1:
+        article = json.loads(json.loads(request.content)['messages'][1]['content'])['article_text']
+        seen.append(article)
+        if fail_first:
             return httpx.Response(429, text='private quota')
-        proposal = {'sentences': [{'sentence_id': row['sentence_id'], 'items': [{'kind': 'claim',
-            'quote': row['text'], 'claim_text': row['text'], 'sensitive_domain': None}]} for row in rows]}
+        proposal = {'items': [
+            {'kind': 'claim', 'source_sentence': 'A' * 200 + '.', 'claim_text': 'A' * 200 + '.',
+             'sensitive_domain': None, 'search_queries': ['first sentence query']},
+            {'kind': 'claim', 'source_sentence': 'B' * 200 + '.', 'claim_text': 'B' * 200 + '.',
+             'sensitive_domain': None, 'search_queries': ['second sentence query']},
+        ]}
         return httpx.Response(200, json={'choices': [{'finish_reason': 'stop', 'message': {'content': json.dumps(proposal)}}]})
 
     transport = httpx.MockTransport(handle)
@@ -206,17 +256,17 @@ async def test_failed_later_batch_saves_nothing_then_same_key_finishes_once_and_
     failed = await post(text, key)
     assert failed.status_code == 503 and failed.json()['claims'] == []
     assert (await get(key)).status_code == 404
-    assert writes == [] and seen == [[0], [1]]
-    fail_later = False
+    assert writes == [] and len(seen) == 1
+    fail_first = False
     complete = await post(text, key)
     assert complete.status_code == 200
-    assert [row['start'] for row in complete.json()['claims']] == [0, 2002]
+    assert [row['start'] for row in complete.json()['claims']] == [0, 202]
     assert len(writes) == 3  # one transaction, operations and final commit
     fresh_app = importlib.reload(main).app
     assert (await get(key, application=fresh_app)).json()['claims'] == complete.json()['claims']
     replay = await post(text, key, application=fresh_app)
     assert replay.json() == complete.json()
-    assert seen == [[0], [1], [0], [1]] and len(writes) == 3
+    assert len(seen) == 2 and len(writes) == 3
 
 
 @pytest.mark.asyncio
@@ -249,13 +299,13 @@ async def test_incomplete_saved_records_are_failure_not_success_with_missing_cla
 
 @pytest.mark.asyncio
 async def test_storage_limit_rejects_whole_extraction_without_truncation(storage):
-    words = [f"Lab {i} opened." for i in range(100)]
-    storage.proposal = {"sentences": [{"sentence_id": i, "items": [{"kind": "claim", "quote": quote,
-        "claim_text": quote, "sensitive_domain": None}]} for i, quote in enumerate(words)]}
-    key = str(uuid4())
-    response = await post(" ".join(words), key)
-    assert response.status_code == 413
-    assert response.json()["reason"] == "storage_limit"
+    from app.claim_storage import ClaimStore, StorageError
+    from app.config import Settings
+    key = uuid4().hex
+    store = ClaimStore(Settings())
+    with pytest.raises(StorageError) as exc:
+        await store.save(key, "Delhi is in India.", {"schema_version": 3, "claims": [{"id": f"c-{i}"} for i in range(100)]})
+    assert exc.value.reason == "storage_limit" and exc.value.status_code == 413
     assert (await get(key)).status_code == 404
 
 
@@ -294,13 +344,13 @@ async def test_corrupt_saved_claims_never_bypass_grounding_or_return_server_erro
 
     def corrupt(table, row):
         if table == "fact_checker_content" and damage == "future_schema":
-            row["schema_version"] = 3
+            row["schema_version"] = 4
         if table == "fact_checker_claims":
             if damage == "bad_json":
                 row["record_json"] = "{broken"
             elif damage == "invented_text":
                 data = json.loads(row["record_json"])
-                data["claim_text"] = "Invented details."
+                data["original_sentence"] = "Invented details."
                 row["record_json"] = json.dumps(data)
             elif damage == "foreign_content":
                 row["content_id"] = uuid4().hex
@@ -458,8 +508,7 @@ async def test_lost_commit_reply_can_be_retried_without_duplicate_model_call(sto
 
 @pytest.mark.asyncio
 async def test_opinion_only_result_is_saved_without_fabricated_claims(storage):
-    storage.proposal = {"sentences": [{"sentence_id": 0, "items": [{"kind": "opinion", "quote": "I like tea.",
-        "claim_text": "I like tea.", "sensitive_domain": None}]}]}
+    storage.proposal = {"items": [{"kind": "opinion", "source_sentence": "I like tea."}]}
     response = await post("I like tea.", str(uuid4()))
     assert response.status_code == 200
     assert response.json()["claims"] == []
@@ -472,8 +521,8 @@ async def test_opinion_only_result_is_saved_without_fabricated_claims(storage):
 @pytest.mark.asyncio
 async def test_upper_bound_99_claims_is_retrievable_without_default_page_truncation(storage):
     quotes = [f"Lab {i} opened." for i in range(99)]
-    storage.proposal = {"sentences": [{"sentence_id": i, "items": [{"kind": "claim", "quote": q,
-        "claim_text": q, "sensitive_domain": None}]} for i, q in enumerate(quotes)]}
+    storage.proposal = {"items": [{"kind": "claim", "source_sentence": q,
+        "claim_text": q, "sensitive_domain": None, "search_queries": [q]} for q in quotes]}
     response = await post(" ".join(quotes), str(uuid4()))
     assert response.status_code == 200
     loaded = await get(response.json()["content_id"])
@@ -483,11 +532,15 @@ async def test_upper_bound_99_claims_is_retrievable_without_default_page_truncat
 
 @pytest.mark.asyncio
 async def test_large_context_payload_is_rejected_whole_instead_of_truncated(storage):
-    quotes = [f"Lab {i} opened with " + "a" * 160 for i in range(99)]
-    quotes[-1] += "."
-    text = "; ".join(quotes)
-    storage.proposal = {"sentences": [{"sentence_id": 0, "items": [{"kind": "claim", "quote": q,
-        "claim_text": q, "sensitive_domain": None} for q in quotes]}]}
+    lead = "A" + "😀" * 3000 + "."
+    tail = "; ".join(f"Lab {i} opened" for i in range(99)) + "."
+    text = f"{lead} {tail}"
+    assert len(text) <= 8500
+    storage.proposal = {"items": [
+        {"kind": "claim", "source_sentence": f"Lab {i} opened", "claim_text": f"Lab {i} opened.",
+         "sensitive_domain": None, "search_queries": [f"lab {i} opened query"]}
+        for i in range(99)
+    ]}
     key = str(uuid4())
     response = await post(text, key)
     assert response.status_code == 413
@@ -526,10 +579,92 @@ async def test_local_peer_with_public_host_is_rejected(storage):
 
 @pytest.mark.asyncio
 async def test_provider_failure_creates_no_saved_content(storage):
-    storage.proposal = {"sentences": [{"sentence_id": 0, "items": [{"kind": "claim", "quote": "Invented source.",
-        "claim_text": "Invented source.", "sensitive_domain": None}]}]}
+    storage.proposal = {"unexpected": True}
     key = str(uuid4())
     response = await post("Delhi is in India.", key)
     assert response.status_code == 502
     assert response.json()["reason"] == "invalid_response"
     assert (await get(key)).status_code == 404
+
+
+# --- Ticket T1 (v3 storage, replay, and old evidence endpoint compatibility) TDD Red tests ---
+
+@pytest.mark.asyncio
+async def test_t1_c15_c16_v3_saves_search_queries_and_removed_counts_and_replays(storage):
+    text = "Delhi is in India. Mumbai is in India. I like tea."
+    storage.proposal = {
+        "items": [
+            {
+                "kind": "claim",
+                "source_sentence": "Delhi is in India.",
+                "claim_text": "New Delhi is in India.",
+                "sensitive_domain": "politics",
+                "search_queries": ["Delhi India", "New Delhi capital", "Delhi India dispute"],
+            },
+            {
+                "kind": "claim",
+                "source_sentence": "Not in article.",
+                "claim_text": "Dropped.",
+                "sensitive_domain": None,
+                "search_queries": ["dropped query"],
+            },
+            {"kind": "opinion", "source_sentence": "I like tea."},
+        ]
+    }
+    key = str(uuid4())
+    created = await post(text, key)
+    assert created.status_code == 200
+    saved = created.json()
+    assert saved["schema_version"] == 3
+    assert saved["removed_claims_count"] == 1
+    assert saved["removed_claims_by_reason"] == {"source_sentence_not_found": 1}
+    assert saved["claims"][0]["search_queries"] == ["Delhi India", "New Delhi capital", "Delhi India dispute"]
+    assert saved["claims"][0]["sensitive_domain"] is None
+    assert not {"needs_review", "review_reasons", "proposal_spans"} & set(saved["claims"][0])
+
+    fresh_app = importlib.reload(main).app
+    read = await get(saved["content_id"], application=fresh_app)
+    assert read.status_code == 200
+    assert read.json()["schema_version"] == 3
+    assert read.json()["claims"] == saved["claims"]
+    assert read.json()["removed_claims_count"] == 1
+    assert read.json()["removed_claims_by_reason"] == {"source_sentence_not_found": 1}
+
+    replay = await post(text, key, application=fresh_app)
+    assert replay.status_code == 200
+    assert replay.json() == saved
+    assert storage.groq_calls == 1
+
+    conflict = await post("Different text.", key, application=fresh_app)
+    assert conflict.status_code == 409
+    assert conflict.json()["reason"] == "idempotency_conflict"
+
+
+@pytest.mark.asyncio
+async def test_t1_old_evidence_endpoints_do_not_break_on_v3_claim(storage):
+    text = "Delhi is in India."
+    storage.proposal = {
+        "items": [
+            {
+                "kind": "claim",
+                "source_sentence": text,
+                "claim_text": text,
+                "sensitive_domain": None,
+                "search_queries": ["Delhi is in India", "Delhi capital India", "Delhi India fact"],
+            }
+        ]
+    }
+    created = await post(text, str(uuid4()))
+    assert created.status_code == 200
+    saved = created.json()
+    claim = saved["claims"][0]
+
+    from app.evidence_search import SavedClaimRequest, load_saved_claim
+    from app.config import Settings
+    loaded = await load_saved_claim(
+        SavedClaimRequest(content_id=saved["content_id"], claim_id=claim["id"]),
+        Settings(),
+    )
+    assert not isinstance(loaded, httpx.Response)
+    _, loaded_claim = loaded
+    assert loaded_claim == claim

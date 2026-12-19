@@ -6,7 +6,7 @@ import json
 import httpx
 import pytest
 
-from test_claim_storage import AppwriteHTTP
+from test_claim_storage import AppwriteHTTP, seed_v2_claim
 from test_evidence_search import Stream, saved_text, search
 
 
@@ -189,7 +189,8 @@ async def test_wikipedia_stream_download_is_bounded_and_closed(wikipedia):
 
 @pytest.mark.asyncio
 async def test_ambiguous_claim_cannot_use_wikipedia_to_bypass_review(wikipedia):
-    response = await search(await saved(wikipedia, "It grew in 2024."))
+    seeded = seed_v2_claim(wikipedia["database"], "It grew in 2024.")
+    response = await search({"content_id": seeded["content_id"], "claim_id": seeded["claims"][0]["id"], "provider": "wikipedia"})
     assert response.status_code == 409 and response.json()["reason"] == "claim_needs_review"
     assert response.json()["claim"]["needs_review"] is True
     assert wikipedia["calls"] == []
