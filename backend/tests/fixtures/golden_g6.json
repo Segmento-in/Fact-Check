@@ -1,0 +1,49 @@
+{
+  "G6": {
+    "golden_id": "G6",
+    "content_id": "f13a82bd1b4149c2bd68120218f2ff73",
+    "claim_id": "1fbaf7cb993f5029b10c16d7a6089c0e",
+    "origin_url": "https://www.bbc.com/news/articles/cmge3ld1vvxdo",
+    "claim_text": "Last month, the US trade representative proposed an additional tariff of 17% if a deal was reached, compared with 25% without one.",
+    "original_sentence": "Last month, the US trade representative proposed an additional tariff of 17% if a deal was reached - compared with 25% without one.",
+    "previous_sentence": "The final US tariff rate on Indian goods will depend partly on the outcome of a US investigation into alleged excess industrial capacity.",
+    "sent_passages": [
+      {
+        "tag": "E1",
+        "host": "timesofindia.indiatimes.com",
+        "url": "https://timesofindia.indiatimes.com/india/trump-slaps-new-tariffs-on-14-nations-india-faces-additional-17/articleshow/136174724.cms",
+        "text": "Setting the stage for additional duty burden on exports, the US Trade Representative on Wednesday proposed 17 per cent additional tariffs on Indian goods, which can rise to 25 per cent if the bilateral trade deal is not signed."
+      },
+      {
+        "tag": "E2",
+        "host": "hindustantimes.com",
+        "url": "https://www.hindustantimes.com/india-news/india-among-countries-concerned-about-chinese-inputs-dodging-us-tariffs-trade-rep-jamieson-greer-101796353605705.html",
+        "text": "The US proposed tariffs of up to 25% on Indian goods last week, which will go down to 17% if a deal is reached. The proposal followed a months-long investigation into what Washington calls “structural excess capacity” in 16 major economies, 14 of which now face proposed tariffs."
+      },
+      {
+        "tag": "E3",
+        "host": "thehindu.com",
+        "url": "https://www.thehindu.com/business/Economy/experts-say-new-us-tariffs-do-not-pose-substantial-threat-india-should-not-rush-into-trade-deal/article71746007.ece/amp",
+        "text": "The Office of the U.S. Trade Representative on Wednesday proposed a net tariff of 25% on goods imported from India, which could be reduced to 17% if a trade deal is signed by the two countries.\n\nThe tariffs are not final yet, with the U.S. government opening a window for written comments and requests to testify by January 5, 2027. Public hearings will begin on January 25, 2027, following which the final action will be communicated."
+      },
+      {
+        "tag": "E4",
+        "host": "theindiastrategist.substack.com",
+        "url": "https://theindiastrategist.substack.com/p/us-proposes-up-to-25-tariff-on-india",
+        "text": "The US proposed tariffs of up to 25% on Indian goods after an overcapacity probe, falling to 17% if India signs a trade deal, which Piyush Goyal says is close to culmination. Global brands moved $254 million of orders out of strike-hit Bangladesh, mostly to India. The Ganges water treaty heads to its December 12 expiry with no talks scheduled, and Hasina plans to return to Dhaka."
+      },
+      {
+        "tag": "E5",
+        "host": "econiti.org",
+        "url": "https://www.econiti.org/daily-news/2026-12-15/2026-12-15-india-us-interim-trade-deal-17-percent-tariff",
+        "text": "On February 20, the US Supreme Court struck down the reciprocal tariffs on which that framework had been based, which sent talks back to their early stages. The Trump administration then opened Section 301 investigations into several trading partners, including one on excess manufacturing capacity. The US Trade Representative has proposed tariffs on 14 countries under that probe, including 25% on imports from India, with 17% if the two sides strike a trade pact."
+      },
+      {
+        "tag": "E6",
+        "host": "cnbctv18.com",
+        "url": "https://www.cnbctv18.com/economy/us-proposes-up-to-25pc-tariff-on-india-over-excess-capacity-17pc-if-trade-deal-reached-20041457.htm",
+        "text": "The USTR has proposed tariffs of up to 25% on Indian goods, after accounting for existing Section 301 duties, with exemptions for certain products. It has also proposed considering a lower tariff rate of 17% if India reaches a reciprocal trade agreement with the US that addresses the concerns raised in the investigation."
+      }
+    ]
+  }
+}
