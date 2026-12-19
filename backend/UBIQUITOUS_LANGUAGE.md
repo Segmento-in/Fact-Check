@@ -28,9 +28,17 @@ Status: **v3.4** (2026-12-17). Split from the single v1 file and rebuilt from th
 | **Search Anchor** | A short exact span of a saved Claim used in a Search Query; never an added fact or Evidence. | Added keyword, proof |
 | **Search Plan** | Up to two code-validated Search Queries proposed for one saved Claim; never a Claim rewrite or Evidence. | Research result, proof, Verdict |
 | **Candidate Page** | A page URL returned by a discovery provider and retained under the Trusted Source policy; not fetched or accepted as Evidence yet. | Evidence, proof, search snippet |
-| **Evidence** | A passage fetched from a real page of a Source, kept with its link, an explicit page date or null, and UTC fetch time. Never hand-written, seeded or recalled from an LLM's memory. | Proof (code and data), data, reference, snippet from memory |
+| **Evidence** | A Passage taken from a real web page, either a snippet the Search Provider returned or text our own page reader captured. It is kept with its link, its explicit page date or null, and its UTC retrieval time. It is never written by hand, never seeded, and never recalled from LLM memory. | Source (for the passage), proof |
+| **Search Provider** | The outside service that returns web results and short snippets for a Search Query. Tavily today. It can be replaced. | Search engine, API |
+| **Fallback Provider** | Google News RSS plus our own page reader, used only when the Search Provider returns too little or fails. | Backup search |
+| **Relevance Floor** | The lowest Search Provider score a result may have to be used. | Score cutoff, quality threshold |
+| **Social Skip** | Results from social-media hosts are not used and are counted. | Social filter, social ban |
+| **Copy Group** | Passages with identical text, a shared run of 100 or more characters, or the same page, merged so they count once. | Duplicate group |
 | **Stance** | How one piece of Evidence relates to a Claim: supports, opposes, supports only part, or says nothing. | Side, direction, refutes, neutral |
-| **Judge** | The Groq LLM step that gives a Stance and an exact quote for each passage. It never picks the Verdict. | LLM judge, verdict model, validator |
+| **Judge** | The LLM that gives each Passage one Stance and an exact quote, in one call per Claim. It never gives a Verdict. | Classifier, grader |
+| **Quote Check** | The one code check on a Judge answer: its quote must occur in its Passage. A Passage that fails is a Removed Passage. | Code Fence |
+| **Removed Passage** | A Passage whose Judge answer was missing, had an invalid Stance, a too-short quote, or a quote not found in the Passage. The User sees only a count. | Dropped result |
+| **Evidence Check** | One check of one saved Claim: web search, passage selection, one Judge call, and the Verdict rules. The result lives on screen only. | Automatic Check, Source Comparison, retrieval |
 | **Verdict** | The final label on a Claim, set by our code from the Stances. Four kinds: Supported, Refuted, Mixed, Not Enough Evidence. The User sees plain words, never these names. | Result, answer, fact-or-hype |
 | **Confidence** | How sure we are about a Verdict, shown in words only: Very sure, Fairly sure, Not very sure. | Accuracy, certainty, sureness, percent, Low/Medium/High, "highly sure" |
 | **Verification Report** | The result for one Content: its Claims, each with a Verdict, a Confidence and its proof. | Output, result page, analysis |
@@ -88,10 +96,9 @@ Status: **v3.4** (2026-12-17). Split from the single v1 file and rebuilt from th
 | **Query Planner** | The LLM step that proposes short Claim-text anchors for focused and broader searches; code checks grounding, retained roles and generic context, never truth or semantic entity identity. | Judge, autonomous researcher |
 | **Wikidata Helper** | Adds extra names and spellings to a Search Query. Adds nothing when unsure. Never Evidence. *(try and compare)* | Knowledge source |
 | **Lookalike Site** | A fake address that imitates a Source (for example `apnews.com.fake-site.com`). Thrown out. | Spoof, mirror |
-| **Copy Group** | The group of copies of one story. All copies share one id and count once. | Duplicate set, syndication |
 | **Independent Source** | A Source whose Evidence is not a copy of another's. Ten copies of one wire story count as one. | Separate site, different outlet |
 | **Passage** | A short stretch of page text that may become Evidence. Code keeps the best 2 or 3 per Claim, with link and date. Ranking compared against BM25. *(try and compare)* | Snippet |
-| **Evidence Record** | The saved Evidence: tag like [E1], passage, link, real link (copy tricks removed), Copy Group id, page date, fetch date, then Stance, exact quote and fence result. | Evidence row |
+| **Evidence Record** | One Passage kept as Evidence on the wire: tag, quote, Stance, link, host, site name, title, page date or null, retrieval time, provider, preferred flag, Copy Group id. | Evidence row |
 | **No Proof Found** | The case with no passage. The answer is Not Enough Evidence, and the Judge is skipped. | Empty result |
 
 ## Stage 4: Judging and the Code Fence

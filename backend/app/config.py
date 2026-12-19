@@ -83,6 +83,9 @@ class Settings(BaseSettings):
     GROQ_JUDGE_MODEL: str | None = None
     EVIDENCE_JUDGE_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0, le=30)
 
+    # Evidence Check search provider key (backend only).
+    TAVILY_API_KEY: SecretStr | None = Field(default=None, repr=False)
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

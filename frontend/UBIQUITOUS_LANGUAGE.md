@@ -1,6 +1,6 @@
 # Ubiquitous Language — Fact Checker (Frontend)
 
-Status: **v3.6** (2026-12-15). Split from the single v1 file. This file holds the **screens and what the User sees**. Pipeline terms live in the backend file.
+Status: **v3.7** (2026-12-17). Split from the single v1 file. This file holds the **screens and what the User sees**. Pipeline terms live in the backend file.
 
 - **Shared terms** (first section) are word-for-word identical in both files. Change one, change both.
 - Terms marked *(open)* are not decided yet.
@@ -13,7 +13,13 @@ Status: **v3.6** (2026-12-15). Split from the single v1 file. This file holds th
 | **Content** | Any text, post, article or link that enters the system to be checked, either submitted by a User or delivered by a Feed. | News, post, info, AI content |
 | **Content Kind** | What sort of Content the User says they are giving: Claim or text, Article link, Social post, or Headline. A hint that helps the pipeline. It never changes a Verdict, and the pipeline still checks the Content itself. | Tab, Mode, Tool, Type |
 | **Claim** | One single, checkable statement about the world, pulled out of Content. | Fact, news, statement, info |
-| **Claim Record** | A Claim with its original sentence, location, preceding context, Sensitive Domain tag and review flags; its ID is durable only when Claim storage is enabled and committed. | Claim row, claim object |
+| **Claim Record** | A saved Claim with its Source Sentence, its place and offsets in the Content, the sentence before it, its Sensitive Domain tag and its Search Queries. | Claim row, claim object |
+| **Source Sentence** | The exact ORIGINAL span of the Content that a Claim was taken from (not the model's string). Code finds it in the Content and keeps its start and end offsets. | Quote (for a Claim), Proposal Span |
+| **Source Sentence Check** | The one code check on a Claim: its Source Sentence must occur in the Content. A Claim that fails is a Removed Claim. | Claim Fence |
+| **Removed Claim** | A Claim the model returned that code dropped because its Source Sentence was not found, or it was a duplicate, or it went over the limit. The User sees only a count. | Rejected claim, failed claim, skipped claim |
+| **Skipped Statement** | An opinion, joke, plan or other statement the model marked as not checkable. The User sees only a count. | Removed Claim |
+| **Search Queries** | Up to three short keyword queries the model writes for one Claim in the same call that writes the Claim. They are search words only, never a Claim rewrite and never Evidence. | Keywords, Search Plan, Search Anchors, phrases |
+| **Article Cap** | The longest Article Text the Claim step accepts. | Text limit |
 | **Content ID** | The durable identifier of one saved Content and its extracted Claim Records; never a Verification Report ID. | Report ID, article ID |
 | **Source** | A site on the Trusted Source List that can give Evidence. | Blogs, news, website |
 | **Trusted Source List** | The reviewed list of 13 Sources eligible to supply Evidence; membership alone does not establish truth or independence. | Whitelist, allowlist, source pool |
@@ -21,9 +27,17 @@ Status: **v3.6** (2026-12-15). Split from the single v1 file. This file holds th
 | **Search Anchor** | A short exact span of a saved Claim used in a Search Query; never an added fact or Evidence. | Added keyword, proof |
 | **Search Plan** | Up to two code-validated Search Queries proposed for one saved Claim; never a Claim rewrite or Evidence. | Research result, proof, Verdict |
 | **Candidate Page** | A page URL returned by a discovery provider and retained under the Trusted Source policy; not fetched or accepted as Evidence yet. | Evidence, proof, search snippet |
-| **Evidence** | A passage fetched from a real page of a Source, kept with its link, an explicit page date or null, and UTC fetch time. Never hand-written, seeded or recalled from an LLM's memory. | Proof (code and data), data, reference, snippet from memory |
+| **Evidence** | A Passage taken from a real web page, either a snippet the Search Provider returned or text our own page reader captured. It is kept with its link, its explicit page date or null, and its UTC retrieval time. It is never written by hand, never seeded, and never recalled from LLM memory. | Source (for the passage), proof |
+| **Search Provider** | The outside service that returns web results and short snippets for a Search Query. Tavily today. It can be replaced. | Search engine, API |
+| **Fallback Provider** | Google News RSS plus our own page reader, used only when the Search Provider returns too little or fails. | Backup search |
+| **Relevance Floor** | The lowest Search Provider score a result may have to be used. | Score cutoff, quality threshold |
+| **Social Skip** | Results from social-media hosts are not used and are counted. | Social filter, social ban |
+| **Copy Group** | Passages with identical text, a shared run of 100 or more characters, or the same page, merged so they count once. | Duplicate group |
 | **Stance** | How one piece of Evidence relates to a Claim: supports, opposes, supports only part, or says nothing. | Side, direction, refutes, neutral |
-| **Judge** | The Groq LLM step that gives a Stance and an exact quote for each passage. It never picks the Verdict. | LLM judge, verdict model, validator |
+| **Judge** | The LLM that gives each Passage one Stance and an exact quote, in one call per Claim. It never gives a Verdict. | Classifier, grader |
+| **Quote Check** | The one code check on a Judge answer: its quote must occur in its Passage. A Passage that fails is a Removed Passage. | Code Fence |
+| **Removed Passage** | A Passage whose Judge answer was missing, had an invalid Stance, a too-short quote, or a quote not found in the Passage. The User sees only a count. | Dropped result |
+| **Evidence Check** | One check of one saved Claim: web search, passage selection, one Judge call, and the Verdict rules. The result lives on screen only. | Automatic Check, Source Comparison, retrieval |
 | **Verdict** | The final label on a Claim, set by our code from the Stances. Four kinds: Supported, Refuted, Mixed, Not Enough Evidence. The User sees plain words, never these names. | Result, answer, fact-or-hype |
 | **Confidence** | How sure we are about a Verdict, shown in words only: Very sure, Fairly sure, Not very sure. | Accuracy, certainty, sureness, percent, Low/Medium/High, "highly sure" |
 | **Verification Report** | The result for one Content: its Claims, each with a Verdict, a Confidence and its proof. | Output, result page, analysis |
@@ -66,14 +80,15 @@ Status: **v3.6** (2026-12-15). Split from the single v1 file. This file holds th
 | **Count Tiles** | The top row of the Report Dashboard: the number of Claims per Verdict, plus skipped. | Stats, metrics, KPIs |
 | **Claim List** | The left column: one row per Claim with its Verdict Chip. | Claims table, fact check points |
 | **Selected Claim** | The Claim open in the centre column, with its Verdict Chip, Confidence Line and Proof Cards. | Active claim |
-| **Verdict Chip** | A small label showing one Verdict as an icon plus words. Never colour alone. | Badge, tag, status pill |
-| **Confidence Line** | The words Very sure / Fairly sure / Not very sure shown beside a Verdict Chip. | Confidence bar, sureness tag, percent |
-| **Proof Card** | One piece of Evidence on screen: exact quote, link, page date, Stance. | Evidence card, source card, snippet |
-| **Proof Groups** | The two groups of Proof Cards: Supports (supports and supports only part) and Challenges (opposes). Says nothing is a count only. | Pros and cons, credibility factors |
+| **Verdict Chip** | A small label showing one Verdict as an icon plus words, shown on the Report Dashboard and the live Check Page under the picked Claim. Never colour alone. | Badge, tag, status pill |
+| **Confidence Line** | The words Very sure / Fairly sure / Not very sure shown beside a Verdict Chip on the Report Dashboard and the live Check Page. | Confidence bar, sureness tag, percent |
+| **Proof Card** | One Passage on screen: site name, exact quote, link, page date or missing-date label, retrieval date, and its Stance sentence. | Evidence card, source card, snippet |
+| **Proof Groups** | The two groups of Proof Cards: Supports (supports and supports only part) and Challenges (opposes). Says-nothing Passages are only a count. | Pros and cons, credibility factors |
 | **Next Steps** | The "what to do next" text in a Report. | Recommendation |
 | **How We Checked** | One line saying how the check was done. | Methodology, analysis |
 | **Checked by a Person** | A label shown after an Editor confirms or changes a Claim. | Verified by human, moderated |
 | **Skipped Claims** | Opinions, jokes and plans the filter dropped, shown only as a count. | Ignored, filtered out |
+| **Removed Count** | The plain line that says how many Claims, Passages, or social-media posts were removed or skipped. | Error count |
 
 ## Screen states
 
@@ -157,8 +172,12 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 - **Feed vs Live Feed Page**: **Feed** is the stream (backend). **Live Feed Page** is the screen.
 - **Judge**: in v1 this meant Claude's role. Now **Judge** is the Groq LLM step. Claude's role is **Captain**.
 - **Verdict on a Feed Card**: decided 2026-11-20. A Verdict belongs to a Claim, so a Feed Card shows a **Claim Tally**.
-- **Claim Record** and **Content ID** are shared terms above. **Evidence Record / Copy Group** remain defined in the backend UL; the live passage view is connected, while judging and real reports remain pending.
-- **Icon library** *(open, default lucide-react per the PRD)*: one family only.
+- **Claim Record** and **Content ID** are shared terms above. **Evidence Record / Copy Group** remain defined in the backend UL; the live passage view and per-quote **Source Comparison** are connected, while full **Verification Reports** (**Verdicts**, **Confidence** and live `/report/[id]`) remain pending.
+- **Icon library** *(decided: `lucide-react`)*: one family only.
+- **Publisher Card** *(retired)*: replaced by **Proof Card** inside **Proof Groups** (`Supports` and `Challenges`) with `site_name`.
+- **Comparison Label** *(retired)*: replaced by the **Proof Card** Stance sentence alongside the **Verdict Chip** and **Confidence Line**.
+- **Focused Results View** *(retired)*: replaced by the live **Evidence Check** result view under the selected **Claim**.
+- **Advanced Options** *(retired)*: provider and query-strategy selector removed from the live **Check Page**.
 
 ## Live Feed quantity
 
@@ -287,23 +306,9 @@ account quota. User-approved waits are 180 seconds for model work and 280 second
 in the browser. The four-call/token ceiling, Claim Fence, exact source context,
 provenance, review flags and all-or-nothing save/replay keep their meanings.
 
-## Focused source comparison - 2026-12-12
+## Focused source comparison - 2026-12-12 (superseded in T5)
 
-The live Check Page selects one saved Claim and focuses the view on its exact
-text and Publisher cards. Change claim returns to the saved list; Back to sources
-preserves the current comparison without a new request. Choosing another Claim
-clears previous passages, labels and acknowledgement. Context and acquisition
-details remain expandable. Source finding and explicit one-page comparison are
-separate actions. Each accepted fresh quote has its own plain-language Stance,
-never a Publisher/Claim Verdict or Confidence. Review-required Claims remain
-blocked from comparison after discovery acknowledgement. Sample reports stay
-separate. Current 180/280-second Claim pacing and retry identity are unchanged.
-
-| Screen term | Meaning |
-| --- | --- |
-| **Focused results view** | One selected Claim above its source cards, with a Change claim control and no final Claim Verdict. |
-| **Publisher card** | A group of captured page quotes under their actual Publisher, with a separate comparison label per quote. |
-| **Comparison label** | The everyday wording of one validated quote's Stance, not a truth stamp for the Claim or Publisher. |
+Historical note: **Focused results view**, **Publisher card**, and **Comparison label** from this 2026-12-12 slice were retired in T5 and replaced by the live **Evidence Check** result view (**Verdict Chip**, **Confidence Line**, **Proof Groups**, and **Proof Cards**). **Advanced Options** was also retired.
 
 
 ## Automatic selected-Claim checking - 2026-12-12
@@ -328,3 +333,12 @@ do not block. No whole-Claim Verdict, Confidence, report or new persistence.
 ## Live Check Page look - 2026-12-15
 
 In live mode, the Check Page top block matches the Sample-mode Check Page layout: it shows the Content Kind Selector with Article link open and three Locked Kinds, the "I wrote this" Switch shown as locked, and the Mesh covering the top band only. There is no behaviour change, and Sample mode remains unchanged.
+
+
+## Live evidence defaults, 13-Source cards and unreadable-page handling - 2026-12-16
+
+- In live mode on the Check Page, **Automatic Check** defaults to `Google News (experimental)` (`google_news`) and `Short AI query` (`llm`) under Advanced options, keeping `NewsAPI`, `NewsData`, `Wikipedia (background discovery)` and `Exact keyword query` selectable for subsequent checks.
+- **Publisher cards** map all 13 Trusted Sources to plain Publisher names (`bbc.com` and `bbc.co.uk` as `BBC`, and `thehindu.com` as `The Hindu`, alongside the earlier 10 Sources), keeping the domain subtitle and source link (`rel="noopener noreferrer"`, `referrerPolicy="no-referrer"`).
+- When backend retrieval reaches only unreadable pages and returns `status: "ok"` with `outcome: "no_usable_passages"`, the Check Page displays **No usable evidence found** (`"We could not find usable quotes for this claim in this search. No label was generated."`) along with **Pages that could not be used**, without calling the Claim false or generating a Verdict.
+- Consistent with the narrowed backend review rules, `unsupported_normalisation` remains note-only (`needs_review=false` skips Discovery Acknowledgement and proceeds to Source Comparison), while blocking review reasons (including the narrowed `unresolved_reference` rule) continue to require Discovery Acknowledgement for search and keep Source Comparison blocked (`Waiting for claim review`).
+- All Groq and search-provider credentials remain backend-only; backend key splitting (`GROQ_EVIDENCE_API_KEY` vs `GROQ_API_KEY`) adds no frontend environment variables.

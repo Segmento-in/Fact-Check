@@ -12,6 +12,7 @@ def no_live_claim_storage(monkeypatch):
     monkeypatch.setenv("EVIDENCE_CAPTURE_ENABLED", "false")
     monkeypatch.setenv("EVIDENCE_JUDGE_ENABLED", "false")
     monkeypatch.setenv("GROQ_EVIDENCE_API_KEY", "")
+    monkeypatch.setenv("TAVILY_API_KEY", "")
     monkeypatch.setenv("APPWRITE_API_KEY", "")
 
 

@@ -13,6 +13,7 @@ from app.evidence_search import router as evidence_search_router
 from app.evidence_capture import router as evidence_capture_router
 from app.evidence_retrieval import router as evidence_retrieval_router
 from app.evidence_classification import router as evidence_classification_router
+from app.evidence_check import router as evidence_check_router
 from app.extraction.article_text import ArticleTextExtractor
 from app.feeds.hackernews import HackerNewsFeed
 from app.ingestion.service import IngestionService
@@ -41,6 +42,7 @@ app.include_router(evidence_search_router)
 app.include_router(evidence_capture_router)
 app.include_router(evidence_retrieval_router)
 app.include_router(evidence_classification_router)
+app.include_router(evidence_check_router)
 
 # CORS middleware
 app.add_middleware(

@@ -123,12 +123,22 @@ async def test_provider_error_body_is_could_not_finish_not_successful_empty_sear
 
 @pytest.mark.asyncio
 async def test_ambiguous_claim_stays_flagged_and_does_not_spend_search_quota(discovery):
-    data = seed_v2_claim(discovery["database"], "It has 20 labs.")
+    text = "Delhi is in India. It has 20 labs."
+    data = seed_v2_claim(discovery["database"], text, claims=[{
+        "claim_text": "It has 20 labs.", "original_sentence": "It has 20 labs.",
+        "place_in_content": 1, "previous_sentence": "Delhi is in India.",
+        "start": 19, "end": 34, "sentence_start": 19, "sentence_end": 34,
+        "sensitive_domain": None, "needs_review": True,
+        "review_reasons": ["unresolved_reference"],
+        "proposal_spans": [{"quote": "It has 20 labs.", "start": 19, "end": 34,
+                            "kind": "claim", "sensitive_domain": None}],
+    }])
     claim = data["claims"][0]
     response = await search({"content_id": data["content_id"], "claim_id": claim["id"], "provider": "newsapi"})
     assert response.status_code == 409
     assert response.json()["reason"] == "claim_needs_review"
     assert response.json()["claim"] == claim
+    assert response.json()["claim"]["previous_sentence"] == "Delhi is in India."
     assert discovery["calls"] == []
 
 

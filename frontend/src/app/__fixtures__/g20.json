@@ -1,0 +1,63 @@
+{
+  "status": "ok",
+  "reason": null,
+  "schema_version": 3,
+  "message": "Claims extracted. They have not been fact-checked.",
+  "content_id": "5f00461e662a479aa97a5c48b889dd45",
+  "text": "Leaders gathered in Johannesburg for the G20 summit on Saturday. The final declaration called for debt relief for developing nations. Critics argued the summit achieved too little.",
+  "model_name": "openai/gpt-oss-120b",
+  "claims": [
+    {
+      "id": "11111111111111111111111111111111",
+      "claim_text": "Leaders gathered in Johannesburg for the G20 summit on Saturday.",
+      "original_sentence": "Leaders gathered in Johannesburg for the G20 summit on Saturday.",
+      "place_in_content": 0,
+      "previous_sentence": null,
+      "start": 0,
+      "end": 64,
+      "sentence_start": 0,
+      "sentence_end": 64,
+      "sensitive_domain": null,
+      "search_queries": [
+        "G20 summit Johannesburg leaders Saturday",
+        "Johannesburg G20 leaders meeting",
+        "G20 summit Johannesburg schedule attendance"
+      ]
+    },
+    {
+      "id": "22222222222222222222222222222222",
+      "claim_text": "The G20 final declaration called for debt relief for developing nations.",
+      "original_sentence": "The final declaration called for debt relief for developing nations.",
+      "place_in_content": 1,
+      "previous_sentence": "Leaders gathered in Johannesburg for the G20 summit on Saturday.",
+      "start": 65,
+      "end": 133,
+      "sentence_start": 65,
+      "sentence_end": 133,
+      "sensitive_domain": "money",
+      "search_queries": [
+        "G20 final declaration debt relief developing nations",
+        "Johannesburg G20 statement sovereign debt relief",
+        "G20 declaration developing countries debt disputes"
+      ]
+    }
+  ],
+  "skipped_statements": [
+    {
+      "original_sentence": "Critics argued the summit achieved too little.",
+      "place_in_content": 2,
+      "previous_sentence": "The final declaration called for debt relief for developing nations.",
+      "start": 134,
+      "end": 180,
+      "sentence_start": 134,
+      "sentence_end": 180,
+      "text": "Critics argued the summit achieved too little.",
+      "reason": "opinion"
+    }
+  ],
+  "removed_claims_count": 1,
+  "removed_claims_by_reason": {
+    "source_sentence_not_found": 1
+  }
+}
+
