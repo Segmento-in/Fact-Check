@@ -1,6 +1,6 @@
 """Local/dev capture of actual approved publisher page text, without judgment."""
 from datetime import datetime, timezone
-from functools import lru_cache
+import threading
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
@@ -67,20 +67,56 @@ def validate_fallback_capture_url(value):
     return url
 
 
-@lru_cache(maxsize=1)
+_capture_lock = threading.Lock()
+_capture_services: dict[str, ContentExtractionService] = {}
+
+
+def _clear_capture_services() -> None:
+    with _capture_lock:
+        _capture_services.clear()
+
+
+def _clear_fallback_capture_service() -> None:
+    with _capture_lock:
+        _capture_services.pop("fallback", None)
+
+
 def get_capture_service():
-    config = Settings()
-    return ContentExtractionService(config, SafeFetcher(config, url_validator=validate_capture_url), include_metadata=True)
+    with _capture_lock:
+        service = _capture_services.get("capture")
+        if service is None:
+            config = Settings()
+            service = ContentExtractionService(
+                config, SafeFetcher(config, url_validator=validate_capture_url), include_metadata=True
+            )
+            _capture_services["capture"] = service
+        return service
 
 
-@lru_cache(maxsize=1)
+get_capture_service.cache_clear = _clear_capture_services
+
+
 def get_fallback_capture_service():
-    config = Settings()
-    return ContentExtractionService(
-        config,
-        SafeFetcher(config, client_factory=lambda **kw: httpx.AsyncClient(**kw), url_validator=validate_fallback_capture_url),
-        include_metadata=True,
-    )
+    capture_service = get_capture_service()
+    with _capture_lock:
+        service = _capture_services.get("fallback")
+        if service is None:
+            config = Settings()
+            service = ContentExtractionService(
+                config,
+                SafeFetcher(
+                    config,
+                    client_factory=lambda **kw: httpx.AsyncClient(**kw),
+                    url_validator=validate_fallback_capture_url,
+                ),
+                include_metadata=True,
+            )
+            service._slots = capture_service._slots
+            _capture_services["fallback"] = service
+        return service
+
+
+get_fallback_capture_service.cache_clear = _clear_fallback_capture_service
 
 
 async def captured_page(url, service, *, canonical_validator=None):

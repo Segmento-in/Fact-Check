@@ -13,6 +13,7 @@ from app.claim_extraction import StrictModel, unique_object
 from app.trusted_sources import (
     PUBLIC_HTTPS_MAX_URL_CHARS,
     candidate_url,
+    extract_host,
     is_fetch_blocked_host,
     is_public_hostname,
     is_social_host,
@@ -170,10 +171,6 @@ async def google_candidates(client, query, config, query_index=0, *, public_fall
         stats["social_skipped"] = 0
     candidates, pending, seen = {}, [], set()
 
-    def _norm_host(url_str: str) -> str:
-        host = (urlsplit(url_str).hostname or "").lower().rstrip(".")
-        return host[4:] if host.startswith("www.") else host
-
     def retain(value, title, discovery_url=None):
         if public_fallback:
             checked_url = public_https_url(value)
@@ -184,7 +181,7 @@ async def google_candidates(client, query, config, query_index=0, *, public_fall
             if raw_host == "news.google.com" or is_fetch_blocked_host(raw_host):
                 stats["filtered_urls"] += 1
                 return
-            domain = _norm_host(checked_url)
+            domain = extract_host(checked_url)
             if is_social_host(domain):
                 stats["social_skipped"] += 1
                 return

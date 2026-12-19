@@ -96,6 +96,11 @@ PUBLIC_HTTPS_MAX_URL_CHARS = 2_000
 _PUBLIC_HOST_RE = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 
 
+def extract_host(canon_url: str) -> str:
+    host = (urlsplit(canon_url).hostname or "").lower().rstrip(".")
+    return host[4:] if host.startswith("www.") else host
+
+
 def host_matches_domain(host: str, domain: str) -> bool:
     return host == domain or host.endswith("." + domain)
 

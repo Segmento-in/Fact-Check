@@ -378,7 +378,7 @@ def _strip_surrounding_quotes(value: str) -> str:
 
 
 def _fallback_query(claim_text: str) -> str:
-    normalized = re.sub(r"\s+", " ", claim_text).strip()
+    normalized = fold_text(claim_text).strip()
     if len(normalized) <= MAX_QUERY_CHARS:
         return normalized
     cut = normalized[:MAX_QUERY_CHARS]
@@ -396,8 +396,8 @@ def clean_search_queries(raw_queries: list[str], claim_text: str, article_years:
             " " if c in "\t\n\r\x0b\x0c" else ("" if unicodedata.category(c)[0] == "C" else c)
             for c in raw
         )
-        text = _strip_surrounding_quotes(re.sub(r"\s+", " ", no_ctrl).strip())
-        text = re.sub(r"\s+", " ", text).strip()
+        text = _strip_surrounding_quotes(fold_text(no_ctrl).strip())
+        text = fold_text(text).strip()
         if not MIN_QUERY_CHARS <= len(text) <= MAX_QUERY_CHARS:
             continue
         if not year_tokens(text) <= article_years:
@@ -428,7 +428,9 @@ def _validate_reply_item(raw_item: Any) -> tuple[dict | None, str | None]:
     if kind in NON_CLAIM_KINDS:
         return {"kind": kind, "source_sentence": source_sentence}, None
     claim_text = raw_item.get("claim_text")
-    if not isinstance(claim_text, str) or not claim_text.strip() or len(claim_text) > MAX_CLAIM_TEXT_CHARS:
+    # ponytail: limit: normalises only AM-3 fold characters (U+2010/U+2011 dashes and Zs/ASCII whitespace runs) on claim_text and queries; trigger: expand if live extractions leak en-dashes, em-dashes, or smart quotes into saved claims or queries.
+    folded_claim_text = fold_text(claim_text).strip() if isinstance(claim_text, str) else ""
+    if not folded_claim_text or len(claim_text) > MAX_CLAIM_TEXT_CHARS:
         return None, "invalid_item"
     raw_queries = raw_item.get("search_queries")
     # ponytail: accept 1 to 20 raw queries so C-4 can truncate >3 to 3 per C11; revisit if strict 3-item schema rejects extra queries.
@@ -440,7 +442,7 @@ def _validate_reply_item(raw_item: Any) -> tuple[dict | None, str | None]:
     return {
         "kind": "claim",
         "source_sentence": source_sentence,
-        "claim_text": claim_text.strip(),
+        "claim_text": folded_claim_text,
         "sensitive_domain": domain,
         "search_queries": raw_queries,
     }, None

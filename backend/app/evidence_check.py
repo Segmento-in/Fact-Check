@@ -36,6 +36,7 @@ from app.extraction.safe_fetcher import validate_article_url
 from app.trusted_sources import (
     SOCIAL_HOSTS,
     TRUSTED_SOURCES,
+    extract_host,
     host_matches_domain,
     is_social_host,
     public_https_url,
@@ -299,7 +300,7 @@ async def run_google_fallback(
     article_text: str,
     origin_url: str | None,
     capture_service: ContentExtractionService,
-) -> tuple[list[dict], int, int, str | None]:
+) -> tuple[list[dict], int, int, str | None, int]:
     extra_passages: list[dict] = []
     social_skipped = 0
     origin_excluded = 0
@@ -332,7 +333,7 @@ async def run_google_fallback(
                     "Evidence fallback finished (searches=%d, wrappers=%d, captures=0, passages=0, issue=none)",
                     searches_run, wrappers_resolved,
                 )
-                return [], social_skipped, 0, None
+                return [], social_skipped, 0, None, searches_run
 
             origin_canon = canonical_url(origin_url) if origin_url else None
             norm_article = normalised_text(article_text)
@@ -381,17 +382,17 @@ async def run_google_fallback(
                 "Evidence fallback finished (searches=%d, wrappers=%d, captures=%d, passages=%d, issue=none)",
                 searches_run, wrappers_resolved, attempts, len(extra_passages),
             )
-            return extra_passages, social_skipped, origin_excluded, None
+            return extra_passages, social_skipped, origin_excluded, None, searches_run
     except TimeoutError:
         logger.warning("Evidence fallback stopped (issue=timeout)")
-        return [], 0, 0, "timeout"
+        return [], 0, 0, "timeout", searches_run
     except GoogleDiscoveryError as error:
         fallback_issue = "provider_challenged" if error.reason == "provider_challenged" else "failed"
         logger.warning("Evidence fallback stopped (issue=%s)", fallback_issue)
-        return [], 0, 0, fallback_issue
+        return [], 0, 0, fallback_issue, searches_run
     except Exception:
         logger.warning("Evidence fallback stopped (issue=failed)")
-        return [], 0, 0, "failed"
+        return [], 0, 0, "failed", searches_run
 
 
 def parse_published_date(value: Any) -> str | None:
@@ -562,11 +563,6 @@ def canonical_url(url: str) -> str:
             kept.append(item)
         query = "&".join(kept)
     return urlunsplit((scheme, netloc, path, query, ""))
-
-
-def extract_host(canon_url: str) -> str:
-    host = (urlsplit(canon_url).hostname or "").lower().rstrip(".")
-    return host[4:] if host.startswith("www.") else host
 
 
 def is_preferred_host(host: str) -> bool:
@@ -1099,7 +1095,7 @@ async def check_evidence(
                     fallback_issue = "capture_disabled"
                 else:
                     fallback_used = True
-                    extra_passages, fb_social, fb_origin, fallback_issue = await run_google_fallback(
+                    extra_passages, fb_social, fb_origin, fallback_issue, fb_searches_run = await run_google_fallback(
                         config,
                         claim,
                         queries,
@@ -1107,6 +1103,7 @@ async def check_evidence(
                         origin_url=body.origin_url,
                         capture_service=capture_service,
                     )
+                    queries_run += fb_searches_run
                     if extra_passages or fb_social or fb_origin:
                         selected, clean_notes = clean_and_select_passages(
                             raw_results,

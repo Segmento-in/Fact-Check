@@ -694,7 +694,7 @@ async def test_t1_c7_c9_retry_addendum_and_invalid_reply_recovery(groq):
 @pytest.mark.asyncio
 async def test_t1_cl1_cl2_cl4_real_spike_fold_and_unknown_domain(groq):
     from pathlib import Path
-    raw_dir = Path(__file__).resolve().parents[1] / "_diag" / "spike_S0" / "raw"
+    raw_dir = Path(__file__).resolve().parent / "fixtures"
     inputs = json.loads((raw_dir / "s0b_step_c_inputs.json").read_text(encoding="utf-8"))
     feed_input = next(row for row in inputs if row["slot"] == "call_3_feed")["text"]
     feed_reply = json.loads((raw_dir / "s0c_call_3_feed.json").read_text(encoding="utf-8"))
@@ -773,3 +773,106 @@ async def test_t1_cl7_token_headroom_estimate_is_capped_at_token_limit(groq):
 
     assert response.status_code == 200
     assert len(requests) == 2
+
+
+@pytest.mark.asyncio
+async def test_t4b_c30_fold_normalizes_claim_text_and_queries_before_dedupe_and_replay_unchanged(groq, monkeypatch):
+    from uuid import uuid4
+    from test_claim_storage import AppwriteHTTP, post
+
+    article = "An equal\u2011weighted basket rose $30\u202fbillion in 2026."
+    replies, _ = groq
+    replies.append(proposals(
+        {
+            "kind": "claim",
+            "source_sentence": article,
+            "claim_text": "  An\u00a0equal\u2011weighted   basket rose $30\u202fbillion in 2026.  ",
+            "sensitive_domain": "money",
+            "search_queries": [
+                "  equal\u2011weighted   basket $30\u202fbillion  ",
+                "second\u2010query\u00a0with   spaces",
+            ],
+        },
+        {
+            "kind": "claim",
+            "source_sentence": article,
+            "claim_text": "An equal-weighted basket rose $30 billion in 2026.",
+            "sensitive_domain": "money",
+            "search_queries": ["duplicate claim query"],
+        },
+    ))
+
+    res = await post_text(article)
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data["claims"]) == 1
+    assert data["removed_claims_count"] == 1
+    assert data["removed_claims_by_reason"] == {"duplicate": 1}
+    claim = data["claims"][0]
+    assert claim["claim_text"] == "An equal-weighted basket rose $30 billion in 2026."
+    assert claim["search_queries"] == [
+        "equal-weighted basket $30 billion",
+        "second-query with spaces",
+    ]
+    # Source Sentence and offsets stay untouched
+    assert claim["original_sentence"] == article
+    assert article[claim["start"]:claim["end"]] == article
+
+    # Replay returns saved Claims unchanged (un-folded legacy v3 claim_text stays as saved)
+    for name, value in {
+        "CLAIM_STORAGE_ENABLED": "true",
+        "APPWRITE_ENDPOINT": "https://test.cloud.appwrite.io/v1",
+        "APPWRITE_PROJECT_ID": "offline-project",
+        "APPWRITE_DATABASE_ID": "offline-db",
+        "APPWRITE_API_KEY": "offline-storage-key",
+    }.items():
+        monkeypatch.setenv(name, value)
+    db = AppwriteHTTP()
+    transport = httpx.MockTransport(db.handle)
+    real_client = httpx.AsyncClient
+
+    def client(*args, **kwargs):
+        kwargs.setdefault("transport", transport)
+        return real_client(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", client)
+    key = str(uuid4())
+    from uuid import UUID, uuid5
+    content_id = UUID(key).hex
+    claim_id = uuid5(UUID(hex=content_id), "0").hex
+    legacy_v3_claim = {
+        "id": claim_id,
+        "claim_text": "An equal\u2011weighted basket rose $30\u202fbillion in 2026.",
+        "original_sentence": article,
+        "place_in_content": 0,
+        "previous_sentence": None,
+        "start": 0,
+        "end": len(article),
+        "sentence_start": 0,
+        "sentence_end": len(article),
+        "sensitive_domain": "money",
+        "search_queries": ["equal\u2011weighted basket $30\u202fbillion"],
+    }
+    metadata = {
+        "status": "ok",
+        "reason": None,
+        "schema_version": 3,
+        "message": "Claims extracted. They have not been fact-checked.",
+        "content_id": content_id,
+        "skipped_statements": [],
+        "removed_claims_count": 0,
+        "removed_claims_by_reason": {},
+    }
+    db.rows["fact_checker_content", content_id] = {
+        "$id": content_id, "$permissions": [], "text": article,
+        "result_json": json.dumps(metadata), "claim_count": 1,
+        "model_name": "legacy-v3", "schema_version": 3,
+    }
+    db.rows["fact_checker_claims", claim_id] = {
+        "$id": claim_id, "$permissions": [], "content_id": content_id,
+        "position": 0, "record_json": json.dumps(legacy_v3_claim),
+    }
+    replay_res = await post(article, key)
+    assert replay_res.status_code == 200
+    assert replay_res.json()["claims"] == [legacy_v3_claim]
+    assert db.groq_calls == 0
