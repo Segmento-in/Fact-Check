@@ -464,7 +464,7 @@ async def test_e29_published_date_parsing_rfc2822_iso_and_invalid():
 async def test_real_spike_tavily_fixture_parses_with_zero_skipped(check_http):
     from app.evidence_check import parse_tavily_results
 
-    spike_path = Path(__file__).resolve().parents[1] / "_diag" / "spike_S0" / "raw" / "s0d_tavily_V-D.json"
+    spike_path = Path(__file__).resolve().parent / "fixtures" / "s0d_tavily_V-D.json"
     spike_data = json.loads(spike_path.read_text(encoding="utf-8"))
     first_body = spike_data["searches"]["article_1_c1"][0]["body"]
     parsed, skipped = parse_tavily_results(first_body, "2026-12-18T08:11:50Z")
@@ -726,36 +726,6 @@ async def test_e4_e24_copy_lcs_merges_100_char_run_and_keeps_99_char_run():
     assert notes_chain["duplicates_merged"] == 1
 
 
-@pytest.mark.asyncio
-async def test_e10_fallback_stub_called_only_below_3_passages(check_http, monkeypatch):
-    import app.evidence_check as ec
-
-    stub_calls = []
-    monkeypatch.setattr(ec, "fallback_stub", lambda q: stub_calls.append(q) or [])
-    content_id, claim = await create_v3_claim(check_http)
-
-    two_results = [
-        _make_result("https://apnews.com/1", "First usable passage about Delhi laboratories opening in May 2026.", score=0.8),
-        _make_result("https://bbc.com/2", "Second usable passage about Delhi laboratories opening in May 2026.", score=0.7),
-    ]
-    check_http["tavily_reply"] = lambda req: tavily_ok(two_results if json.loads(req.content)["query"] == claim["search_queries"][0] else [])
-    res_two = await post_check({"content_id": content_id, "claim_id": claim["id"]})
-    assert res_two.status_code == 200
-    assert len(stub_calls) == 1
-    assert res_two.json()["search_notes"]["fallback_used"] is False
-    assert res_two.json()["search_notes"]["fallback_issue"] is None
-
-    stub_calls.clear()
-    three_results = two_results + [
-        _make_result("https://thehindu.com/3", "Third usable passage about Delhi laboratories opening in May 2026.", score=0.6),
-    ]
-    check_http["tavily_reply"] = lambda req: tavily_ok(three_results if json.loads(req.content)["query"] == claim["search_queries"][0] else [])
-    res_three = await post_check({"content_id": content_id, "claim_id": claim["id"]})
-    assert res_three.status_code == 200
-    assert stub_calls == []
-    assert check_http["google_calls"] == []
-
-
 def test_e31_copy_detection_and_clean_select_gate_under_1s():
     import statistics
     import time
@@ -781,7 +751,7 @@ def test_e31_copy_detection_and_clean_select_gate_under_1s():
         split_tavily_chunks,
     )
 
-    spike_path = Path(__file__).resolve().parents[1] / "_diag" / "spike_S0" / "raw" / "s0d_tavily_V-D.json"
+    spike_path = Path(__file__).resolve().parent / "fixtures" / "s0d_tavily_V-D.json"
     spike_data = json.loads(spike_path.read_text(encoding="utf-8"))
     timings = []
     skipped_details = []
@@ -929,7 +899,7 @@ def test_c28_matches_difflib_reference_on_all_20_spike_claims():
         RELEVANCE_FLOOR,
     )
 
-    spike_path = Path(__file__).resolve().parents[1] / "_diag" / "spike_S0" / "raw" / "s0d_tavily_V-D.json"
+    spike_path = Path(__file__).resolve().parent / "fixtures" / "s0d_tavily_V-D.json"
     spike_data = json.loads(spike_path.read_text(encoding="utf-8"))
     pairs_compared = 0
     differences = 0
@@ -1412,32 +1382,8 @@ async def test_e20_injection_text_stays_inside_json_user_message_only(check_http
 
 
 @pytest.mark.asyncio
-async def test_e11_empty_tavily_and_stub_returns_no_usable_evidence_without_judge(check_http):
-    content_id, claim = await create_v3_claim(check_http)
-    check_http["tavily_reply"] = lambda _req: tavily_ok([])
-    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
-    assert res.status_code == 200
-    data = res.json()
-    assert data["outcome"] == "no_usable_evidence"
-    assert data["verdict"] == "not_enough_evidence"
-    assert data["confidence"] == "not_very_sure"
-    assert data["proofs"] == []
-    assert data["passages_removed"] == 0
-    assert data["counts"] == {
-        "supports": 0,
-        "supports_only_part": 0,
-        "opposes": 0,
-        "says_nothing": 0,
-        "sites": {"supports": 0, "supports_only_part": 0, "opposes": 0},
-    }
-    assert data["search_notes"]["fallback_used"] is False
-    assert data["search_notes"]["fallback_issue"] is None
-    assert check_http["judge_calls"] == []
-
-
-@pytest.mark.asyncio
 async def test_real_spike_judge_fixture_article_2_c9(check_http):
-    g3_path = Path(__file__).resolve().parents[1] / "_diag" / "spike_S0" / "raw" / "s0d_g3_raw.json"
+    g3_path = Path(__file__).resolve().parent / "fixtures" / "s0d_g3_raw.json"
     g3_data = json.loads(g3_path.read_text(encoding="utf-8"))
     case = next(item for item in g3_data["results"] if item["claim_id"] == "article_2_c9")
     content_id, claim = await create_v3_claim(check_http, text=case["claim_text"])

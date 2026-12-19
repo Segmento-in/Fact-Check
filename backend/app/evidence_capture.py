@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
+import httpx
 from pydantic import BaseModel
 
 from app.claim_extraction import is_local_request
@@ -14,6 +15,7 @@ from app.config import Settings
 from app.content_extraction import ContentExtractionRequest, ContentExtractionService, HTTP_STATUSES
 from app.evidence_search import candidate_url
 from app.extraction.safe_fetcher import SafeFetcher, validate_article_url
+from app.trusted_sources import public_https_url
 
 
 class CaptureResponse(BaseModel):
@@ -58,22 +60,41 @@ def validate_capture_url(value):
     return url
 
 
+def validate_fallback_capture_url(value):
+    url = validate_article_url(value)
+    if public_https_url(str(url)) is None:
+        raise ValueError("Only public HTTPS article URLs are eligible")
+    return url
+
+
 @lru_cache(maxsize=1)
 def get_capture_service():
     config = Settings()
     return ContentExtractionService(config, SafeFetcher(config, url_validator=validate_capture_url), include_metadata=True)
 
 
-async def captured_page(url, service):
+@lru_cache(maxsize=1)
+def get_fallback_capture_service():
+    config = Settings()
+    return ContentExtractionService(
+        config,
+        SafeFetcher(config, client_factory=lambda **kw: httpx.AsyncClient(**kw), url_validator=validate_fallback_capture_url),
+        include_metadata=True,
+    )
+
+
+async def captured_page(url, service, *, canonical_validator=None):
     extraction = await service.extract(url)
     if extraction.status != "ok":
         return capture_failure(extraction.status, extraction.message, HTTP_STATUSES[extraction.status],
                                requested_url=url, final_url=extraction.final_url)
-    canonical = candidate_url(extraction.canonical_url) if extraction.canonical_url else None
+    validator = canonical_validator or candidate_url
+    canonical = validator(extraction.canonical_url) if extraction.canonical_url else None
+    canonical_value = canonical[0] if isinstance(canonical, tuple) else canonical
     return CaptureResponse(status="ok", reason=None,
         message="Captured page text only; no relevance or truth judgment.", text=extraction.text,
         word_count=extraction.word_count, requested_url=url, final_url=extraction.final_url,
-        canonical_url=canonical[0] if canonical else None, page_date=extraction.page_date,
+        canonical_url=canonical_value, page_date=extraction.page_date,
         fetched_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"))
 
 

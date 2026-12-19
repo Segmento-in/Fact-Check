@@ -11,7 +11,7 @@ import unicodedata
 from urllib.parse import unquote_plus, urlsplit, urlunsplit
 
 import httpx
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import Field, field_validator
@@ -27,9 +27,19 @@ from app.claim_extraction import (
 )
 from app.claim_storage import ClaimStore, StorageError
 from app.config import Settings, evidence_groq_key
+from app.content_extraction import ContentExtractionService
+from app.evidence_capture import captured_page, get_fallback_capture_service
+from app.evidence_google_news import GoogleDiscoveryError, google_candidates
+from app.evidence_passages import CapturedPage, PageProblem, select_passages
 from app.evidence_search import SearchRoute, _search_slots
 from app.extraction.safe_fetcher import validate_article_url
-from app.trusted_sources import TRUSTED_SOURCES, host_matches_domain
+from app.trusted_sources import (
+    SOCIAL_HOSTS,
+    TRUSTED_SOURCES,
+    host_matches_domain,
+    is_social_host,
+    public_https_url,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -52,24 +62,15 @@ PASSAGE_MAX_CHARS = 1_200  # Maximum passage length after CLEAN-S (AM-7, spec 8.
 MAX_SELECTED_PASSAGES = 6  # Maximum passages sent to Judge (spec 8.7, 8.11).
 ORIGIN_SNIPPET_MIN_CHARS = 80  # Minimum length for article-text origin match (spec 8.7, 8.11).
 FALLBACK_TRIGGER_PASSAGES = 3  # Trigger fallback when fewer than 3 usable passages remain (C-9).
+FALLBACK_TIMEOUT_SECONDS = 15.0  # Total time budget for fallback discovery + capture (spec 8.6, 8.11).
+FALLBACK_MAX_ATTEMPTS = 5  # Max fallback candidate capture attempts (spec 8.6).
+FALLBACK_MAX_READABLE_PAGES = 3  # Max readable fallback pages captured (spec 8.6).
 
 JUDGE_MAX_INPUT_CHARS = 12_000  # Maximum user JSON payload size sent to Judge (spec 8.8, 8.11).
 JUDGE_MAX_COMPLETION_TOKENS = 4_096  # Completion token cap for Judge v3 call (C-10, spec 8.11).
 JUDGE_MAX_REPLY_BYTES = 65_536  # Maximum Groq Judge response bytes (spec 8.8, 8.11).
 QUOTE_MIN_CHARS = 15  # Minimum trimmed Judge quote length (C-19, spec 8.11).
 QUOTE_MAX_CHARS = 1_200  # Maximum trimmed Judge quote length (spec 8.8).
-
-SOCIAL_HOSTS = frozenset({
-    "instagram.com",
-    "facebook.com",
-    "x.com",
-    "twitter.com",
-    "youtube.com",
-    "youtu.be",
-    "linkedin.com",
-    "tiktok.com",
-    "reddit.com",
-})  # Social-media hosts excluded from Evidence (AM-7, AM-13).
 
 NO_SPLIT_WORDS = frozenset({
     "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc",
@@ -290,9 +291,107 @@ class CheckRoute(SearchRoute):
 router = APIRouter(prefix="/api/evidence", tags=["Evidence check"], route_class=CheckRoute)
 
 
-def fallback_stub(_queries: list[str]) -> list[dict]:
-    # ponytail: limit: fallback not built; trigger: ticket T4.
-    return []
+async def run_google_fallback(
+    config: Settings,
+    claim: dict,
+    queries: list[str],
+    *,
+    article_text: str,
+    origin_url: str | None,
+    capture_service: ContentExtractionService,
+) -> tuple[list[dict], int, int, str | None]:
+    extra_passages: list[dict] = []
+    social_skipped = 0
+    origin_excluded = 0
+    searches_run = 0
+    wrappers_resolved = 0
+    attempts = 0
+    try:
+        async with asyncio.timeout(FALLBACK_TIMEOUT_SECONDS):
+            async with httpx.AsyncClient(
+                timeout=FALLBACK_TIMEOUT_SECONDS,
+                trust_env=False,
+                follow_redirects=False,
+            ) as client:
+                searches_run = 1
+                candidates, stats0 = await google_candidates(
+                    client, queries[0], config, query_index=0, public_fallback=True
+                )
+                social_skipped += stats0["social_skipped"]
+                wrappers_resolved += stats0["discovery_pages_examined"]
+                if not candidates and len(queries) > 1:
+                    searches_run = 2
+                    candidates, stats1 = await google_candidates(
+                        client, queries[1], config, query_index=1, public_fallback=True
+                    )
+                    social_skipped += stats1["social_skipped"]
+                    wrappers_resolved += stats1["discovery_pages_examined"]
+
+            if not candidates:
+                logger.info(
+                    "Evidence fallback finished (searches=%d, wrappers=%d, captures=0, passages=0, issue=none)",
+                    searches_run, wrappers_resolved,
+                )
+                return [], social_skipped, 0, None
+
+            origin_canon = canonical_url(origin_url) if origin_url else None
+            norm_article = normalised_text(article_text)
+            pages: list[CapturedPage] = []
+            problems: list[PageProblem] = []
+            titles_by_url: dict[str, str] = {}
+            for cand in candidates.values():
+                if origin_canon is not None and canonical_url(cand["url"]) == origin_canon:
+                    origin_excluded += 1
+                    continue
+                if len(pages) >= FALLBACK_MAX_READABLE_PAGES or attempts >= FALLBACK_MAX_ATTEMPTS:
+                    break
+                attempts += 1
+                page = await captured_page(cand["url"], capture_service, canonical_validator=public_https_url)
+                if isinstance(page, JSONResponse):
+                    continue
+                final_canon = canonical_url(page.final_url) if page.final_url else None
+                page_canon = canonical_url(page.canonical_url) if page.canonical_url else None
+                if (
+                    (origin_canon is not None and origin_canon in {final_canon, page_canon})
+                    or page.text == article_text
+                    or normalised_text(page.text) == norm_article
+                ):
+                    origin_excluded += 1
+                    continue
+                host = extract_host(final_canon or cand["url"])
+                if is_social_host(host):
+                    social_skipped += 1
+                    continue
+                titles_by_url[cand["url"]] = (cand.get("title") or "").strip()[:TAVILY_MAX_TITLE_CHARS]
+                pages.append(CapturedPage(**page.model_dump(), page_index=len(pages), source_domain=host))
+
+            if pages:
+                selected_passages, _ = select_passages(claim["claim_text"], pages, problems)
+                for p in selected_passages:
+                    extra_passages.append({
+                        "text": p.text,
+                        "url": p.final_url,
+                        "title": titles_by_url.get(p.requested_url, ""),
+                        "published_date": p.page_date,
+                        "fetched_at": p.fetched_at,
+                        "score": None,
+                        "provider": "google_news",
+                    })
+            logger.info(
+                "Evidence fallback finished (searches=%d, wrappers=%d, captures=%d, passages=%d, issue=none)",
+                searches_run, wrappers_resolved, attempts, len(extra_passages),
+            )
+            return extra_passages, social_skipped, origin_excluded, None
+    except TimeoutError:
+        logger.warning("Evidence fallback stopped (issue=timeout)")
+        return [], 0, 0, "timeout"
+    except GoogleDiscoveryError as error:
+        fallback_issue = "provider_challenged" if error.reason == "provider_challenged" else "failed"
+        logger.warning("Evidence fallback stopped (issue=%s)", fallback_issue)
+        return [], 0, 0, fallback_issue
+    except Exception:
+        logger.warning("Evidence fallback stopped (issue=failed)")
+        return [], 0, 0, "failed"
 
 
 def parse_published_date(value: Any) -> str | None:
@@ -474,10 +573,6 @@ def is_preferred_host(host: str) -> bool:
     return any(host_matches_domain(host, source.domain.lower()) for source in TRUSTED_SOURCES)
 
 
-def is_social_host(host: str) -> bool:
-    return any(host_matches_domain(host, domain) for domain in SOCIAL_HOSTS)
-
-
 def site_name_for_host(host: str) -> str:
     for source in TRUSTED_SOURCES:
         if host_matches_domain(host, source.domain.lower()):
@@ -630,10 +725,8 @@ def clean_and_select_passages(
             if is_social_host(host):
                 social_skipped += 1
                 continue
-            text = extra["text"].strip()
-            if len(text) < PASSAGE_MIN_CHARS or len(text) > PASSAGE_MAX_CHARS:
-                continue
-            if any(unicodedata.category(c) in {"Cc", "Cs"} and c not in "\n\t" for c in text):
+            passage = clean_s_chunk(extra["text"])
+            if passage is None:
                 continue
             candidates.append({
                 "result_order": base_order + idx,
@@ -642,7 +735,7 @@ def clean_and_select_passages(
                 "canonical_url": canon,
                 "host": host,
                 "title": extra.get("title", ""),
-                "text": text,
+                "text": passage,
                 "score": extra.get("score"),
                 "published_date": extra.get("published_date"),
                 "fetched_at": extra["fetched_at"],
@@ -949,6 +1042,8 @@ def _search_notes(
     *,
     passages_judged: int = 0,
     passages_trimmed: int = 0,
+    fallback_used: bool = False,
+    fallback_issue: Literal["capture_disabled", "timeout", "provider_challenged", "failed"] | None = None,
     tavily_issue: str | None = None,
 ) -> SearchNotes:
     return SearchNotes(
@@ -961,14 +1056,17 @@ def _search_notes(
         duplicates_merged=clean_notes["duplicates_merged"],
         passages_judged=passages_judged,
         passages_trimmed=passages_trimmed,
-        fallback_used=False,
-        fallback_issue=None,
+        fallback_used=fallback_used,
+        fallback_issue=fallback_issue,
         tavily_issue=tavily_issue,
     )
 
 
 @router.post("/check", response_model=EvidenceCheckResponse)
-async def check_evidence(body: CheckRequest):
+async def check_evidence(
+    body: CheckRequest,
+    capture_service: ContentExtractionService = Depends(get_fallback_capture_service),
+):
     config = Settings()
     try:
         async with asyncio.timeout(config.EVIDENCE_RETRIEVAL_TIMEOUT_SECONDS):
@@ -994,8 +1092,30 @@ async def check_evidence(body: CheckRequest):
                 origin_url=body.origin_url,
             )
 
+            fallback_used = False
+            fallback_issue: Literal["capture_disabled", "timeout", "provider_challenged", "failed"] | None = None
             if tavily_issue is not None or len(selected) < FALLBACK_TRIGGER_PASSAGES:
-                _ = fallback_stub(queries)
+                if not config.EVIDENCE_CAPTURE_ENABLED:
+                    fallback_issue = "capture_disabled"
+                else:
+                    fallback_used = True
+                    extra_passages, fb_social, fb_origin, fallback_issue = await run_google_fallback(
+                        config,
+                        claim,
+                        queries,
+                        article_text=saved["text"],
+                        origin_url=body.origin_url,
+                        capture_service=capture_service,
+                    )
+                    if extra_passages or fb_social or fb_origin:
+                        selected, clean_notes = clean_and_select_passages(
+                            raw_results,
+                            article_text=saved["text"],
+                            origin_url=body.origin_url,
+                            extra_passages=extra_passages,
+                        )
+                        clean_notes["social_skipped"] += fb_social
+                        clean_notes["origin_excluded"] += fb_origin
 
             if not selected:
                 if tavily_issue is not None:
@@ -1004,7 +1124,14 @@ async def check_evidence(body: CheckRequest):
                         "Web search could not finish. Try again.",
                         PROVIDER_HTTP_STATUS[tavily_issue],
                     )
-                notes = _search_notes(queries_run, queries_failed, results_skipped, clean_notes)
+                notes = _search_notes(
+                    queries_run,
+                    queries_failed,
+                    results_skipped,
+                    clean_notes,
+                    fallback_used=fallback_used,
+                    fallback_issue=fallback_issue,
+                )
                 return JSONResponse(
                     status_code=200,
                     headers={"Cache-Control": "no-store"},
@@ -1046,6 +1173,8 @@ async def check_evidence(body: CheckRequest):
                 clean_notes,
                 passages_judged=passages_judged,
                 passages_trimmed=passages_trimmed,
+                fallback_used=fallback_used,
+                fallback_issue=fallback_issue,
                 tavily_issue=tavily_issue,
             )
             return JSONResponse(

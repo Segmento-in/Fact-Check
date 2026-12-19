@@ -26,10 +26,10 @@ Status: **v3.7** (2026-12-17). Split from the single v1 file. This file holds th
 | **Discovery Page** | A background page used to find links to original Sources; its text is not Evidence. | Evidence page, proof |
 | **Search Anchor** | A short exact span of a saved Claim used in a Search Query; never an added fact or Evidence. | Added keyword, proof |
 | **Search Plan** | Up to two code-validated Search Queries proposed for one saved Claim; never a Claim rewrite or Evidence. | Research result, proof, Verdict |
-| **Candidate Page** | A page URL returned by a discovery provider and retained under the Trusted Source policy; not fetched or accepted as Evidence yet. | Evidence, proof, search snippet |
+| **Candidate Page** | A page URL the Fallback Provider returned, kept under the public-HTTPS rule (or, in legacy discovery endpoints, the Trusted Source policy); its text must be captured by our own page reader before it can become Evidence. | Evidence, proof, search snippet |
 | **Evidence** | A Passage taken from a real web page, either a snippet the Search Provider returned or text our own page reader captured. It is kept with its link, its explicit page date or null, and its UTC retrieval time. It is never written by hand, never seeded, and never recalled from LLM memory. | Source (for the passage), proof |
 | **Search Provider** | The outside service that returns web results and short snippets for a Search Query. Tavily today. It can be replaced. | Search engine, API |
-| **Fallback Provider** | Google News RSS plus our own page reader, used only when the Search Provider returns too little or fails. | Backup search |
+| **Fallback Provider** | Google News RSS plus our own page reader (under the public-HTTPS rule and Safe Fetcher protections), used only when the Search Provider returns too little or fails. | Backup search |
 | **Relevance Floor** | The lowest Search Provider score a result may have to be used. | Score cutoff, quality threshold |
 | **Social Skip** | Results from social-media hosts are not used and are counted. | Social filter, social ban |
 | **Copy Group** | Passages with identical text, a shared run of 100 or more characters, or the same page, merged so they count once. | Duplicate group |
@@ -50,7 +50,7 @@ Status: **v3.7** (2026-12-17). Split from the single v1 file. This file holds th
 | **Editor** | A person who reviews risky Claims. After they confirm or change one, the User sees "checked by a person". | Admin, moderator |
 | **Could Not Finish** | A check that stopped. The User sees a plain reason and a Try again button. Never a Verdict. | Error, failed verdict |
 | **Proposal Span** | An original exact model proposal with absolute text offsets, kind and proposed Sensitive Domain; provenance only, not a certified complete assertion. | Normalised fact, approved Claim |
-| **Captured Page** | Actual cleaned text fetched from an eligible Source, with requested/final URLs, explicit publication date or null, and UTC fetch time; no truth or independence judgment. | Search snippet, generated Evidence |
+| **Captured Page** | The cleaned text our own page reader took from a Candidate Page, with requested/final URLs, explicit publication date or null, and UTC fetch time; no truth or independence judgment. | Search snippet, generated Evidence |
 | **Discovery Acknowledgement** | Explicit request-local acceptance of unresolved review warnings for discovery and retrieval; it changes no saved Claim and grants no approval for judging or a Verdict. | Review resolution, truth approval |
 | **Source Comparison** | A request-local comparison of one saved Claim with quotes from one freshly captured eligible page, showing per-quote Stances and no Claim Verdict. | Truth result, Publisher verdict, report |
 
