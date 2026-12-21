@@ -2,107 +2,319 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 // Isolated browser verification. All API replies are synthetic external HTTP fixtures.
-for (const width of [1280, 390]) {
-  test(`automatic claim checking dashboard at ${width}px`, async ({ page, baseURL }, testInfo) => {
-    if (!baseURL) throw new Error('Source dashboard check requires a base URL.');
+for (const width of [1280, 360]) {
+  test(`live result view covers 4 verdicts, no_usable_evidence, could_not_finish, caching, and axe at ${width}px`, async ({
+    page,
+    baseURL,
+  }, testInfo) => {
+    if (!baseURL) throw new Error('Live result check requires a base URL.');
     const appOrigin = new URL(baseURL).origin;
     await page.setViewportSize({ width, height: 900 });
+
     const articleUrl = 'https://example.org/riverford';
-    const sourceUrl = 'https://www.hindustantimes.com/india-news/bridge-report';
-    const otherUrl = sourceUrl + '-two';
-    const claimText = 'Riverford bridge opened in 2024.';
-    const claim = { id: 'b'.repeat(32), claim_text: claimText, original_sentence: claimText,
-      previous_sentence: '', place_in_content: 0, sensitive_domain: 'safety',
-      needs_review: false, review_reasons: [], proposal_spans: [] };
-    const claims = [claim, ...Array.from({ length: width === 1280 ? 30 : 0 }, (_, i) => ({ ...claim,
-      id: 'c'.repeat(28) + i.toString(16).padStart(4, '0'),
-      claim_text: `Riverford published inspection report ${i + 1}.` }))];
     const contentId = 'a'.repeat(32);
-    const metadata = { source_domain: 'hindustantimes.com', page_date: '2026-12-11',
-      fetched_at: '2026-12-11T12:00:00Z', copy_group_id: 'G1', canonical_url: null };
-    const oldQuote = 'The Riverford bridge was planned in 2023.';
-    const unrelated = 'The council discussed a road project.';
-    const first = { ...metadata, page_index: 0, requested_url: sourceUrl, final_url: sourceUrl, text: oldQuote };
-    const second = { ...metadata, page_index: 1, requested_url: otherUrl, final_url: otherUrl, text: unrelated };
-    const base = { status: 'ok', reason: null, content_id: contentId, claim, origin_status: 'known',
-      review_warnings_acknowledged: false, copy_groups: [], excluded_pages: [], problems: [], discovery: null };
-    const texts = ['The Riverford bridge opened in 2024.', 'The Riverford bridge opened in 2023.',
-      'The bridge project has a long history, including planning meetings, council discussions, and engineering studies. This source also discusses earlier reports, possible effects on nearby roads, and remaining conditions. Readers should examine the full quote and the original reporting before drawing a conclusion about the exact claim. The article includes additional background about the town and the road network, with comments about earlier construction work and possible future changes. These background details provide context, but they do not replace checking the specific opening date against reliable reporting and official records.'];
+    const claimIds = Array.from({ length: 6 }, (_, i) => String(i + 1).repeat(32));
+    const claimTexts = [
+      'Riverford bridge opened in 2024.',
+      'Riverford closed the ferry service.',
+      'Riverford spent 10 million on repairs.',
+      'Riverford plans a second bridge.',
+      'Riverford planted 500 trees nearby.',
+      'Riverford held a public hearing.',
+    ];
+    const claims = claimTexts.map((text, index) => ({
+      id: claimIds[index],
+      claim_text: text,
+      original_sentence: text,
+      previous_sentence: '',
+      place_in_content: index,
+      sensitive_domain: index === 0 ? 'safety' : null,
+      search_queries: [`Riverford claim ${index + 1}`],
+    }));
+
+    const longQuote =
+      'The bridge project has a long history, including planning meetings, council discussions, and engineering studies. ' +
+      'This source also discusses earlier reports, possible effects on nearby roads, and remaining conditions before opening. ' +
+      'Readers should examine the full quote and original reporting before drawing a conclusion about the claim.';
+
+    const baseNotes = {
+      queries_run: 3,
+      queries_failed: 0,
+      results_skipped: 0,
+      low_relevance_dropped: 0,
+      social_skipped: 0,
+      origin_excluded: 0,
+      duplicates_merged: 0,
+      passages_judged: 1,
+      passages_trimmed: 0,
+      fallback_used: false,
+      fallback_issue: null,
+      tavily_issue: null,
+    };
+
+    const makeProof = (tag: string, stance: string, host: string, siteName: string, quote: string) => ({
+      tag,
+      stance,
+      quote,
+      url: `https://www.${host}/story/${tag.toLowerCase()}`,
+      host,
+      site_name: siteName,
+      title: 'Story',
+      published_date: '2026-12-10',
+      fetched_at: '2026-12-17T09:41:07Z',
+      provider: 'tavily',
+      preferred: true,
+      copy_group_id: `G${tag.slice(1)}`,
+    });
+
     const calls: { path: string; body: Record<string, unknown> }[] = [];
+    let failClaim6 = true;
+
     await page.route('**/*', async route => {
-      const request = route.request(), url = new URL(request.url());
+      const request = route.request();
+      const url = new URL(request.url());
       if (url.origin === appOrigin) return route.continue();
       if (url.origin !== 'http://localhost:8000') return route.abort();
-      const headers = { 'Access-Control-Allow-Origin': appOrigin,
-        'Access-Control-Allow-Headers': 'content-type,idempotency-key', 'Access-Control-Allow-Methods': 'POST,OPTIONS' };
+
+      const headers = {
+        'Access-Control-Allow-Origin': appOrigin,
+        'Access-Control-Allow-Headers': 'content-type,idempotency-key',
+        'Access-Control-Allow-Methods': 'POST,OPTIONS',
+      };
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-      const input = request.postDataJSON();
+
+      const input = request.postDataJSON() as Record<string, unknown>;
       calls.push({ path: url.pathname, body: input });
-      let body;
-      if (url.pathname === '/api/content/extract') body = { status: 'ok', text: claimText, word_count: 5, final_url: articleUrl, message: 'Read.' };
-      else if (url.pathname === '/api/claims/extract') body = { status: 'ok', content_id: contentId, claims, message: 'Saved.' };
-      else if (url.pathname === '/api/evidence/retrieve') body = { ...base, outcome: 'passages_found', message: 'Found.', pages: [first, second],
-        passages: [{ ...first, tag: '[E1]', start: 0, end: oldQuote.length }, { ...second, tag: '[E2]', start: 0, end: unrelated.length }] };
-      else if (url.pathname === '/api/evidence/classify') {
-        const chosen = input.url === otherUrl ? [unrelated] : texts;
-        const capture = { ...metadata, page_index: 0, requested_url: input.url, final_url: input.url, text: '🧭 ' + chosen.join('\n') };
-        let offset = 2;
-        const passages = chosen.map((text, index) => {
-          const start = offset; offset += Array.from(text).length + 1;
-          return { ...capture, tag: `[E${index + 1}]`, text, start, end: offset - 1 };
+
+      if (url.pathname === '/api/content/extract') {
+        return route.fulfill({
+          status: 200,
+          headers,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            status: 'ok',
+            text: claimTexts.join(' '),
+            word_count: 30,
+            final_url: articleUrl,
+            message: 'Read.',
+          }),
         });
-        body = { ...base, outcome: 'classified', message: 'Compared.', pages: [capture], passages,
-          classifications: passages.map((passage, index) => ({ tag: passage.tag,
-            stance: input.url === otherUrl ? 'says_nothing' : ['supports', 'opposes', 'supports_only_part'][index],
-            quote: passage.text, quote_start: passage.start, quote_end: passage.end,
-            detail_warnings: index === 2 ? ['context_details_omitted'] : [] })) };
-      } else throw new Error(`Unexpected API: ${url.pathname}`);
-      return route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(body) });
+      }
+      if (url.pathname === '/api/claims/extract') {
+        return route.fulfill({
+          status: 200,
+          headers,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            status: 'ok',
+            reason: null,
+            schema_version: 3,
+            message: 'Saved.',
+            content_id: contentId,
+            claims,
+            skipped_statements: [],
+            removed_claims_count: 0,
+          }),
+        });
+      }
+      if (url.pathname === '/api/evidence/check') {
+        const cid = input.claim_id as string;
+        if (cid === claimIds[5] && failClaim6) {
+          failClaim6 = false;
+          return route.fulfill({
+            status: 503,
+            headers,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              status: 'could_not_finish',
+              reason: 'provider_rate_limited',
+              message: 'Tavily quota reached.',
+            }),
+          });
+        }
+
+        let body;
+        if (cid === claimIds[0]) {
+          body = {
+            status: 'ok',
+            schema_version: 1,
+            outcome: 'checked',
+            message: 'Done.',
+            claim_id: cid,
+            verdict: 'supported',
+            confidence: 'very_sure',
+            proofs: [
+              makeProof('E1', 'supports', 'bbc.com', 'BBC', 'Riverford bridge opened in May 2024.'),
+              makeProof('E2', 'supports', 'apnews.com', 'Associated Press', 'The Riverford bridge is open.'),
+            ],
+            counts: {
+              supports: 2,
+              supports_only_part: 0,
+              opposes: 0,
+              says_nothing: 0,
+              sites: { supports: 2, supports_only_part: 0, opposes: 0 },
+            },
+            passages_removed: 0,
+            search_notes: { ...baseNotes, passages_judged: 2, social_skipped: 1, origin_excluded: 1 },
+          };
+        } else if (cid === claimIds[1]) {
+          body = {
+            status: 'ok',
+            schema_version: 1,
+            outcome: 'checked',
+            message: 'Done.',
+            claim_id: cid,
+            verdict: 'refuted',
+            confidence: 'fairly_sure',
+            proofs: [makeProof('E1', 'opposes', 'bbc.com', 'BBC', 'The ferry continues to run daily.')],
+            counts: {
+              supports: 0,
+              supports_only_part: 0,
+              opposes: 1,
+              says_nothing: 0,
+              sites: { supports: 0, supports_only_part: 0, opposes: 1 },
+            },
+            passages_removed: 0,
+            search_notes: baseNotes,
+          };
+        } else if (cid === claimIds[2]) {
+          body = {
+            status: 'ok',
+            schema_version: 1,
+            outcome: 'checked',
+            message: 'Done.',
+            claim_id: cid,
+            verdict: 'mixed',
+            confidence: 'not_very_sure',
+            proofs: [makeProof('E1', 'supports_only_part', 'thehindu.com', 'The Hindu', longQuote)],
+            counts: {
+              supports: 0,
+              supports_only_part: 1,
+              opposes: 0,
+              says_nothing: 0,
+              sites: { supports: 0, supports_only_part: 1, opposes: 0 },
+            },
+            passages_removed: 1,
+            search_notes: { ...baseNotes, passages_judged: 2 },
+          };
+        } else if (cid === claimIds[3]) {
+          body = {
+            status: 'ok',
+            schema_version: 1,
+            outcome: 'checked',
+            message: 'Done.',
+            claim_id: cid,
+            verdict: 'not_enough_evidence',
+            confidence: 'not_very_sure',
+            proofs: [makeProof('E1', 'says_nothing', 'example.org', 'example.org', 'Council met in April.')],
+            counts: {
+              supports: 0,
+              supports_only_part: 0,
+              opposes: 0,
+              says_nothing: 1,
+              sites: { supports: 0, supports_only_part: 0, opposes: 0 },
+            },
+            passages_removed: 0,
+            search_notes: baseNotes,
+          };
+        } else {
+          body = {
+            status: 'ok',
+            schema_version: 1,
+            outcome: 'no_usable_evidence',
+            message: 'None found.',
+            claim_id: cid,
+            verdict: 'not_enough_evidence',
+            confidence: 'not_very_sure',
+            proofs: [],
+            counts: {
+              supports: 0,
+              supports_only_part: 0,
+              opposes: 0,
+              says_nothing: 0,
+              sites: { supports: 0, supports_only_part: 0, opposes: 0 },
+            },
+            passages_removed: 0,
+            search_notes: { ...baseNotes, passages_judged: 0 },
+          };
+        }
+
+        return route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(body) });
+      }
+      throw new Error(`Unexpected API: ${url.pathname}`);
     });
+
     await page.goto('/');
     await page.getByLabel('Article URL').fill(articleUrl);
     await page.getByRole('button', { name: 'Extract article and Claims' }).click();
-    await page.getByRole('radio', { name: claimText, exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Selected claim' })).toBeFocused();
-    await expect(page.getByRole('radio')).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Article and extracted text' })).toBeVisible();
-    await expect(page.getByLabel('Article URL')).not.toBeVisible();
-    await expect(page.getByLabel('Search provider')).not.toBeVisible();
-    await expect(page.getByRole('article')).toHaveCount(1);
-    await expect(page.getByText('This agrees with the claim.', { exact: true })).toBeVisible();
-    await expect(page.getByText('This disagrees with the claim.', { exact: true })).toBeVisible();
-    await expect(page.getByText('This agrees with only part of the claim.', { exact: true })).toBeVisible();
-    await expect(page.getByText(oldQuote, { exact: true })).toHaveCount(0);
-    const longQuote = page.locator('blockquote').filter({ hasText: texts[2] });
-    const collapsedHeight = await longQuote.evaluate(element => element.getBoundingClientRect().height);
-    await page.getByRole('button', { name: 'Show full quote' }).click();
-    expect(await longQuote.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThan(collapsedHeight);
-    await page.getByRole('button', { name: 'Show less' }).click();
-    await expect(page.getByText('This doesn’t tell us whether the claim is right.', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
-    expect(calls).toHaveLength(5);
-    await page.getByRole('button', { name: 'Change claim' }).click();
-    await expect(page.getByRole('radio', { name: claimText, exact: true })).toBeFocused();
-    await page.getByRole('button', { name: 'Back to sources' }).click();
-    await expect(page.getByRole('heading', { name: 'Selected claim' })).toBeFocused();
-    await expect(page.getByText('This agrees with the claim.', { exact: true })).toBeVisible();
-    expect(calls).toHaveLength(5);
-    expect(calls[3]).toEqual({ path: '/api/evidence/classify', body: { content_id: contentId, claim_id: claim.id, url: sourceUrl, origin_url: articleUrl } });
-    expect(calls[4].body.url).toBe(otherUrl);
-    await expect(page.getByRole('link', { name: 'Read source article' })).toHaveCount(2);
-    await expect(page.getByRole('button', { name: 'Find sources' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Compare this source' })).toHaveCount(0);
-    await expect(page.getByText(/AI comparisons may be wrong/)).toBeVisible();
-    expect(await page.locator('a[href^="/report/"]').count()).toBe(0);
+
+    // 1. Supported (Very sure) + notes + caching
+    await page.getByRole('radio', { name: claimTexts[0], exact: true }).click();
+    await expect(page.getByText('Verified with evidence')).toBeVisible();
+    await expect(page.getByText('Very sure')).toBeVisible();
+    await expect(page.getByText('The original article was excluded from these results.')).toBeVisible();
+    await expect(page.getByText('1 social-media post skipped.')).toBeVisible();
+    await expect(page.getByText('None found')).toBeVisible();
+    expect(
+      (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations
+    ).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    // Screenshot annotation only: every API above is a synthetic external fixture.
-    await page.evaluate(() => {
-      const notice = document.createElement('div');
-      notice.textContent = 'Example data - layout preview';
-      notice.style.cssText = 'background:#0b2942;color:white;padding:10px 16px;font:14px system-ui;text-align:center';
-      document.body.prepend(notice);
-    });
+
+    // 2. Refuted (Fairly sure)
+    await page.getByRole('button', { name: 'Change claim' }).click();
+    await page.getByRole('radio', { name: claimTexts[1], exact: true }).click();
+    await expect(page.getByText('Evidence says this is false')).toBeVisible();
+    await expect(page.getByText('Fairly sure')).toBeVisible();
+
+    // 3. Mixed (Not very sure) + Show full quote
+    await page.getByRole('button', { name: 'Change claim' }).click();
+    await page.getByRole('radio', { name: claimTexts[2], exact: true }).click();
+    await expect(page.getByText('Evidence shows only part of this is true')).toBeVisible();
+    await expect(page.getByText('Not very sure')).toBeVisible();
+    const expandBtn = page.getByRole('button', { name: 'Show full quote' });
+    await expandBtn.focus();
+    await expandBtn.press('Enter');
+    await expect(page.getByRole('button', { name: 'Show less' })).toBeVisible();
+
+    // 4. Not enough evidence yet (checked says_nothing)
+    await page.getByRole('button', { name: 'Change claim' }).click();
+    await page.getByRole('radio', { name: claimTexts[3], exact: true }).click();
+    await expect(page.getByText('Not enough evidence yet')).toBeVisible();
+    await expect(page.getByText('1 passage says nothing about this claim.')).toBeVisible();
+
+    // 5. no_usable_evidence
+    await page.getByRole('button', { name: 'Change claim' }).click();
+    await page.getByRole('radio', { name: claimTexts[4], exact: true }).click();
+    await expect(page.getByText('We could not find usable passages for this claim in this search.')).toBeVisible();
+    expect(
+      (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations
+    ).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    // 6. could_not_finish + axe + keyboard Try again
+    await page.getByRole('button', { name: 'Change claim' }).click();
+    await page.getByRole('radio', { name: claimTexts[5], exact: true }).click();
+    const alert = page.getByRole('region', { name: 'Evidence for this claim' }).getByRole('alert');
+    await expect(alert).toContainText('We could not finish this check');
+    await expect(alert).toContainText('The search service is busy, or its free limit is used up. Try again later.');
+    expect(await page.locator('[data-verdict]').count()).toBe(0);
+    expect(
+      (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations
+    ).toEqual([]);
+    const tryAgainBtn = page.getByRole('button', { name: 'Try again' });
+    await tryAgainBtn.focus();
+    await tryAgainBtn.press('Enter');
+    await expect(page.getByText('Not enough evidence yet')).toBeVisible();
+
+    // Returning to Claim 1 makes no new call (cached)
+    const callsBeforeCachedSwitch = calls.length;
+    await page.getByRole('button', { name: 'Change claim' }).click();
+    await page.getByRole('radio', { name: claimTexts[0], exact: true }).click();
+    await expect(page.getByText('Verified with evidence')).toBeVisible();
+    expect(calls).toHaveLength(callsBeforeCachedSwitch);
+
+    await expect(page.getByLabel('Search provider')).toHaveCount(0);
+    expect(await page.locator('a[href^="/report/"]').count()).toBe(0);
     await page.screenshot({ path: testInfo.outputPath(`dashboard-${width}.png`), fullPage: true });
   });
 }

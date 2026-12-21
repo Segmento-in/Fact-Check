@@ -9,10 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import FeedSelection, Settings, settings as default_settings
 from app.content_extraction import router as content_extraction_router
 from app.claim_extraction import router as claim_extraction_router, saved_claims_router
-from app.evidence_search import router as evidence_search_router
 from app.evidence_capture import router as evidence_capture_router
-from app.evidence_retrieval import router as evidence_retrieval_router
-from app.evidence_classification import router as evidence_classification_router
+from app.evidence_check import router as evidence_check_router
 from app.extraction.article_text import ArticleTextExtractor
 from app.feeds.hackernews import HackerNewsFeed
 from app.ingestion.service import IngestionService
@@ -37,10 +35,8 @@ app = FastAPI(
 app.include_router(content_extraction_router)
 app.include_router(claim_extraction_router)
 app.include_router(saved_claims_router)
-app.include_router(evidence_search_router)
 app.include_router(evidence_capture_router)
-app.include_router(evidence_retrieval_router)
-app.include_router(evidence_classification_router)
+app.include_router(evidence_check_router)
 
 # CORS middleware
 app.add_middleware(

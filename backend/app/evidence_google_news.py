@@ -1,6 +1,7 @@
 """Bounded experimental Google discovery; publisher pages remain the Evidence boundary."""
 import json
 import re
+import unicodedata
 from urllib.parse import urlsplit
 
 import httpx
@@ -9,7 +10,14 @@ from pydantic import Field
 from typing import Literal
 
 from app.claim_extraction import StrictModel, unique_object
-from app.trusted_sources import candidate_url, is_fetch_blocked_host, is_trusted_domain
+from app.trusted_sources import (
+    PUBLIC_HTTPS_MAX_URL_CHARS,
+    extract_host,
+    is_fetch_blocked_host,
+    is_public_hostname,
+    is_social_host,
+    public_https_url,
+)
 
 GOOGLE = "https://news.google.com"
 RSS = GOOGLE + "/rss/search"
@@ -85,13 +93,16 @@ def wrapper_id(value):
 
 
 def publisher_hint(value):
-    if not isinstance(value, str) or len(value) > 2048 or "\\" in value or any(c.isspace() or ord(c) <= 32 or ord(c) == 127 for c in value):
+    if not isinstance(value, str) or not 1 <= len(value) <= PUBLIC_HTTPS_MAX_URL_CHARS or "\\" in value or any(
+        c.isspace() or ord(c) <= 32 or ord(c) == 127 or unicodedata.category(c) in {"Cc", "Cs"} for c in value
+    ):
         return False
     try:
         parts = urlsplit(value)
-        return (parts.scheme == "https" and parts.port in (None, 443) and parts.username is None
+        host = (parts.hostname or "").lower()
+        return (parts.scheme.lower() == "https" and parts.port in (None, 443) and parts.username is None
                 and parts.password is None and parts.path in ("", "/") and not parts.query and not parts.fragment
-                and is_trusted_domain(parts.hostname))
+                and is_public_hostname(host) and host != "news.google.com")
     except ValueError:
         return False
 
@@ -151,18 +162,26 @@ async def google_candidates(client, query, config, query_index=0):
     except (ValueError, etree.XMLSyntaxError):
         raise GoogleDiscoveryError("feed", 0) from None
     stats = dict(query_index=query_index, provider_matches=len(items), discovery_pages_examined=0, urls_examined=0,
-                 filtered_urls=0, duplicate_urls=0, retained_urls=0)
+                 filtered_urls=0, duplicate_urls=0, retained_urls=0, social_skipped=0)
     candidates, pending, seen = {}, [], set()
 
     def retain(value, title, discovery_url=None):
-        checked = candidate_url(value)
-        if checked is None or is_fetch_blocked_host(urlsplit(checked[0]).hostname):
+        checked_url = public_https_url(value)
+        if checked_url is None:
             stats["filtered_urls"] += 1
-        elif checked[0] in candidates:
+            return
+        raw_host = (urlsplit(checked_url).hostname or "").lower()
+        if raw_host == "news.google.com" or is_fetch_blocked_host(raw_host):
+            stats["filtered_urls"] += 1
+            return
+        domain = extract_host(checked_url)
+        if is_social_host(domain):
+            stats["social_skipped"] += 1
+            return
+        if checked_url in candidates:
             stats["duplicate_urls"] += 1
         else:
-            url, domain = checked
-            candidates[url] = dict(url=url, title=title, source_domain=domain, query_indexes=[query_index], discovery_url=discovery_url)
+            candidates[checked_url] = dict(url=checked_url, title=title, source_domain=domain, query_indexes=[query_index], discovery_url=discovery_url)
             stats["retained_urls"] += 1
 
     for item in items[:40]:
@@ -172,22 +191,38 @@ async def google_candidates(client, query, config, query_index=0):
             stats["filtered_urls"] += 1
             continue
         token = wrapper_id(link)
-        direct = candidate_url(link)
         source = item.find("source")
-        if direct is None and (token is None or source is None or not publisher_hint(source.get("url"))):
+        # AM-10: wrapper_id first; news.google.com is never a direct candidate.
+        if token is not None:
+            hint_url = source.get("url") if source is not None else None
+            if not publisher_hint(hint_url):
+                stats["filtered_urls"] += 1
+                continue
+            direct_url, slot_key, block_host = None, token, urlsplit(hint_url).hostname
+        else:
+            try:
+                raw_link_host = (urlsplit(link).hostname or "").lower()
+            except ValueError:
+                stats["filtered_urls"] += 1
+                continue
+            direct_url = None if raw_link_host == "news.google.com" else public_https_url(link)
+            if direct_url is None:
+                stats["filtered_urls"] += 1
+                continue
+            slot_key, block_host = direct_url, urlsplit(direct_url).hostname
+        if is_fetch_blocked_host(block_host):
             stats["filtered_urls"] += 1
-        elif is_fetch_blocked_host(urlsplit(direct[0] if direct else source.get("url")).hostname):
-            stats["filtered_urls"] += 1
-        elif (token or link) in seen:
+        elif slot_key in seen:
             stats["duplicate_urls"] += 1
         elif len(candidates) + len(pending) >= MAX_GOOGLE_LINKS:
             stats["filtered_urls"] += 1
         else:
-            seen.add(token or link)
-            if direct:
-                retain(link, title)
+            seen.add(slot_key)
+            clean_title = "".join("\ufffd" if unicodedata.category(c) == "Cs" else c for c in title.strip())
+            if direct_url:
+                retain(direct_url, clean_title)
             else:
-                pending.append((token, title))
+                pending.append((token, clean_title))
     envelopes = []
     pages = []
     for index, (token, title) in enumerate(pending):

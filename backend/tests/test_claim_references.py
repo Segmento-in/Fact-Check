@@ -1,83 +1,10 @@
-"""Missing-reference regressions through the existing public Claims API."""
-import importlib
+"""Legacy schema-1 reference-warning read and replay regressions."""
 import json
-from uuid import UUID, uuid4, uuid5
+from uuid import UUID, uuid5
 
 import pytest
 
-import app.main as main
-
-from test_claim_extraction import groq, item, post_text, proposals
 from test_claim_storage import get, post, storage
-from test_evidence_search import discovery, search
-
-
-@pytest.mark.asyncio
-async def test_first_person_family_reference_retains_source_and_requires_review(groq):
-    text = '"He\u2019s a terrific person.'
-    replies, _ = groq
-    replies.append(proposals([item(text)]))
-
-    response = await post_text(text)
-
-    assert response.status_code == 200
-    [claim] = response.json()["claims"]
-    assert claim["needs_review"] is True
-    assert claim["review_reasons"] == ["unresolved_reference"]
-    assert claim["claim_text"] == text
-    assert claim["original_sentence"] == text
-    assert (claim["start"], claim["end"]) == (0, len(text))
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("text", [
-    "Myrna opened a clinic in Pune.",
-    "The theme park opened in Pune.",
-    "Himanshu opened a clinic in Pune.",
-    "The US clinic opened in Pune.",
-    "The mine opened in Pune.",
-])
-async def test_reference_substrings_and_unambiguous_controls_do_not_gain_flags(groq, text):
-    replies, _ = groq
-    replies.append(proposals([item(text)]))
-
-    response = await post_text(text)
-
-    assert response.status_code == 200
-    [claim] = response.json()["claims"]
-    assert claim["needs_review"] is False
-    assert claim["review_reasons"] == []
-
-
-@pytest.mark.asyncio
-async def test_new_reference_warning_survives_reload_and_committed_retry(storage):
-    first_sentence = "Pankaj Kumar spoke."
-    quote = '"They rescued him at dawn.'
-    text = first_sentence + " " + quote
-    storage.proposal = proposals([item(first_sentence)], [item(quote)])
-    key = str(uuid4())
-
-    created = await post(text, key)
-
-    assert created.status_code == 200
-    saved = created.json()
-    claim = saved["claims"][1]
-    assert claim["needs_review"] is True
-    assert claim["review_reasons"] == ["unresolved_reference"]
-    assert claim["previous_sentence"] == first_sentence
-    assert claim["start"] == 20
-    assert text[claim["start"]:claim["end"]] == quote
-
-    fresh_app = importlib.reload(main).app
-    read = await get(saved["content_id"], application=fresh_app)
-    assert read.status_code == 200
-    assert read.json()["schema_version"] == 2
-    assert read.json()["text"] == text
-    assert read.json()["claims"] == saved["claims"]
-    replay = await post(text, key, application=fresh_app)
-    assert replay.status_code == 200
-    assert replay.json() == saved
-    assert storage.groq_calls == 1
 
 
 @pytest.mark.asyncio
@@ -111,46 +38,3 @@ async def test_legacy_schema_one_reference_flags_are_read_and_replayed_unchanged
     assert read.json()["schema_version"] == 1
     assert read.json()["claims"] == replay.json()["claims"] == [claim]
     assert storage.groq_calls == 0
-
-
-@pytest.mark.asyncio
-async def test_new_reference_warning_blocks_search_before_planning_or_provider(discovery):
-    text = "They used equipment to pull them out."
-    database = discovery["database"]
-    database.proposal = proposals([item(text, domain="safety")])
-    created = await post(text, str(uuid4()))
-    assert created.status_code == 200
-    saved = created.json()
-    [claim] = saved["claims"]
-    assert claim["review_reasons"] == ["unresolved_reference"]
-
-    response = await search({"content_id": saved["content_id"], "claim_id": claim["id"],
-                             "provider": "newsapi", "query_strategy": "llm"})
-
-    assert response.status_code == 409
-    assert response.json()["reason"] == "claim_needs_review"
-    assert response.json()["claim"] == claim
-    assert discovery["calls"] == []
-    assert database.groq_calls == 1
-    assert claim["original_sentence"] == text
-    assert (claim["start"], claim["end"]) == (0, len(text))
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("text", [
-    "They rescued him at dawn.",
-    "The team thanked him.",
-    "He said they would leave.",
-    "The team thanked them.",
-])
-async def test_object_and_independent_possessive_references_require_review(groq, text):
-    replies, _ = groq
-    replies.append(proposals([item(text)]))
-
-    response = await post_text(text)
-
-    assert response.status_code == 200
-    [claim] = response.json()["claims"]
-    assert claim["needs_review"] is True
-    assert claim["review_reasons"] == ["unresolved_reference"]
-    assert claim["claim_text"] == text

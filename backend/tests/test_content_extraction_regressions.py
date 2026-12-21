@@ -26,11 +26,12 @@ async def test_article_query_values_are_absent_from_logs(caplog):
 @pytest.mark.asyncio
 async def test_timed_out_dns_work_still_counts_toward_worker_limit():
     finish = threading.Event()
-    started = threading.Event()
+    started = asyncio.Event()
+    loop = asyncio.get_running_loop()
 
     def blocking_dns():
-        started.set()
-        finish.wait(timeout=2)
+        loop.call_soon_threadsafe(started.set)
+        finish.wait(timeout=10)
         return ["93.184.216.34"]
 
     async def resolver(host, port):
@@ -43,21 +44,22 @@ async def test_timed_out_dns_work_still_counts_toward_worker_limit():
 
     config = settings(ARTICLE_FETCH_TIMEOUT_SECONDS=0.15, ARTICLES_MAX_CONCURRENT_EXTRACTIONS=1)
     service = ContentExtractionService(config, fetcher(handler, config, resolver))
+    released = asyncio.Event()
     try:
         response = await post_link(service, {"url": "https://example.com/first"})
-        assert started.is_set()
+        await asyncio.wait_for(started.wait(), 5.0)
         assert response.status_code == 504
+        assert len(service._workers) == 1
+        next(iter(service._workers)).add_done_callback(lambda _: released.set())
         # The first DNS thread is still running. A one-worker service should be busy.
         response = await post_link(service, {"url": "https://example.com/second"})
         assert response.status_code == 503
     finally:
         finish.set()
 
-    for _ in range(50):
-        recovered = await post_link(service, {"url": "https://example.com/recovered"})
-        if recovered.status_code != 503:
-            break
-        await asyncio.sleep(0.01)
+    await asyncio.wait_for(released.wait(), 10.0)
+    await asyncio.sleep(0)
+    recovered = await post_link(service, {"url": "https://example.com/recovered"})
     assert recovered.status_code == 200
     assert requests == ["/recovered"]
 

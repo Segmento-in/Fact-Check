@@ -1,13 +1,11 @@
 """Bounded lexical passage selection, exact grounding and conservative copy groups."""
 from typing import Literal
 
-from pydantic import Field
-
-from app.claim_extraction import ClaimRecord, StrictModel, sentences
+from app.claim_extraction import StrictModel, sentences
 from app.evidence_capture import CaptureResponse
-from app.evidence_query import TOKEN_PATTERN
-from app.evidence_search import SearchResponse
 import re
+
+TOKEN_PATTERN = r"[+\-\u2212]?[^\W_]+(?:[.'\u2019:/%-][^\W_]+)*%?|[$\u20ac\u00a3\u20b9]"
 
 
 class CapturedPage(CaptureResponse):
@@ -42,27 +40,6 @@ class PageProblem(StrictModel):
     url: str | None
     reason: str
     message: str
-
-
-class RetrievalResponse(StrictModel):
-    status: Literal["ok", "could_not_finish"]
-    outcome: Literal["passages_found", "no_usable_passages", "partial"] | None
-    reason: str | None = None
-    message: str
-    content_id: str | None = None
-    claim: ClaimRecord | None = None
-    review_warnings_acknowledged: bool = False
-    origin_status: Literal["known", "unknown"] = "unknown"
-    discovery: SearchResponse | None = None
-    pages: list[CapturedPage] = Field(default_factory=list)
-    passages: list[Passage] = Field(default_factory=list)
-    copy_groups: list[CopyGroup] = Field(default_factory=list)
-    problems: list[PageProblem] = Field(default_factory=list)
-    excluded_pages: list[PageProblem] = Field(default_factory=list)
-    attempted_pages: int = 0
-    candidate_limit_reached: bool = False
-    selection_method: Literal["lexical_exact_overlap"] = "lexical_exact_overlap"
-    selection_limit: str = "English lexical overlap can miss useful passages. Copy Groups do not establish independence. No truth judgment."
 
 
 FUNCTION_WORDS = frozenset("a an the is are was were be been being of to in on at by for with as and or but that this it its has have had do does did from into than then there their they he she we you i which who whom whose these those".split())

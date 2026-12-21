@@ -73,15 +73,14 @@ class Settings(BaseSettings):
     EVIDENCE_SEARCH_ENABLED: bool = False
     EVIDENCE_CAPTURE_ENABLED: bool = False
     EVIDENCE_RETRIEVAL_TIMEOUT_SECONDS: float = Field(default=60.0, gt=0, le=60)
-    EVIDENCE_SEARCH_TIMEOUT_SECONDS: float = Field(default=15.0, gt=0, le=30)
-    GROQ_QUERY_MODEL: str | None = None
-    EVIDENCE_QUERY_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, le=30)
-    GOOGLE_NEWS_SITE_SCOPE: bool = False
 
     # Stage 4 is a separate, explicitly requested local/dev pilot.
     EVIDENCE_JUDGE_ENABLED: bool = False
     GROQ_JUDGE_MODEL: str | None = None
     EVIDENCE_JUDGE_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0, le=30)
+
+    # Evidence Check search provider key (backend only).
+    TAVILY_API_KEY: SecretStr | None = Field(default=None, repr=False)
 
     model_config = SettingsConfigDict(
         env_file=".env",

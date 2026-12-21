@@ -1,0 +1,69 @@
+{
+  "G1": {
+    "claim_id": "article_3_c2",
+    "passages": [
+      {"tag": "E1", "host": "timesofindia.indiatimes.com", "stance": "says_nothing"},
+      {"tag": "E2", "host": "univest.in", "stance": "opposes"},
+      {"tag": "E3", "host": "ndtvprofit.com", "stance": "says_nothing"},
+      {"tag": "E4", "host": "livemint.com", "stance": "says_nothing"},
+      {"tag": "E5", "host": "business-standard.com", "stance": "says_nothing"},
+      {"tag": "E6", "host": "x.com", "stance": "says_nothing"}
+    ]
+  },
+  "G2": {
+    "claim_id": "article_1_c1",
+    "passages": [
+      {"tag": "E1", "host": "apnews.com", "stance": "says_nothing"},
+      {"tag": "E2", "host": "timesofindia.indiatimes.com", "stance": "supports_only_part"},
+      {"tag": "E3", "host": "aninews.in", "stance": "supports_only_part"},
+      {"tag": "E4", "host": "youtube.com", "stance": "says_nothing"},
+      {"tag": "E5", "host": "usmuslims.com", "stance": "says_nothing"},
+      {"tag": "E6", "host": "indiatoday.in", "stance": "supports_only_part"}
+    ]
+  },
+  "G3": {
+    "claim_id": "article_2_c10",
+    "passages": [
+      {"tag": "E1", "host": "thehindu.com", "stance": "supports_only_part"},
+      {"tag": "E2", "host": "hindustantimes.com", "stance": "says_nothing"},
+      {"tag": "E3", "host": "timesofindia.indiatimes.com", "stance": "supports_only_part"},
+      {"tag": "E4", "host": "bbc.com", "stance": "says_nothing"},
+      {"tag": "E5", "host": "basispointinsight.com", "stance": "says_nothing"},
+      {"tag": "E6", "host": "ustr.gov", "stance": "says_nothing"}
+    ]
+  },
+  "G4": {
+    "claim_id": "9d79502d9b2353e5aa0b114e9c076c56",
+    "passages": [
+      {"tag": "E1", "host": "bbc.co.uk", "stance": "says_nothing"},
+      {"tag": "E2", "host": "timesofindia.indiatimes.com", "stance": "supports_only_part"},
+      {"tag": "E3", "host": "apnews.com", "stance": "supports_only_part"},
+      {"tag": "E4", "host": "straitstimes.com", "stance": "supports"},
+      {"tag": "E5", "host": "serrarigroup.com", "stance": "supports_only_part"},
+      {"tag": "E6", "host": "news18.com", "stance": "supports_only_part"}
+    ]
+  },
+  "G5": {
+    "claim_id": "45adfba90b445f32a87ea973c74fbf1a",
+    "passages": [
+      {"tag": "E1", "host": "timesofindia.indiatimes.com", "stance": "supports_only_part"},
+      {"tag": "E2", "host": "thehindu.com", "stance": "supports_only_part"},
+      {"tag": "E3", "host": "bbc.com", "stance": "supports_only_part"},
+      {"tag": "E4", "host": "sg.news.yahoo.com", "stance": "supports_only_part"},
+      {"tag": "E5", "host": "economy.com.pk", "stance": "supports_only_part"},
+      {"tag": "E6", "host": "bignewsnetwork.com", "stance": "supports_only_part"}
+    ]
+  },
+  "G6": {
+    "claim_id": "1fbaf7cb993f5029b10c16d7a6089c0e",
+    "passages": [
+      {"tag": "E1", "host": "timesofindia.indiatimes.com", "stance": "supports"},
+      {"tag": "E2", "host": "hindustantimes.com", "stance": "supports"},
+      {"tag": "E3", "host": "thehindu.com", "stance": "supports"},
+      {"tag": "E4", "host": "theindiastrategist.substack.com", "stance": "supports"},
+      {"tag": "E5", "host": "econiti.org", "stance": "supports"},
+      {"tag": "E6", "host": "cnbctv18.com", "stance": "supports"}
+    ]
+  }
+}
+

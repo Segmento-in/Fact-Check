@@ -1,0 +1,41 @@
+{
+  "results": [
+    {
+      "claim_id": "article_2_c9",
+      "claim_text": "Commerce Minister Piyush Goyal said $1.8bn worth of Indian agricultural exports including spices, fruits and processed foods would receive preferential duties.",
+      "sent_passages": [
+        {
+          "host": "hindustantimes.com",
+          "text": "On farm goods, Goyal said Indian agricultural exports worth $1.8 billion will get a preferential duty, opening a potential $51 billion US market for spices, tea, coffee, certain fruits and processed foods. In an interview with HT, he said Greer understood that India had not opened its dairy sector to Switzerland, Norway, the UK, Australia or New Zealand either. “Our dairy farmers have small estates with two or three acres each,” he said.",
+          "score": 0.8221891
+        },
+        {
+          "host": "timesofindia.indiatimes.com",
+          "text": "India and the United States have formally signed an interim bilateral trade agreement, setting the stage for improved market access for Indian exporters across several sectors. The agreement covers agriculture, fisheries, textiles, pharmaceuticals, automobiles and manufacturing, while retaining protections for India's sensitive agricultural and dairy sectors. It also provides for tariff exemptions across more than 1,850 Indian product categories.",
+          "score": 0.34753713
+        },
+        {
+          "host": "bbc.com",
+          "text": "This structural imbalance also shapes India's trade policies. Despite its farm surplus, India keeps tariffs high to shield its farmers from cheap imports. It maintains moderate to high tariffs - ranging from zero to 150% - on farm imports.\n\nThe weighted average tariff - the average duty rate per imported product - in India on US farm products is 37.7%, compared to 5.3% on Indian agricultural goodsin the US, according to the Delhi-based think tank Global Trade Research Initiative (GTRI).",
+          "score": 0.3179555
+        },
+        {
+          "host": "moneycontrol.com",
+          "text": "Highlighting the agricultural gains, Goyal said Indian agricultural exports worth $1.8 billion would receive preferential duty treatment, opening access to a potential US market worth $51 billion.\n\nProducts identified for preferential access include spices, tea, coffee, certain fruits such as bananas, mangoes and papaya, and processed food products, including fruit paste, pulp, jams and juices.",
+          "score": 0.84758973
+        },
+        {
+          "host": "opindia.com",
+          "text": "Indian agricultural exports worth $1.8 billion receive preferential duty, opening access to a potential US market worth $51 billion for products such as spices, tea, coffee, certain fruits (bananas, mangoes, papaya, etc) and processed foods (like fruits paste, pulp, jam and juices).",
+          "score": 0.84645087
+        },
+        {
+          "host": "etedge-insights.com",
+          "text": "According to Goyal’s briefing, agricultural exports worth approximately $1.8 billion would receive preferential duty treatment, opening access to a potential US market estimated at $51 billion. Export opportunities include marine products, basmati rice, spices, tea, coffee, oil-seeds, selected fruits, and processed food products. These include fruit paste, pulp, jams and juices. The agreement also identifies opportunities in agroforestry and other processed food categories.",
+          "score": 0.8401279
+        }
+      ],
+      "raw_reply_content": "{\"classifications\":[{\"tag\":\"E1\",\"stance\":\"supports\",\"quote\":\"Goyal said Indian agricultural exports worth $1.8 billion will get a preferential duty, opening a potential $51 billion US market for spices, tea, coffee, certain fruits and processed foods.\"},{\"tag\":\"E2\",\"stance\":\"says_nothing\",\"quote\":\"India and the United States have formally signed an interim bilateral trade agreement, setting the stage for improved market access for Indian exporters across several sectors.\"},{\"tag\":\"E3\",\"stance\":\"says_nothing\",\"quote\":\"Despite its farm surplus, India keeps tariffs high to shield its farmers from cheap imports.\"},{\"tag\":\"E4\",\"stance\":\"supports\",\"quote\":\"Goyal said Indian agricultural exports worth $1.8 billion would receive preferential duty treatment, opening access to a potential US market worth $51 billion.\"},{\"tag\":\"E5\",\"stance\":\"supports\",\"quote\":\"Indian agricultural exports worth $1.8 billion receive preferential duty, opening access to a potential US market worth $51 billion for products such as spices, tea, coffee, certain fruits (bananas, mangoes, papaya, etc) and processed foods (like fruits paste, pulp, jam and juices).\"},{\"tag\":\"E6\",\"stance\":\"supports\",\"quote\":\"According to Goyal’s briefing, agricultural exports worth approximately $1.8 billion would receive preferential duty treatment, opening access to a potential US market estimated at $51 billion.\"}]}"
+    }
+  ]
+}

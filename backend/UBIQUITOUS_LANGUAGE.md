@@ -1,6 +1,6 @@
 # Ubiquitous Language — Fact Checker (Backend)
 
-Status: **v3.3** (2026-12-12). Split from the single v1 file and rebuilt from the 6-stage architecture ("factcheck architecture_v1.drawio"). This file holds the **pipeline terms**. Screen terms live in the frontend file.
+Status: **v3.4** (2026-12-17). Split from the single v1 file and rebuilt from the 6-stage architecture ("factcheck architecture_v1.drawio"). This file holds the **pipeline terms**. Screen terms live in the frontend file.
 
 - **Shared terms** (first section) are word-for-word identical in both files. Change one, change both.
 - Terms marked *(open)* are not decided yet.
@@ -14,17 +14,31 @@ Status: **v3.3** (2026-12-12). Split from the single v1 file and rebuilt from th
 | **Content** | Any text, post, article or link that enters the system to be checked, either submitted by a User or delivered by a Feed. | News, post, info, AI content |
 | **Content Kind** | What sort of Content the User says they are giving: Claim or text, Article link, Social post, or Headline. A hint that helps the pipeline. It never changes a Verdict, and the pipeline still checks the Content itself. | Tab, Mode, Tool, Type |
 | **Claim** | One single, checkable statement about the world, pulled out of Content. | Fact, news, statement, info |
-| **Claim Record** | A Claim with its original sentence, location, preceding context, Sensitive Domain tag and review flags; its ID is durable only when Claim storage is enabled and committed. | Claim row, claim object |
+| **Claim Record** | A saved Claim with its Source Sentence, its place and offsets in the Content, the sentence before it, its Sensitive Domain tag and its Search Queries. | Claim row, claim object |
+| **Source Sentence** | The exact ORIGINAL span of the Content that a Claim was taken from (not the model's string). Code finds it in the Content and keeps its start and end offsets. | Quote (for a Claim), Proposal Span |
+| **Source Sentence Check** | The one code check on a Claim: its Source Sentence must occur in the Content. A Claim that fails is a Removed Claim. | Claim Fence |
+| **Removed Claim** | A Claim the model returned that code dropped because its Source Sentence was not found, or it was a duplicate, or it went over the limit. The User sees only a count. | Rejected claim, failed claim, skipped claim |
+| **Skipped Statement** | An opinion, joke, plan or other statement the model marked as not checkable. The User sees only a count. | Removed Claim |
+| **Search Queries** | Up to three short keyword queries the model writes for one Claim in the same call that writes the Claim. They are search words only, never a Claim rewrite and never Evidence. | Keywords, Search Plan, Search Anchors, phrases |
+| **Article Cap** | The longest Article Text the Claim step accepts. | Text limit |
 | **Content ID** | The durable identifier of one saved Content and its extracted Claim Records; never a Verification Report ID. | Report ID, article ID |
 | **Source** | A site on the Trusted Source List that can give Evidence. | Blogs, news, website |
 | **Trusted Source List** | The reviewed list of 13 Sources eligible to supply Evidence; membership alone does not establish truth or independence. | Whitelist, allowlist, source pool |
 | **Discovery Page** | A background page used to find links to original Sources; its text is not Evidence. | Evidence page, proof |
 | **Search Anchor** | A short exact span of a saved Claim used in a Search Query; never an added fact or Evidence. | Added keyword, proof |
 | **Search Plan** | Up to two code-validated Search Queries proposed for one saved Claim; never a Claim rewrite or Evidence. | Research result, proof, Verdict |
-| **Candidate Page** | A page URL returned by a discovery provider and retained under the Trusted Source policy; not fetched or accepted as Evidence yet. | Evidence, proof, search snippet |
-| **Evidence** | A passage fetched from a real page of a Source, kept with its link, an explicit page date or null, and UTC fetch time. Never hand-written, seeded or recalled from an LLM's memory. | Proof (code and data), data, reference, snippet from memory |
+| **Candidate Page** | A page URL the Fallback Provider returned, kept under the public-HTTPS rule (or, in legacy discovery endpoints, the Trusted Source policy); its text must be captured by our own page reader before it can become Evidence. | Evidence, proof, search snippet |
+| **Evidence** | A Passage taken from a real web page, either a snippet the Search Provider returned or text our own page reader captured. It is kept with its link, its explicit page date or null, and its UTC retrieval time. It is never written by hand, never seeded, and never recalled from LLM memory. | Source (for the passage), proof |
+| **Search Provider** | The outside service that returns web results and short snippets for a Search Query. Tavily today. It can be replaced. | Search engine, API |
+| **Fallback Provider** | Google News RSS plus our own page reader (under the public-HTTPS rule and Safe Fetcher protections), used only when the Search Provider returns too little or fails. | Backup search |
+| **Relevance Floor** | The lowest Search Provider score a result may have to be used. | Score cutoff, quality threshold |
+| **Social Skip** | Results from social-media hosts are not used and are counted. | Social filter, social ban |
+| **Copy Group** | Passages with identical text, a shared run of 100 or more characters, or the same page, merged so they count once. | Duplicate group |
 | **Stance** | How one piece of Evidence relates to a Claim: supports, opposes, supports only part, or says nothing. | Side, direction, refutes, neutral |
-| **Judge** | The Groq LLM step that gives a Stance and an exact quote for each passage. It never picks the Verdict. | LLM judge, verdict model, validator |
+| **Judge** | The LLM that gives each Passage one Stance and an exact quote, in one call per Claim. It never gives a Verdict. | Classifier, grader |
+| **Quote Check** | The one code check on a Judge answer: its quote must occur in its Passage. A Passage that fails is a Removed Passage. | Code Fence |
+| **Removed Passage** | A Passage whose Judge answer was missing, had an invalid Stance, a too-short quote, or a quote not found in the Passage. The User sees only a count. | Dropped result |
+| **Evidence Check** | One check of one saved Claim: web search, passage selection, one Judge call, and the Verdict rules. The result lives on screen only. | Automatic Check, Source Comparison, retrieval |
 | **Verdict** | The final label on a Claim, set by our code from the Stances. Four kinds: Supported, Refuted, Mixed, Not Enough Evidence. The User sees plain words, never these names. | Result, answer, fact-or-hype |
 | **Confidence** | How sure we are about a Verdict, shown in words only: Very sure, Fairly sure, Not very sure. | Accuracy, certainty, sureness, percent, Low/Medium/High, "highly sure" |
 | **Verification Report** | The result for one Content: its Claims, each with a Verdict, a Confidence and its proof. | Output, result page, analysis |
@@ -37,7 +51,7 @@ Status: **v3.3** (2026-12-12). Split from the single v1 file and rebuilt from th
 | **Editor** | A person who reviews risky Claims. After they confirm or change one, the User sees "checked by a person". | Admin, moderator |
 | **Could Not Finish** | A check that stopped. The User sees a plain reason and a Try again button. Never a Verdict. | Error, failed verdict |
 | **Proposal Span** | An original exact model proposal with absolute text offsets, kind and proposed Sensitive Domain; provenance only, not a certified complete assertion. | Normalised fact, approved Claim |
-| **Captured Page** | Actual cleaned text fetched from an eligible Source, with requested/final URLs, explicit publication date or null, and UTC fetch time; no truth or independence judgment. | Search snippet, generated Evidence |
+| **Captured Page** | The cleaned text our own page reader took from a Candidate Page, with requested/final URLs, explicit publication date or null, and UTC fetch time; no truth or independence judgment. | Search snippet, generated Evidence |
 | **Discovery Acknowledgement** | Explicit request-local acceptance of unresolved review warnings for discovery and retrieval; it changes no saved Claim and grants no approval for judging or a Verdict. | Review resolution, truth approval |
 | **Source Comparison** | A request-local comparison of one saved Claim with quotes from one freshly captured eligible page, showing per-quote Stances and no Claim Verdict. | Truth result, Publisher verdict, report |
 
@@ -59,7 +73,7 @@ Status: **v3.3** (2026-12-12). Split from the single v1 file and rebuilt from th
 | **Claimant** | The person or account that made the Claim (for example an X user). | Source, author, poster |
 | **Origin** | The first place the Claim appeared (for example one X post). | Source, origin source |
 | **Ingestion** | The step that pulls new Articles from a Feed. | Fetching, scraping |
-| **Safe Fetcher** | The code that opens a link: it checks the address, then every redirect, and refuses private addresses and unsafe links. Used for Content links and, with a stricter rule, for Evidence pages. | Scraper, downloader, crawler |
+| **Safe Fetcher** | The code that opens a link: it checks the address, then every redirect, and refuses private addresses and unsafe links. Used for Content links and the Fallback Provider's Candidate Pages (public HTTPS only; its address and redirect protections are unchanged), as well as legacy capture endpoints. | Scraper, downloader, crawler |
 | **Article Text** | The clean main text of a page: headline, writer, date and story, without ads, menus, cookie notices or "related stories". | Body, content, description |
 | **Chunk** | One or two sentences holding one fact, with its place in the Content and the sentence before it. Cut by code, never by an LLM. | Paragraph, snippet, segment |
 
@@ -82,10 +96,9 @@ Status: **v3.3** (2026-12-12). Split from the single v1 file and rebuilt from th
 | **Query Planner** | The LLM step that proposes short Claim-text anchors for focused and broader searches; code checks grounding, retained roles and generic context, never truth or semantic entity identity. | Judge, autonomous researcher |
 | **Wikidata Helper** | Adds extra names and spellings to a Search Query. Adds nothing when unsure. Never Evidence. *(try and compare)* | Knowledge source |
 | **Lookalike Site** | A fake address that imitates a Source (for example `apnews.com.fake-site.com`). Thrown out. | Spoof, mirror |
-| **Copy Group** | The group of copies of one story. All copies share one id and count once. | Duplicate set, syndication |
 | **Independent Source** | A Source whose Evidence is not a copy of another's. Ten copies of one wire story count as one. | Separate site, different outlet |
 | **Passage** | A short stretch of page text that may become Evidence. Code keeps the best 2 or 3 per Claim, with link and date. Ranking compared against BM25. *(try and compare)* | Snippet |
-| **Evidence Record** | The saved Evidence: tag like [E1], passage, link, real link (copy tricks removed), Copy Group id, page date, fetch date, then Stance, exact quote and fence result. | Evidence row |
+| **Evidence Record** | One Passage kept as Evidence on the wire: tag, quote, Stance, link, host, site name, title, page date or null, retrieval time, provider, preferred flag, Copy Group id. | Evidence row |
 | **No Proof Found** | The case with no passage. The answer is Not Enough Evidence, and the Judge is skipped. | Empty result |
 
 ## Stage 4: Judging and the Code Fence
@@ -505,7 +518,7 @@ Flagged Claims still require discovery acknowledgement. Claims with a blocking r
 
 ## Judge omission rule and Reuters skip - 2026-12-16
 
-- Step 0 Gate B confirmed `[E3]` (`supports_only_part`) omitted `not` (along with `said`) and `[E2]` (`says_nothing`) omitted `said` and `would`. The Code Fence was right to reject; `evidence_classification.py` remains unchanged.
+- Step 0 Gate B confirmed `[E3]` (`supports_only_part`) omitted `not` (along with `said`) and `[E2]` (`says_nothing`) omitted `said` and `would`. The Code Fence was right to reject; the Code Fence rules in `evidence_classification.py` remain unchanged.
 - `FETCH_BLOCKED_DOMAINS` (`reuters.com`) skips Reuters and its subdomains in Google News discovery before they count toward the 5-link resolution cap (counted in `filtered_urls`), while `reuters.com` stays in `TRUSTED_SOURCES`.
 - Step 3 scope A/B repeat on two G20 Claims (`051f3420`, `51ba2835`) yielded 3 readable pages unscoped (`1 + 2`) vs 0 scoped (`0 + 0`); `GOOGLE_NEWS_SITE_SCOPE` stays `False` (safer option kept).
 

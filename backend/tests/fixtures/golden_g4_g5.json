@@ -1,0 +1,96 @@
+{
+  "G4": {
+    "golden_id": "G4",
+    "content_id": "f13a82bd1b4149c2bd68120218f2ff73",
+    "claim_id": "9d79502d9b2353e5aa0b114e9c076c56",
+    "origin_url": "https://www.bbc.com/news/articles/cmge3ld1vvxdo",
+    "claim_text": "They aim to more than double annual bilateral trade in goods and services to $500bn by 2030, from roughly $240bn in 2025.",
+    "original_sentence": "They aim to more than double annual bilateral trade in goods and services to $500bn by 2030, from roughly $240bn in 2025.",
+    "previous_sentence": "But experts say it is unclear what India will gain in return for opening up its market to American goods.",
+    "sent_passages": [
+      {
+        "tag": "E1",
+        "host": "bbc.co.uk",
+        "url": "https://www.bbc.co.uk/news/articles/c23ndleveymo",
+        "text": "Modi and Trump committed to negotiating the first phase of a trade agreement by autumn 2025. Talks will focus on market access, tariff reductions and supply chain integration across goods and services.\n\n\"The announcement that the two sides will pursue a trade deal gives India an opportunity to negotiate for reduced tariffs on both sides. That would be a boon not only for the US-India relationship, but also for an Indian economy that's sputtered in recent months,\" says Mr Kugelman."
+      },
+      {
+        "tag": "E2",
+        "host": "timesofindia.indiatimes.com",
+        "url": "https://timesofindia.indiatimes.com/business/india-business/india-us-trade-deal-breakthrough-likely-at-g20-what-us-officials-said/amp_articleshow/136684783.cms",
+        "text": "However, the latest comments from the US administration suggest the possibility of a breakthrough at the summit, where Prime MinisterNarendra Modi is expected to meet US President Donald Trump.\n\nThe negotiations have seen several rounds of discussions since India and the US launched talks for a Bilateral Trade Agreement (BTA) in February 2025. Both countries have set a target of more than doubling bilateral trade to $500 billion by 2030 under Mission 500."
+      },
+      {
+        "tag": "E3",
+        "host": "apnews.com",
+        "url": "https://apnews.com/article/trump-tariffs-russia-india-9e388a55583e7007149819c52f0fd71b",
+        "text": "The new tariffs on India could complicate its goal of doubling bilateral trade with the U.S. to $500 billion by 2030. The two countries have had five rounds of negotiations for a bilateral trade agreement. While U.S. has been seeking greater market access and zero tariff on almost all its exports, India has expressed reservations on throwing open sectors such as agriculture and dairy, which employ a bulk of the country’s population for livelihood, Indian officials said."
+      },
+      {
+        "tag": "E4",
+        "host": "straitstimes.com",
+        "url": "https://www.straitstimes.com/asia/south-asia/india-us-strike-us500b-interim-trade-deal-adding-to-new-delhis-major-pacts-with-canada-and-the-eu?ref=latest-headlines",
+        "text": "While the final deal has yet to be signed and exact details are not known, a US statement said that both countries have set a target of doubling their bilateral trade in goods and services to US$500 (S$650.4) billion by 2030, up from around US$240 billion in 2025."
+      },
+      {
+        "tag": "E5",
+        "host": "serrarigroup.com",
+        "url": "https://serrarigroup.com/us-and-india-seal-trade-pact-with-500-billion-ambition",
+        "text": "The United States has historically maintained a substantial merchandise trade deficit with India, reflecting the scale of American imports of Indian manufactured goods and other products relative to its exports.\n\nAccording to the latest bilateral trade statistics, US–India trade in goods and services reached approximately $240 billion in 2025, increasing by around 12% from the previous year."
+      },
+      {
+        "tag": "E6",
+        "host": "news18.com",
+        "url": "https://www.news18.com/india/india-us-deal-mission-500-billion-dollars-how-pm-modi-and-trump-plan-to-double-trade-by-2030-ws-lrt-10467160.html",
+        "text": "The scale of the ambition becomes clearer when viewed against the existing trade relationship. According to the US Trade Representative (USTR), total trade in goods and services between the two countries stood at an estimated $239.6 billion in 2025, an increase of 12.1 per cent over the previous year. The $500-billion target would therefore mean more than doubling the current trade volume in five years."
+      }
+    ]
+  },
+  "G5": {
+    "golden_id": "G5",
+    "content_id": "f13a82bd1b4149c2bd68120218f2ff73",
+    "claim_id": "45adfba90b445f32a87ea973c74fbf1a",
+    "origin_url": "https://www.bbc.com/news/articles/cmge3ld1vvxdo",
+    "claim_text": "Delhi is committing to buy $500bn (£389bn) worth of American goods over the next five years.",
+    "original_sentence": "Delhi committing to buy $500bn (£389bn) worth of American goods over the next five years.",
+    "previous_sentence": "India-US trade deal: What do both sides gain from the $500bn pact?",
+    "sent_passages": [
+      {
+        "tag": "E1",
+        "host": "timesofindia.indiatimes.com",
+        "url": "https://timesofindia.indiatimes.com/business/india-business/500-billion-us-goods-buying-pledge-piyush-goyal-explains-what-indias-commitment-really-means/articleshow/136745327.cms",
+        "text": "NEW DELHI: India's plan to buy goods worth $500 billion from the US over the next five years is not a legally binding commitment, commerce and industry minister Piyush Goyal has clarified."
+      },
+      {
+        "tag": "E2",
+        "host": "thehindu.com",
+        "url": "https://www.thehindu.com/news/national/india-intends-to-purchase-500-billion-of-us-goods-over-next-5-years-statement/article71816065.ece",
+        "text": "India has expressed intentions to purchase $500 billion worth of goods from the U.S. over the next five years, including energy products, aircraft and aircraft engines, precious metals, technology products and coking coal, according to a joint statement.\n\nThe purchase, however, will be subject to availability, technical feasibility and commercial terms."
+      },
+      {
+        "tag": "E3",
+        "host": "bbc.com",
+        "url": "https://www.bbc.com/news/articles/c62036e10d9o",
+        "text": "A joint statement confirmed that India will purchase $500bn (£367.4bn) worth of US goods over five years, but did not mention a pledge by Delhi to stop Russian oil purchases.\n\nEarlier last week, the countries had announced a trade deal, with the US cutting tariffs on Indian goods to 18% from 50%.\n\nFinal negotiations are still under way, but the interim deal has raised four key questions."
+      },
+      {
+        "tag": "E4",
+        "host": "sg.news.yahoo.com",
+        "url": "https://sg.news.yahoo.com/modi-secures-500bn-india-us-091803687.html",
+        "text": "The two countries reached an initial understanding in February, but negotiations were delayed after the U.S. Supreme Court struck down Trump's sweeping tariffs and Washington launched fresh trade ‌investigations.\n\nUnder the deal, India plans to buy $500 billion worth of U.S. products over the next five years, from energy, aircraft and aircraft engines to ​graphics processing units, data centre equipment and coking coal, its trade ministry said."
+      },
+      {
+        "tag": "E5",
+        "host": "economy.com.pk",
+        "url": "https://economy.com.pk/indias-500bn-us-trade-deal-what-the-commitment-really-means?amp=1",
+        "text": "On the evening of 24 May 2026, Marco Rubio posted on X with the satisfaction of a man closing a deal. The US Secretary of State was wrapping up a four-day New Delhi visit and had something to show for it. “India has committed to purchasing $500 billion in US goods over the next five years,” he wrote, crediting Ambassador Sergio Gor and producing the kind of superlative-laden congratulations that travel well in certain political circles."
+      },
+      {
+        "tag": "E6",
+        "host": "bignewsnetwork.com",
+        "url": "https://www.bignewsnetwork.com/news/279504153/india-committed-to-buy-500-billion-in-us-energy-aircraft-tech-products-over-5-years-us-trade-representative",
+        "text": "Miami (Florida) \\[US], December 15 (ANI): In a major stride towards deeper bilateral commerce, India has agreed to a sweeping trade pledge, committing to purchase USD 500 billion worth of American products over the coming five years while eliminating or reducing tariffs on all US industrial goods, US Trade Representative Jamieson Greer announced on Monday, even as he maintained that Washington will retain important tariff protections for domestic workers."
+      }
+    ]
+  }
+}

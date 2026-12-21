@@ -2,7 +2,9 @@
 
 from typing import List
 import re
+import unicodedata
 from urllib.parse import urlsplit, urlunsplit
+import httpx
 from app.models import TrustedSource
 
 TRUSTED_SOURCES: List[TrustedSource] = [
@@ -78,9 +80,63 @@ TRUSTED_SOURCES: List[TrustedSource] = [
 # ponytail: returns HTTP 401 to our fetcher; remove when a working fetch path exists.
 FETCH_BLOCKED_DOMAINS = frozenset({"reuters.com"})
 
+SOCIAL_HOSTS = frozenset({
+    "instagram.com",
+    "facebook.com",
+    "x.com",
+    "twitter.com",
+    "youtube.com",
+    "youtu.be",
+    "linkedin.com",
+    "tiktok.com",
+    "reddit.com",
+})  # Social-media hosts excluded from Evidence (AM-7, AM-13).
+
+PUBLIC_HTTPS_MAX_URL_CHARS = 2_000
+_PUBLIC_HOST_RE = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
+
+
+def extract_host(canon_url: str) -> str:
+    host = (urlsplit(canon_url).hostname or "").lower().rstrip(".")
+    return host[4:] if host.startswith("www.") else host
+
 
 def host_matches_domain(host: str, domain: str) -> bool:
     return host == domain or host.endswith("." + domain)
+
+
+def is_social_host(host: str) -> bool:
+    return any(host_matches_domain(host, domain) for domain in SOCIAL_HOSTS)
+
+
+def is_public_hostname(host: str | None) -> bool:
+    if not isinstance(host, str) or not 1 <= len(host) <= 253:
+        return False
+    return _PUBLIC_HOST_RE.fullmatch(host.lower()) is not None
+
+
+def public_https_url(value) -> str | None:
+    """Validate and normalize a public HTTPS article URL under T4 rules."""
+    if not isinstance(value, str) or not 1 <= len(value) <= PUBLIC_HTTPS_MAX_URL_CHARS:
+        return None
+    if "\\" in value or any(
+        c.isspace() or ord(c) < 32 or ord(c) == 127 or unicodedata.category(c) in {"Cc", "Cs"}
+        for c in value
+    ):
+        return None
+    try:
+        parts = urlsplit(value)
+        if (parts.scheme.lower() != "https" or parts.username is not None or parts.password is not None
+                or parts.port not in (None, 443) or parts.path in ("", "/")):
+            return None
+        host = (parts.hostname or "").lower()
+        if not is_public_hostname(host):
+            return None
+        normalized = urlunsplit(("https", host, parts.path, parts.query, ""))
+        httpx.URL(normalized)
+        return normalized
+    except (ValueError, httpx.InvalidURL, UnicodeError):
+        return None
 
 
 def is_fetch_blocked_host(host: str | None) -> bool:

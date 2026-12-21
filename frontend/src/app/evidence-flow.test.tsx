@@ -1,7 +1,13 @@
+import { StrictMode } from 'react';
 import '@testing-library/jest-dom/vitest';
 import { render, screen, fireEvent, cleanup, act, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { describe, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import CheckPage from './page';
+import { createEvidenceWorkflow } from '@/lib/data-source/evidence-live';
+import { STANCE_SENTENCE } from '@/components/LiveEvidenceResult';
+import g20Fixture from './__fixtures__/g20.json';
+import bbcFixture from './__fixtures__/bbc.json';
+import feedDrugFixture from './__fixtures__/feed-drug.json';
 import { CONTENT_KIND_LABEL, CONTENT_KIND_ORDER, LIVE_ARTICLE_LINK_HELP } from '@/lib/vocabulary';
 import { hasEmoji, hasPercent } from '@/test/text-rules';
 import { getContrastBetweenTokens } from '@/lib/contrast';
@@ -22,14 +28,51 @@ const claim = {
 const saved = { status: 'ok', reason: null, message: 'Saved.', content_id: contentId,
   schema_version: 2, claims: [claim], skipped_statements: [] };
 const quote = 'The Riverford bridge opened in 2024.';
-const captured = { text: '🚀 ' + quote, page_index: 0, final_url: publisherUrl,
-  requested_url: publisherUrl, canonical_url: null, source_domain: 'hindustantimes.com',
-  page_date: null, fetched_at: '2026-12-02T11:40:03Z', copy_group_id: 'G1' };
-const found = { status: 'ok', outcome: 'passages_found', reason: null, message: 'Passages found.',
-  content_id: contentId, claim, review_warnings_acknowledged: true, origin_status: 'known',
-  pages: [captured], passages: [{ ...captured, tag: '[E1]', text: quote, start: 2, end: 38 }],
-  problems: [], excluded_pages: [], copy_groups: [{ id: 'G1', page_indexes: [0], basis: 'single_page', independence: 'not_established' }],
-  discovery: { coverage_note: 'Bounded discovery can miss pages.', candidates: [{ url: publisherUrl }] } };
+const found = {
+  status: 'ok',
+  schema_version: 1,
+  outcome: 'checked',
+  message: 'Evidence found and compared. Read the sources before you rely on this.',
+  claim_id: claim.id,
+  verdict: 'supported',
+  confidence: 'fairly_sure',
+  proofs: [{
+    tag: 'E1',
+    stance: 'supports',
+    quote,
+    url: publisherUrl,
+    host: 'hindustantimes.com',
+    site_name: 'Hindustan Times',
+    title: 'Bridge opens',
+    published_date: null,
+    fetched_at: '2026-12-02T11:40:03Z',
+    provider: 'tavily',
+    preferred: true,
+    copy_group_id: 'G1',
+  }],
+  counts: {
+    supports: 1,
+    supports_only_part: 0,
+    opposes: 0,
+    says_nothing: 0,
+    sites: { supports: 1, supports_only_part: 0, opposes: 0 },
+  },
+  passages_removed: 0,
+  search_notes: {
+    queries_run: 3,
+    queries_failed: 0,
+    results_skipped: 0,
+    low_relevance_dropped: 0,
+    social_skipped: 0,
+    origin_excluded: 0,
+    duplicates_merged: 0,
+    passages_judged: 1,
+    passages_trimmed: 0,
+    fallback_used: false,
+    fallback_issue: null,
+    tavily_issue: null,
+  },
+};
 
 const requests: { url: string; init: RequestInit }[] = [];
 let claimsReply: () => unknown;
@@ -48,21 +91,12 @@ beforeEach(() => {
     const data = input.endsWith('/api/content/extract')
       ? { status: 'ok', text: claim.claim_text, word_count: 5, final_url: articleUrl, message: 'Extracted.' }
       : input.endsWith('/api/claims/extract') ? claimsReply()
-      : input.endsWith('/api/evidence/retrieve') ? evidenceReply()
-      : input.endsWith('/api/evidence/classify') ? { ...evidenceReply() as typeof found, outcome: 'no_usable_passages', pages: [], passages: [], classifications: [] }
+      : input.endsWith('/api/evidence/check') ? evidenceReply()
       : (() => { throw new Error('Unexpected external HTTP request'); })();
-    return new Response(JSON.stringify(data), { status: input.endsWith('/api/evidence/retrieve') ? evidenceStatus : 200, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify(data), { status: input.endsWith('/api/evidence/check') ? evidenceStatus : 200, headers: { 'Content-Type': 'application/json' } });
   }));
 });
 
-it('does not present a contradictory HTTP failure body as successful passages', async () => {
-  await extractAndChoose();
-  evidenceStatus = 503;
-  fireEvent.click(screen.getByLabelText('I understand these review notes and want to find sources.'));
-  expect(await screen.findByRole('alert')).toHaveTextContent('unexpected response');
-  expect(screen.queryByText(quote)).not.toBeInTheDocument();
-  expect(requests).toHaveLength(3);
-});
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 function startArticle() {
@@ -75,24 +109,16 @@ async function extractAndChoose() {
   fireEvent.click(await screen.findByRole('radio', { name: claim.claim_text }));
 }
 
-it('takes an Article URL through saved Claims and one acknowledged evidence search without a fake report', async () => {
+it('sends UUID v4 Idempotency-Key on extraction and renders no report link in live mode', async () => {
   await extractAndChoose();
   expect(screen.queryByRole('button', { name: 'Find sources' })).not.toBeInTheDocument();
-  expect(requests).toHaveLength(2);
-  fireEvent.click(screen.getByLabelText('I understand these review notes and want to find sources.'));
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   expect(await screen.findByText(quote)).toBeInTheDocument();
-  expect(screen.getByText('Publication date not supplied')).toBeInTheDocument();
-  const link = screen.getByRole('link', { name: 'Read source article' });
-  expect(link).toHaveAttribute('href', publisherUrl);
-  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   expect(requests).toHaveLength(3);
   expect(JSON.parse(requests[0].init.body as string)).toEqual({ url: articleUrl });
   expect(JSON.parse(requests[1].init.body as string)).toEqual({ text: claim.claim_text });
   const key = new Headers(requests[1].init.headers).get('Idempotency-Key');
   expect(key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-  expect(JSON.parse(requests[2].init.body as string)).toEqual({ content_id: contentId, claim_id: claim.id,
-    provider: 'google_news', query_strategy: 'llm', acknowledge_review_warnings: true, origin_url: articleUrl });
-  expect(screen.queryByText('Supported', { exact: true })).not.toBeInTheDocument();
   expect(document.querySelector('a[href^="/report/"]')).not.toBeInTheDocument();
 });
 
@@ -113,64 +139,16 @@ it('retries an uncertain Claim save with the identical key/text and a new intend
   expect(new Headers(requests[4].init.headers).get('Idempotency-Key')).not.toBe(key);
 });
 
-it.each([1, 2])('allows a safety-tagged warning-free Claim without acknowledgement in schema %s', async version => {
-  const ordinary = { ...claim, needs_review: false, review_reasons: [], proposal_spans: version === 1 ? undefined : claim.proposal_spans };
-  claimsReply = () => ({ ...saved, schema_version: version, claims: [ordinary] });
-  evidenceReply = () => ({ ...found, claim: ordinary, review_warnings_acknowledged: false });
-  await extractAndChoose();
-  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-  await screen.findByRole('button', { name: 'Check again' });
-  expect(requests).toHaveLength(4);
-  expect(JSON.parse(requests[2].init.body as string).acknowledge_review_warnings).toBe(false);
-});
-
-it('resets acknowledgement on another flagged Claim and never searches it before acknowledgement or on option changes', async () => {
+it('shows expandable original sentence and preceding context', async () => {
   const second = { ...claim, id: 'c'.repeat(32), claim_text: 'The council approved the bridge.', original_sentence: 'The council approved the bridge.', previous_sentence: claim.claim_text };
   claimsReply = () => ({ ...saved, claims: [claim, second] });
-  await extractAndChoose();
-  fireEvent.click(screen.getByRole('checkbox'));
+  evidenceReply = () => ({ ...found, claim_id: second.id });
+  startArticle();
+  fireEvent.click(await screen.findByRole('radio', { name: second.claim_text }));
   await screen.findByRole('button', { name: 'Check again' });
-  fireEvent.click(screen.getByRole('button', { name: 'Change claim' }));
-  fireEvent.click(screen.getByRole('radio', { name: second.claim_text }));
-  expect(screen.getByRole('checkbox')).not.toBeChecked();
-  expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByText('Advanced options'));
-  fireEvent.change(screen.getByLabelText('Search provider'), { target: { value: 'newsapi' } });
-  fireEvent.change(screen.getByLabelText('Query method'), { target: { value: 'deterministic' } });
-  expect(requests).toHaveLength(3);
   fireEvent.click(screen.getByText('Read the claim in context'));
   expect(screen.getByText('Preceding context')).toBeVisible();
-});
-
-it.each(['empty', 'partial', 'failure'])('shows %s retrieval distinctly without a retry or fallback', async mode => {
-  evidenceReply = () => mode === 'partial' ? { ...found, outcome: 'partial', problems: [{ url: null, reason: 'timeout', message: 'A second page timed out.' }] }
-    : { ...found, status: mode === 'failure' ? 'could_not_finish' : 'ok', outcome: mode === 'failure' ? null : 'no_usable_passages',
-        reason: mode === 'failure' ? 'provider_unavailable' : null, pages: [], passages: [] };
-  evidenceStatus = mode === 'failure' ? 503 : 200;
-  await extractAndChoose();
-  fireEvent.click(screen.getByRole('checkbox'));
-  const heading = mode === 'partial' ? 'Some sources found; search incomplete' : mode === 'empty' ? 'No usable evidence found' : 'Search could not finish';
-  expect(await screen.findByText(heading)).toBeInTheDocument();
-  if (mode === 'partial') { expect(screen.getByText(quote)).toBeInTheDocument(); expect(screen.getByText('A second page timed out.')).toBeInTheDocument(); }
-  else expect(screen.queryByText(quote)).not.toBeInTheDocument();
-  expect(requests).toHaveLength(3);
-});
-
-it.each(['offset', 'unsafe_link', 'claim', 'content', 'warnings'])('rejects mismatched %s in the returned passages', async fault => {
-  evidenceReply = () => {
-    const result = structuredClone(found);
-    if (fault === 'offset') result.passages[0].start = 3;
-    if (fault === 'unsafe_link') result.pages[0].final_url = result.passages[0].final_url = 'javascript:alert(1)';
-    if (fault === 'claim') result.claim.id = 'd'.repeat(32);
-    if (fault === 'content') result.content_id = 'e'.repeat(32);
-    if (fault === 'warnings') { result.claim.needs_review = false; result.claim.review_reasons = []; }
-    return result;
-  };
-  await extractAndChoose();
-  fireEvent.click(screen.getByRole('checkbox'));
-  expect(await screen.findByRole('alert')).toHaveTextContent('unexpected response');
-  expect(screen.queryByText(quote)).not.toBeInTheDocument();
-  expect(requests).toHaveLength(3);
+  expect(screen.getByText('Source sentence')).toBeVisible();
 });
 
 it('keeps unsaved extraction from becoming searchable', async () => {
@@ -189,9 +167,8 @@ it('shows no checkable Claims without a report or an evidence call', async () =>
   expect(requests).toHaveLength(2);
 });
 
-it('clears old Claims and passages when the Article URL changes', async () => {
+it('clears old Claims and results when the Article URL changes', async () => {
   await extractAndChoose();
-  fireEvent.click(screen.getByRole('checkbox'));
   await screen.findByText(quote);
   fireEvent.click(screen.getByText('Article and extracted text'));
   fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: 'https://apnews.com/article/another' } });
@@ -201,17 +178,18 @@ it('clears old Claims and passages when the Article URL changes', async () => {
 });
 
 it('bounds a stalled request and leaves retry explicit', async () => {
-  await extractAndChoose();
+  startArticle();
+  const radio = await screen.findByRole('radio', { name: claim.claim_text });
   vi.useFakeTimers();
   vi.mocked(fetch).mockImplementationOnce((input, init) => {
     requests.push({ url: String(input), init: init! });
     return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))));
   });
-  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(radio);
   expect(screen.getByLabelText('Article URL')).toBeDisabled();
   await act(async () => { await vi.advanceTimersByTimeAsync(70_000); });
   expect(screen.getByRole('alert')).toHaveTextContent('took too long');
-  expect(screen.getByRole('button', { name: 'Check again' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
   expect(requests).toHaveLength(3);
 });
 
@@ -324,38 +302,6 @@ it('verifies locked text contrast on canvas is at least 4.5:1', () => {
   expect(ratio).toBeGreaterThanOrEqual(4.5);
 });
 
-it('accepts a new note-only Claim without an acknowledgement checkbox and sends acknowledge_review_warnings false', async () => {
-  const noteOnly = { ...claim, needs_review: false, review_reasons: ['unsupported_normalisation'] };
-  claimsReply = () => ({ ...saved, claims: [noteOnly] });
-  evidenceReply = () => ({ ...found, claim: noteOnly, review_warnings_acknowledged: false });
-
-  startArticle();
-  const radio = await screen.findByRole('radio', { name: noteOnly.claim_text });
-  expect(radio).toBeInTheDocument();
-  fireEvent.click(radio);
-
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-  await screen.findByRole('button', { name: 'Check again' });
-  expect(JSON.parse(requests[2].init.body as string).acknowledge_review_warnings).toBe(false);
-});
-
-it('accepts a legacy note-only Claim with needs_review true and shows the acknowledgement checkbox', async () => {
-  const legacyNoteOnly = { ...claim, needs_review: true, review_reasons: ['unsupported_normalisation'] };
-  claimsReply = () => ({ ...saved, claims: [legacyNoteOnly] });
-  evidenceReply = () => ({ ...found, claim: legacyNoteOnly, review_warnings_acknowledged: true });
-
-  await extractAndChoose();
-
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  const checkbox = screen.getByLabelText('I understand these review notes and want to find sources.');
-  expect(checkbox).toBeInTheDocument();
-  expect(checkbox).not.toBeChecked();
-  fireEvent.click(checkbox);
-  expect(await screen.findByText(quote)).toBeInTheDocument();
-  expect(JSON.parse(requests[2].init.body as string).acknowledge_review_warnings).toBe(true);
-});
-
 it.each([
   { label: 'blocking reason with needs_review false', needs_review: false, review_reasons: ['unresolved_reference'] },
   { label: 'empty reasons with needs_review true', needs_review: true, review_reasons: [] as string[] },
@@ -368,4 +314,921 @@ it.each([
   expect(await screen.findByRole('alert')).toHaveTextContent('unexpected response');
   expect(screen.queryByRole('radio', { name: invalidClaim.claim_text })).not.toBeInTheDocument();
   expect(requests).toHaveLength(2);
+});
+
+// T2 F1: schema 3 Claim list, no review UI, no checkbox, removed & skipped counts
+it('F1: renders schema 3 Claim list with no flag text, no checkbox, and singular count lines when 1', async () => {
+  claimsReply = () => structuredClone(g20Fixture);
+  startArticle();
+
+  expect(await screen.findByRole('radio', { name: g20Fixture.claims[0].claim_text })).toBeInTheDocument();
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Review notes/i)).not.toBeInTheDocument();
+  expect(screen.queryByText('Waiting for claim review')).not.toBeInTheDocument();
+
+  const removedLine = screen.getByText('1 Claim removed');
+  const skippedLine = screen.getByText('1 statement skipped');
+  expect(removedLine).toBeInTheDocument();
+  expect(skippedLine).toBeInTheDocument();
+  expect(removedLine.closest('[role="alert"]')).toBeNull();
+  expect(skippedLine.closest('[role="alert"]')).toBeNull();
+});
+
+it('F1: shows plural count lines when above 1 and hides both at zero', async () => {
+  claimsReply = () => structuredClone(feedDrugFixture);
+  startArticle();
+  expect(await screen.findByText('2 Claims removed')).toBeInTheDocument();
+  expect(screen.getByText('2 statements skipped')).toBeInTheDocument();
+
+  claimsReply = () => structuredClone(bbcFixture);
+  fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+  expect(await screen.findByRole('radio', { name: bbcFixture.claims[0].claim_text })).toBeInTheDocument();
+  expect(screen.queryByText(/removed/i)).not.toBeInTheDocument();
+  expect(screen.queryByText(/skipped/i)).not.toBeInTheDocument();
+});
+
+// T2 F2: schema 1 & 2 with old flags start check immediately via POST /api/evidence/check
+it.each([1, 2])('F2: schema %s Claim with old blocking flags can be selected and starts check immediately', async version => {
+  const legacyFlagged = {
+    ...claim,
+    needs_review: true,
+    review_reasons: ['context_restored', 'unresolved_reference'],
+    proposal_spans: version === 1 ? undefined : claim.proposal_spans,
+  };
+  claimsReply = () => ({ ...saved, schema_version: version, claims: [legacyFlagged] });
+  evidenceReply = () => structuredClone(found);
+
+  await extractAndChoose();
+
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Review notes/i)).not.toBeInTheDocument();
+  expect(screen.queryByText('Waiting for claim review')).not.toBeInTheDocument();
+  await screen.findByRole('button', { name: 'Check again' });
+  expect(requests).toHaveLength(3);
+  expect(requests[2].url).toMatch(/\/api\/evidence\/check$/);
+});
+
+// T2 FA1, FA2, FA3: Article Cap 8,500 code points
+it('FA1: article longer than 8,500 code points (counted with emoji) shows cap alert and makes no claims call or retry button', async () => {
+  const overCapText = 'a'.repeat(8500) + '🚀';
+  expect(overCapText.length).toBe(8502);
+  expect(Array.from(overCapText).length).toBe(8501);
+
+  const normalFetch = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
+    if (String(input).endsWith('/api/content/extract')) {
+      requests.push({ url: String(input), init: init! });
+      return new Response(
+        JSON.stringify({ status: 'ok', text: overCapText, word_count: 1400, final_url: articleUrl, message: 'Extracted.' }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return normalFetch(input, init);
+  });
+
+  startArticle();
+
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('We only accept shorter articles for now (about 1,300 words). Please try a link to a shorter article.');
+  expect(requests).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: 'Retry Claims' })).not.toBeInTheDocument();
+});
+
+it('FA2: article of exactly 8,500 code points (with UTF-16 length > 8,500 due to emoji) proceeds to claims call', async () => {
+  const exactCapText = 'a'.repeat(8499) + '🚀';
+  expect(exactCapText.length).toBe(8501);
+  expect(Array.from(exactCapText).length).toBe(8500);
+
+  const normalFetch = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
+    if (String(input).endsWith('/api/content/extract')) {
+      requests.push({ url: String(input), init: init! });
+      return new Response(
+        JSON.stringify({ status: 'ok', text: exactCapText, word_count: 1400, final_url: articleUrl, message: 'Extracted.' }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return normalFetch(input, init);
+  });
+  claimsReply = () => structuredClone(bbcFixture);
+
+  startArticle();
+
+  expect(await screen.findByRole('radio', { name: bbcFixture.claims[0].claim_text })).toBeInTheDocument();
+  expect(requests).toHaveLength(2);
+});
+
+it('FA3: 413 text_too_long_for_provider from /api/claims/extract shows cap alert and no Retry Claims button', async () => {
+  const normalFetch = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
+    if (String(input).endsWith('/api/claims/extract')) {
+      requests.push({ url: String(input), init: init! });
+      return new Response(
+        JSON.stringify({
+          status: 'could_not_finish',
+          reason: 'text_too_long_for_provider',
+          message: 'This article is too long for the current limit. Try a shorter one.',
+          claims: [],
+          skipped_statements: [],
+        }),
+        { status: 413, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return normalFetch(input, init);
+  });
+
+  startArticle();
+
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('We only accept shorter articles for now (about 1,300 words). Please try a link to a shorter article.');
+  expect(requests).toHaveLength(2);
+  expect(screen.queryByRole('button', { name: 'Retry Claims' })).not.toBeInTheDocument();
+});
+
+// Hand-made schema 3 fixtures matching backend/app/claim_extraction.py (real GET /api/content/<id>/claims returned HTTP 503).
+it.each([
+  { name: 'G20', fixture: g20Fixture },
+  { name: 'BBC', fixture: bbcFixture },
+  { name: 'Feed drug', fixture: feedDrugFixture },
+])('parses schema 3 $name fixture and renders its Claim list without review flags or search_queries on screen', async ({ fixture }) => {
+  claimsReply = () => structuredClone(fixture);
+  startArticle();
+
+  const firstClaim = fixture.claims[0];
+  expect(await screen.findByRole('radio', { name: firstClaim.claim_text })).toBeInTheDocument();
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Review notes/i)).not.toBeInTheDocument();
+  expect(screen.queryByText(firstClaim.search_queries[0])).not.toBeInTheDocument();
+});
+
+it.each([
+  {
+    label: 'missing claims',
+    mutate: (data: Record<string, unknown>) => { delete data.claims; },
+  },
+  {
+    label: 'claims wrong type',
+    mutate: (data: Record<string, unknown>) => { data.claims = 'not-a-list'; },
+  },
+  {
+    label: 'search_queries empty',
+    mutate: (data: Record<string, unknown>) => {
+      const claims = data.claims as Array<Record<string, unknown>>;
+      claims[0].search_queries = [];
+    },
+  },
+  {
+    label: 'search_queries missing in schema 3',
+    mutate: (data: Record<string, unknown>) => {
+      const claims = data.claims as Array<Record<string, unknown>>;
+      delete claims[0].search_queries;
+    },
+  },
+  {
+    label: 'search_queries over 3 items in schema 3',
+    mutate: (data: Record<string, unknown>) => {
+      const claims = data.claims as Array<Record<string, unknown>>;
+      claims[0].search_queries = ['q1', 'q2', 'q3', 'q4'];
+    },
+  },
+  {
+    label: 'needs_review present in schema 3',
+    mutate: (data: Record<string, unknown>) => {
+      const claims = data.claims as Array<Record<string, unknown>>;
+      claims[0].needs_review = false;
+    },
+  },
+  {
+    label: 'unsupported schema_version',
+    mutate: (data: Record<string, unknown>) => { data.schema_version = 4; },
+  },
+])('rejects malformed schema 3 response ($label)', async ({ mutate }) => {
+  const broken = structuredClone(bbcFixture) as unknown as Record<string, unknown>;
+  mutate(broken);
+  claimsReply = () => broken;
+
+  startArticle();
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('unexpected response');
+  expect(screen.queryByRole('radio', { name: bbcFixture.claims[0].claim_text })).not.toBeInTheDocument();
+});
+
+// T5 Slice 1 (Red): checkEvidence contract, origin_url rule, and strict parser (F3, F10, FA5)
+describe('T5 live evidence check', () => {
+  const validProof = {
+    tag: 'E1',
+    stance: 'supports',
+    quote: 'The Riverford bridge officially opened to traffic in May 2024.',
+    url: publisherUrl,
+    host: 'hindustantimes.com',
+    site_name: 'Hindustan Times',
+    title: 'Bridge opens',
+    published_date: '2026-12-10',
+    fetched_at: '2026-12-17T09:41:07Z',
+    provider: 'tavily',
+    preferred: true,
+    copy_group_id: 'G1',
+  };
+
+  function makeCheckOk(overrides: Record<string, unknown> = {}) {
+    return {
+      status: 'ok',
+      schema_version: 1,
+      outcome: 'checked',
+      message: 'Evidence found and compared. Read the sources before you rely on this.',
+      claim_id: claim.id,
+      verdict: 'supported',
+      confidence: 'fairly_sure',
+      proofs: [structuredClone(validProof)],
+      counts: {
+        supports: 1,
+        supports_only_part: 0,
+        opposes: 0,
+        says_nothing: 0,
+        sites: { supports: 1, supports_only_part: 0, opposes: 0 },
+      },
+      passages_removed: 0,
+      search_notes: {
+        queries_run: 3,
+        queries_failed: 0,
+        results_skipped: 0,
+        low_relevance_dropped: 0,
+        social_skipped: 0,
+        origin_excluded: 0,
+        duplicates_merged: 0,
+        passages_judged: 1,
+        passages_trimmed: 0,
+        fallback_used: false,
+        fallback_issue: null,
+        tavily_issue: null,
+      },
+      ...overrides,
+    };
+  }
+
+  let checkReply: (body: Record<string, unknown>) => unknown;
+  let checkStatus: number;
+  let extractFinalUrl: string;
+
+  beforeEach(() => {
+    checkReply = () => makeCheckOk();
+    checkStatus = 200;
+    extractFinalUrl = articleUrl;
+    vi.stubGlobal('fetch', vi.fn(async (input: string, init: RequestInit) => {
+      requests.push({ url: input, init });
+      if (input.endsWith('/api/content/extract')) {
+        return new Response(
+          JSON.stringify({ status: 'ok', text: claim.claim_text, word_count: 5, final_url: extractFinalUrl, message: 'Extracted.' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (input.endsWith('/api/claims/extract')) {
+        return new Response(JSON.stringify(claimsReply()), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (input.endsWith('/api/evidence/check')) {
+        const reqBody = JSON.parse(init.body as string) as Record<string, unknown>;
+        return new Response(JSON.stringify(checkReply(reqBody)), { status: checkStatus, headers: { 'Content-Type': 'application/json' } });
+      }
+      throw new Error(`Unexpected external HTTP request: ${input}`);
+    }));
+  });
+
+  it('F3: sends one POST /api/evidence/check with exactly content_id, claim_id, and https origin_url', async () => {
+    await extractAndChoose();
+
+    await screen.findByText('Verified with evidence');
+    const checkCalls = requests.filter(r => r.url.endsWith('/api/evidence/check'));
+    expect(checkCalls).toHaveLength(1);
+    const body = JSON.parse(checkCalls[0].init.body as string) as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(['claim_id', 'content_id', 'origin_url']);
+    expect(body).toEqual({ content_id: contentId, claim_id: claim.id, origin_url: articleUrl });
+  });
+
+  it('sends origin_url: null when pasted URL is http even if final_url is https', async () => {
+    const httpPastedUrl = 'http://timesofindia.indiatimes.com/city/riverford/original';
+    extractFinalUrl = 'https://timesofindia.indiatimes.com/city/riverford/original';
+    render(<CheckPage />);
+    fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: httpPastedUrl } });
+    fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+    fireEvent.click(await screen.findByRole('radio', { name: claim.claim_text }));
+
+    await screen.findByText('Verified with evidence');
+    const checkCalls = requests.filter(r => r.url.endsWith('/api/evidence/check'));
+    expect(checkCalls).toHaveLength(1);
+    expect(JSON.parse(checkCalls[0].init.body as string)).toEqual({
+      content_id: contentId,
+      claim_id: claim.id,
+      origin_url: null,
+    });
+  });
+
+  it('sends origin_url: null in checkEvidence when originUrl exceeds 2000 characters', async () => {
+    const workflow = createEvidenceWorkflow('http://localhost:8000');
+    const over2000 = 'https://example.com/' + 'a'.repeat(1985);
+    expect(over2000.length).toBe(2005);
+
+    await workflow.checkEvidence({ contentId, claimId: claim.id, originUrl: over2000 });
+    const checkCalls = requests.filter(r => r.url.endsWith('/api/evidence/check'));
+    expect(checkCalls).toHaveLength(1);
+    expect(JSON.parse(checkCalls[0].init.body as string)).toEqual({
+      content_id: contentId,
+      claim_id: claim.id,
+      origin_url: null,
+    });
+  });
+
+  it.each([
+    {
+      label: 'missing verdict',
+      mutate: (data: Record<string, unknown>) => { delete data.verdict; },
+    },
+    {
+      label: 'unknown verdict',
+      mutate: (data: Record<string, unknown>) => { data.verdict = 'true'; },
+    },
+    {
+      label: 'unknown stance',
+      mutate: (data: Record<string, unknown>) => {
+        (data.proofs as Array<Record<string, unknown>>)[0].stance = 'refutes';
+      },
+    },
+    {
+      label: 'missing search_notes.low_relevance_dropped (FA5)',
+      mutate: (data: Record<string, unknown>) => {
+        delete (data.search_notes as Record<string, unknown>).low_relevance_dropped;
+      },
+    },
+    {
+      label: 'missing search_notes.social_skipped (FA5)',
+      mutate: (data: Record<string, unknown>) => {
+        delete (data.search_notes as Record<string, unknown>).social_skipped;
+      },
+    },
+    {
+      label: 'counts do not match proofs',
+      mutate: (data: Record<string, unknown>) => {
+        (data.counts as Record<string, unknown>).supports = 2;
+      },
+    },
+    {
+      label: 'no_usable_evidence with a proof',
+      mutate: (data: Record<string, unknown>) => {
+        data.outcome = 'no_usable_evidence';
+        data.verdict = 'not_enough_evidence';
+        data.confidence = 'not_very_sure';
+      },
+    },
+    {
+      label: 'bad URL (http)',
+      mutate: (data: Record<string, unknown>) => {
+        (data.proofs as Array<Record<string, unknown>>)[0].url = 'http://hindustantimes.com/story';
+      },
+    },
+    {
+      label: 'bad published_date',
+      mutate: (data: Record<string, unknown>) => {
+        (data.proofs as Array<Record<string, unknown>>)[0].published_date = '2026-02-30';
+      },
+    },
+  ])('F10 & FA5: rejects malformed check response ($label)', async ({ mutate }) => {
+    checkReply = () => {
+      const broken = makeCheckOk() as unknown as Record<string, unknown>;
+      mutate(broken);
+      return broken;
+    };
+    await extractAndChoose();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('unexpected response');
+    expect(document.querySelector('[data-verdict]')).toBeNull();
+  });
+
+  it('rejects non-OK HTTP response without status could_not_finish', async () => {
+    checkStatus = 503;
+    checkReply = () => ({ status: 'error', message: 'broken' });
+    await extractAndChoose();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('unexpected response');
+    expect(document.querySelector('[data-verdict]')).toBeNull();
+  });
+
+  // T5 Slice 2 (Red): React-state caching per claim_id, progress status + skeleton, running lock, no storage/cookies
+  it('F6: caches results per claim_id across switches, replaces on Check again, and makes no call on Change claim', async () => {
+    const claimB = {
+      ...claim,
+      id: 'c'.repeat(32),
+      claim_text: 'The council funded the bridge in 2023.',
+      original_sentence: 'The council funded the bridge in 2023.',
+    };
+    claimsReply = () => ({ ...saved, claims: [claim, claimB] });
+    checkReply = reqBody => {
+      if (reqBody.claim_id === claimB.id) {
+        return makeCheckOk({
+          claim_id: claimB.id,
+          verdict: 'refuted',
+          confidence: 'very_sure',
+          proofs: [{ ...validProof, stance: 'opposes', host: 'bbc.com', site_name: 'BBC' }],
+          counts: {
+            supports: 0,
+            supports_only_part: 0,
+            opposes: 1,
+            says_nothing: 0,
+            sites: { supports: 0, supports_only_part: 0, opposes: 1 },
+          },
+        });
+      }
+      return makeCheckOk();
+    };
+
+    render(<CheckPage />);
+    fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: articleUrl } });
+    fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+
+    // Select Claim A -> 1 call
+    fireEvent.click(await screen.findByRole('radio', { name: claim.claim_text }));
+    expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
+    expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(1);
+
+    // Change claim -> no call
+    fireEvent.click(screen.getByRole('button', { name: 'Change claim' }));
+    expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(1);
+
+    // Select Claim B -> 1 call
+    fireEvent.click(screen.getByRole('radio', { name: claimB.claim_text }));
+    expect(await screen.findByText('Evidence says this is false')).toBeInTheDocument();
+    expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(2);
+
+    // Change claim -> no call, select Claim A again -> cached, no call!
+    fireEvent.click(screen.getByRole('button', { name: 'Change claim' }));
+    fireEvent.click(screen.getByRole('radio', { name: claim.claim_text }));
+    expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
+    expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(2);
+
+    // Check again on A -> 1 new call replaces A's result
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
+    expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(3);
+
+    // Change claim -> no call
+    fireEvent.click(screen.getByRole('button', { name: 'Change claim' }));
+    expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(3);
+  });
+
+  it('F4: shows progress status, loading skeleton without spinner, and disables switching while running', async () => {
+    let resolveCheck!: (res: Response) => void;
+    const baseFetch = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).endsWith('/api/evidence/check')) {
+        requests.push({ url: String(input), init: init! });
+        return new Promise<Response>(resolve => { resolveCheck = resolve; });
+      }
+      return baseFetch(input, init);
+    });
+
+    await extractAndChoose();
+
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('Finding evidence for this claim...');
+    expect(status.textContent).not.toMatch(/Checking source \d+ of \d+/);
+    expect(document.querySelector('[data-loading-skeleton]')).not.toBeNull();
+    expect(document.querySelector('.animate-spin')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change claim' })).toBeDisabled();
+
+    await act(async () => {
+      resolveCheck(new Response(JSON.stringify(makeCheckOk()), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    });
+    expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
+    expect(document.querySelector('[data-loading-skeleton]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change claim' })).toBeEnabled();
+  });
+
+  it('F11: never uses localStorage, sessionStorage, indexedDB, or document.cookie', async () => {
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+    const getItemSpy = vi.spyOn(Storage.prototype, 'getItem');
+    const cookieDescriptor = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+    const cookieSetSpy = vi.fn();
+    Object.defineProperty(document, 'cookie', {
+      configurable: true,
+      get: () => '',
+      set: cookieSetSpy,
+    });
+    const indexedDbOpenSpy = window.indexedDB ? vi.spyOn(window.indexedDB, 'open') : null;
+
+    try {
+      await extractAndChoose();
+      await screen.findByText('Verified with evidence');
+      expect(setItemSpy).not.toHaveBeenCalled();
+      expect(getItemSpy).not.toHaveBeenCalled();
+      expect(cookieSetSpy).not.toHaveBeenCalled();
+      if (indexedDbOpenSpy) expect(indexedDbOpenSpy).not.toHaveBeenCalled();
+    } finally {
+      if (cookieDescriptor) {
+        Object.defineProperty(document, 'cookie', cookieDescriptor);
+      }
+    }
+  });
+
+  // T5 Slice 3 (Red): Result view top-to-bottom, 4 verdicts, 3 confidences, groups, proof cards, notes, no_usable_evidence, F8
+  it('F3: renders result view in exact top-to-bottom order with groups, dates, stance sentences, full quote toggle, and no percent', async () => {
+    const longQuote =
+      'This detailed reporting explains every stage of the Riverford bridge construction project, ' +
+      'including the council funding vote in January, the independent structural safety inspection in March, ' +
+      'the environmental clearance in April, and the official ribbon cutting ceremony attended by local officials and engineers in May 2024.';
+    expect(Array.from(longQuote).length).toBeGreaterThan(280);
+
+    checkReply = () =>
+      makeCheckOk({
+        verdict: 'mixed',
+        confidence: 'not_very_sure',
+        passages_removed: 1,
+        proofs: [
+          {
+            ...validProof,
+            tag: 'E1',
+            stance: 'supports',
+            quote: 'Riverford bridge opened to traffic in May 2024.',
+            site_name: 'Hindustan Times',
+            published_date: null,
+          },
+          {
+            ...validProof,
+            tag: 'E2',
+            stance: 'supports_only_part',
+            quote: longQuote,
+            url: 'https://www.bbc.com/news/riverford-2',
+            host: 'bbc.com',
+            site_name: 'BBC',
+            published_date: '2026-12-10',
+          },
+          {
+            ...validProof,
+            tag: 'E3',
+            stance: 'opposes',
+            quote: 'Bridge construction remained stalled through late 2024.',
+            url: 'https://apnews.com/riverford-3',
+            host: 'apnews.com',
+            site_name: 'Associated Press',
+            published_date: '2026-12-11',
+          },
+          {
+            ...validProof,
+            tag: 'E4',
+            stance: 'says_nothing',
+            quote: 'Riverford weather stayed mild throughout the spring.',
+            url: 'https://example.org/riverford-4',
+            host: 'example.org',
+            site_name: 'example.org',
+            published_date: null,
+          },
+        ],
+        counts: {
+          supports: 1,
+          supports_only_part: 1,
+          opposes: 1,
+          says_nothing: 1,
+          sites: { supports: 1, supports_only_part: 1, opposes: 1 },
+        },
+        search_notes: {
+          queries_run: 3,
+          queries_failed: 0,
+          results_skipped: 0,
+          low_relevance_dropped: 1,
+          social_skipped: 1,
+          origin_excluded: 1,
+          duplicates_merged: 0,
+          passages_judged: 4,
+          passages_trimmed: 0,
+          fallback_used: false,
+          fallback_issue: null,
+          tavily_issue: null,
+        },
+      });
+
+    await extractAndChoose();
+
+    const chip = await screen.findByText('Evidence shows only part of this is true');
+    const confidence = screen.getByText('Not very sure');
+    const supportsHeading = screen.getByRole('heading', { name: 'Supports' });
+    const challengesHeading = screen.getByRole('heading', { name: 'Challenges' });
+    const saysNothingLine = screen.getByText('1 passage says nothing about this claim.');
+    const originNote = screen.getByText('The original article was excluded from these results.');
+    const removedNote = screen.getByText('1 passage removed because the quote did not match the text.');
+    const socialNote = screen.getByText('1 social-media post skipped.');
+    const howWeChecked = screen.getByText('We searched the web with 3 short searches and read 4 passages.');
+    const checkAgainBtn = screen.getByRole('button', { name: 'Check again' });
+    const changeClaimBtn = screen.getByRole('button', { name: 'Change claim' });
+
+    // Top-to-bottom DOM order
+    const ordered = [
+      chip,
+      confidence,
+      supportsHeading,
+      challengesHeading,
+      saysNothingLine,
+      originNote,
+      removedNote,
+      socialNote,
+      howWeChecked,
+      checkAgainBtn,
+      changeClaimBtn,
+    ];
+    for (let i = 0; i < ordered.length - 1; i++) {
+      expect(
+        ordered[i].compareDocumentPosition(ordered[i + 1]) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    }
+
+    // Proof card details: site names, stance sentences, missing-date & date, links, no says_nothing card
+    expect(screen.getByText('Hindustan Times')).toBeInTheDocument();
+    expect(screen.getByText('BBC')).toBeInTheDocument();
+    expect(screen.getByText('Associated Press')).toBeInTheDocument();
+    expect(screen.queryByText('example.org')).not.toBeInTheDocument();
+    expect(screen.queryByText('Riverford weather stayed mild throughout the spring.')).not.toBeInTheDocument();
+
+    expect(screen.getByText('This agrees with the claim.')).toBeInTheDocument();
+    expect(screen.getByText('This agrees with only part of the claim.')).toBeInTheDocument();
+    expect(screen.getByText('This disagrees with the claim.')).toBeInTheDocument();
+    expect(screen.getByText('Publication date not supplied')).toBeInTheDocument();
+    expect(screen.getByText(/10 Dec 2026/)).toBeInTheDocument();
+
+    const links = screen.getAllByRole('link', { name: 'Read source article' });
+    expect(links).toHaveLength(3);
+    links.forEach(link => {
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(link).toHaveAttribute('referrerpolicy', 'no-referrer');
+    });
+
+    // Long quote (>280 chars) toggle
+    const expandBtn = screen.getByRole('button', { name: 'Show full quote' });
+    expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(expandBtn);
+    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
+
+    // No percent sign in rendered output
+    expect(hasPercent(document.body.textContent ?? '')).toBe(false);
+  });
+
+  it.each([
+    ['supported', 'Verified with evidence', 'very_sure', 'Very sure'],
+    ['refuted', 'Evidence says this is false', 'fairly_sure', 'Fairly sure'],
+    ['mixed', 'Evidence shows only part of this is true', 'not_very_sure', 'Not very sure'],
+    ['not_enough_evidence', 'Not enough evidence yet', 'not_very_sure', 'Not very sure'],
+  ] as const)(
+    'F3: renders Verdict %s ("%s") with icon and Confidence %s ("%s")',
+    async (verdict, verdictLabel, confidence, confidenceLabel) => {
+      const stance =
+        verdict === 'refuted'
+          ? 'opposes'
+          : verdict === 'mixed'
+          ? 'supports_only_part'
+          : verdict === 'not_enough_evidence'
+          ? 'says_nothing'
+          : 'supports';
+      checkReply = () =>
+        makeCheckOk({
+          verdict,
+          confidence,
+          proofs: [{ ...validProof, stance }],
+          counts: {
+            supports: stance === 'supports' ? 1 : 0,
+            supports_only_part: stance === 'supports_only_part' ? 1 : 0,
+            opposes: stance === 'opposes' ? 1 : 0,
+            says_nothing: stance === 'says_nothing' ? 1 : 0,
+            sites: {
+              supports: stance === 'supports' ? 1 : 0,
+              supports_only_part: stance === 'supports_only_part' ? 1 : 0,
+              opposes: stance === 'opposes' ? 1 : 0,
+            },
+          },
+        });
+
+      await extractAndChoose();
+
+      const chipText = await screen.findByText(verdictLabel);
+      const chip = chipText.closest('[data-verdict]') as HTMLElement | null;
+      expect(chip).not.toBeNull();
+      expect(chip).toHaveAttribute('data-verdict', verdict);
+      const svg = chip!.querySelector('svg');
+      expect(svg).not.toBeNull();
+      expect(svg).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getByText(confidenceLabel)).toBeInTheDocument();
+
+      if (verdict === 'supported') {
+        // Challenges empty -> "None found"
+        expect(screen.getByText('None found')).toBeInTheDocument();
+      } else if (verdict === 'not_enough_evidence') {
+        expect(screen.getAllByText('None found')).toHaveLength(2);
+      }
+    }
+  );
+
+  it('F4: renders no_usable_evidence with chip, confidence, empty groups, and no-usable-passages sentence', async () => {
+    checkReply = () =>
+      makeCheckOk({
+        outcome: 'no_usable_evidence',
+        verdict: 'not_enough_evidence',
+        confidence: 'not_very_sure',
+        proofs: [],
+        counts: {
+          supports: 0,
+          supports_only_part: 0,
+          opposes: 0,
+          says_nothing: 0,
+          sites: { supports: 0, supports_only_part: 0, opposes: 0 },
+        },
+        passages_removed: 0,
+        search_notes: {
+          queries_run: 3,
+          queries_failed: 0,
+          results_skipped: 0,
+          low_relevance_dropped: 0,
+          social_skipped: 0,
+          origin_excluded: 0,
+          duplicates_merged: 0,
+          passages_judged: 0,
+          passages_trimmed: 0,
+          fallback_used: false,
+          fallback_issue: null,
+          tavily_issue: null,
+        },
+      });
+
+    await extractAndChoose();
+
+    const chip = await screen.findByText('Not enough evidence yet');
+    const confidence = screen.getByText('Not very sure');
+    const emptySentence = screen.getByText('We could not find usable passages for this claim in this search.');
+    expect(chip.compareDocumentPosition(emptySentence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(confidence.compareDocumentPosition(emptySentence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText('None found')).toHaveLength(2);
+    expect(screen.queryByText(/say nothing|says nothing/i)).not.toBeInTheDocument();
+    expect(screen.getByText('We searched the web with 3 short searches and read 0 passages.')).toBeInTheDocument();
+  });
+
+  it('F7 & FA4: shows notes only when counts are above 0 and uses plural wording above 1', async () => {
+    // All 0 -> no notes
+    await extractAndChoose();
+    await screen.findByText('Verified with evidence');
+    expect(screen.queryByText('The original article was excluded from these results.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/removed because the quote did not match/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/social-media post/)).not.toBeInTheDocument();
+
+    // Above 1 -> plural notes + plural says_nothing
+    checkReply = () =>
+      makeCheckOk({
+        passages_removed: 2,
+        proofs: [
+          validProof,
+          { ...validProof, tag: 'E2', stance: 'says_nothing', url: 'https://bbc.com/2', host: 'bbc.com', site_name: 'BBC' },
+          { ...validProof, tag: 'E3', stance: 'says_nothing', url: 'https://apnews.com/3', host: 'apnews.com', site_name: 'Associated Press' },
+        ],
+        counts: {
+          supports: 1,
+          supports_only_part: 0,
+          opposes: 0,
+          says_nothing: 2,
+          sites: { supports: 1, supports_only_part: 0, opposes: 0 },
+        },
+        search_notes: {
+          queries_run: 3,
+          queries_failed: 0,
+          results_skipped: 0,
+          low_relevance_dropped: 0,
+          social_skipped: 3,
+          origin_excluded: 2,
+          duplicates_merged: 0,
+          passages_judged: 5,
+          passages_trimmed: 0,
+          fallback_used: false,
+          fallback_issue: null,
+          tavily_issue: null,
+        },
+      });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+
+    expect(await screen.findByText('2 passages say nothing about this claim.')).toBeInTheDocument();
+    expect(screen.getByText('The original article was excluded from these results.')).toBeInTheDocument();
+    expect(screen.getByText('2 passages removed because the quote did not match the text.')).toBeInTheDocument();
+    expect(screen.getByText('3 social-media posts skipped.')).toBeInTheDocument();
+  });
+
+  it('F8: removes Advanced options and renders no Tavily, Groq, Google News, or Judge text', async () => {
+    await extractAndChoose();
+    await screen.findByText('Verified with evidence');
+
+    expect(screen.queryByText('Advanced options')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Search provider')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Query method')).not.toBeInTheDocument();
+
+    const bodyText = document.body.textContent ?? '';
+    expect(bodyText).not.toMatch(/\b(tavily|groq|google news|judge)\b/i);
+  });
+
+  // T5 Slice 4 (Red): Could Not Finish reason mapping, Try again, no Verdict chip, no leaked rule/provider words
+  it.each([
+    ['provider_not_configured', 503, 'raw backend msg', 'Web search is not set up on this computer yet.'],
+    ['provider_denied', 503, 'raw backend msg', 'The search service did not accept our key.'],
+    ['provider_rate_limited', 503, 'raw backend msg', 'The search service is busy, or its free limit is used up. Try again later.'],
+    ['provider_unavailable', 503, 'raw backend msg', 'The search service is not answering.'],
+    ['provider_timeout', 504, 'raw backend msg', 'This step took too long. Try again.'],
+    ['check_timeout', 504, 'raw backend msg', 'This step took too long. Try again.'],
+    ['provider_invalid_response', 502, 'raw backend msg', 'The search service sent an answer we could not read.'],
+    ['judge_invalid_response', 502, 'Groq Judge rule leaked', 'The reading step could not finish. Try again.'],
+    ['judge_timeout', 504, 'raw judge timeout', 'The reading step could not finish. Try again.'],
+    ['busy', 503, 'raw busy msg', 'The app is busy. Try again in a moment.'],
+    ['content_not_found', 404, 'Saved Content was not found.', 'Saved Content was not found.'],
+    ['unexpected_code', 500, 'A'.repeat(201), 'Something went wrong. Try again.'],
+    ['unexpected_code', 500, 'Tavily failed badly', 'Something went wrong. Try again.'],
+  ] as const)(
+    'F5: shows Could Not Finish message for %s, hides Verdict chip and raw codes, and Try again repeats the call',
+    async (reason, statusCode, backendMessage, expectedText) => {
+      checkStatus = statusCode;
+      checkReply = () => ({
+        status: 'could_not_finish',
+        reason,
+        message: backendMessage,
+        ...(reason === 'judge_invalid_response' ? { judge_issue: { rule: 'reply_truncated' } } : {}),
+      });
+
+      await extractAndChoose();
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('We could not finish this check');
+      expect(alert).toHaveTextContent(expectedText);
+      expect(document.querySelector('[data-verdict]')).toBeNull();
+      expect(document.body.textContent).not.toContain('reply_truncated');
+      if (reason !== 'busy') expect(document.body.textContent).not.toContain(reason);
+      expect(document.body.textContent).not.toContain('raw busy msg');
+      expect(document.body.textContent).not.toMatch(/\b(tavily|groq|google news|judge)\b/i);
+
+      checkStatus = 200;
+      checkReply = () => makeCheckOk();
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+      expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
+      expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(2);
+    }
+  );
+
+  it('F5: keeps existing messages for client timeout and network error with Try again and no Verdict chip', async () => {
+    const baseFetch = vi.mocked(fetch).getMockImplementation()!;
+
+    // Network error (TypeError)
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).endsWith('/api/evidence/check')) {
+        requests.push({ url: String(input), init: init! });
+        return Promise.reject(new TypeError('network down'));
+      }
+      return baseFetch(input, init);
+    });
+
+    await extractAndChoose();
+    let alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('We could not finish this check');
+    expect(alert).toHaveTextContent('Could not reach the backend. Check that it is running, then try again.');
+    expect(document.querySelector('[data-verdict]')).toBeNull();
+
+    // Client timeout (70,000 ms)
+    vi.useFakeTimers();
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).endsWith('/api/evidence/check')) {
+        requests.push({ url: String(input), init: init! });
+        return new Promise((_, reject) =>
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+        );
+      }
+      return baseFetch(input, init);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(70_000); });
+    vi.useRealTimers();
+
+    alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('We could not finish this check');
+    expect(alert).toHaveTextContent('This step took too long. You can retry when ready.');
+    expect(document.querySelector('[data-verdict]')).toBeNull();
+    expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(2);
+  });
+
+  it('keeps says_nothing stance sentence in map, omits Show full quote at <=280 chars, and preserves StrictMode and Back to sources behaviour', async () => {
+    expect(STANCE_SENTENCE.says_nothing).toBe('This doesn’t tell us whether the claim is right.');
+
+    render(<StrictMode><CheckPage /></StrictMode>);
+    fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: articleUrl } });
+    fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+    fireEvent.click(await screen.findByRole('radio', { name: claim.claim_text }));
+
+    expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show full quote' })).not.toBeInTheDocument();
+    expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change claim' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to sources' }));
+    expect(screen.getByText('Verified with evidence')).toBeInTheDocument();
+    expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(1);
+  });
 });

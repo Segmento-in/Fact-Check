@@ -7,7 +7,7 @@ import pytest
 from app.content_extraction import ContentExtractionService
 from test_content_extraction import fetcher, post_link, settings
 from test_evidence_capture import capture_http, capture
-from test_evidence_passages import retrieval_http, saved_claim, evidence
+from test_evidence_fallback import fallback_http
 from test_claim_storage import get
 
 HT_URL = "https://www.hindustantimes.com/india-news/at-least-8-killed-7-injured-as-dumper-overturns-on-bus-after-head-on-collision-in-mp-rescue-ops-on-101796023554148.html"
@@ -95,21 +95,29 @@ async def test_ordinary_links_and_reported_mentions_are_preserved(capture_http, 
 
 
 @pytest.mark.asyncio
-async def test_cleaned_page_passages_still_point_to_exact_text_and_preserve_saved_claim(retrieval_http):
+async def test_cleaned_page_passages_still_point_to_exact_text_and_preserve_saved_claim(fallback_http):
+    from test_evidence_fallback import create_v3_claim, default_google_reply, post_check, rss_xml
+
     claim_text = "The accident took place near Kachnar turn on National Highway-39, under the jurisdiction of Nagod police station."
-    ids, claim = await saved_claim(retrieval_http, claim_text)
-    retrieval_http["html"] = HT_HTML.replace(b"</head>", b'<meta property="article:published_time" content="2026-11-30T13:11:33+05:30"></head>')
-    response = await evidence("passages", {**ids, "url": HT_URL})
+    cid, claim = await create_v3_claim(
+        fallback_http,
+        claim_text,
+        queries=["Kachnar turn National Highway-39", "Nagod police station accident", "National Highway-39 accident"],
+    )
+    fallback_http["html"] = HT_HTML.replace(b"</head>", b'<meta property="article:published_time" content="2026-11-30T13:11:33+05:30"></head>')
+    fallback_http["google_reply"] = lambda req: (
+        httpx.Response(200, content=rss_xml([("HT report", HT_URL, None)]))
+        if req.url.path == "/rss/search"
+        else default_google_reply(req)
+    )
+    response = await post_check({"content_id": cid, "claim_id": claim["id"]})
     assert response.status_code == 200
     data = response.json()
-    assert data["claim"] == claim
-    assert data["outcome"] == "passages_found"
-    page = data["pages"][0]
-    assert "I have spent over a decade chronicling" not in page["text"]
-    assert "13 killed as" not in page["text"]
-    assert page["page_date"] == "2026-11-30"
-    assert "near Kachnar turn on National Highway-39" in data["passages"][0]["text"]
-    for passage in data["passages"]:
-        assert page["text"][passage["start"]:passage["end"]] == passage["text"]
-        assert passage["final_url"] == HT_URL
-    assert (await get(ids["content_id"])).json()["claims"] == [claim]
+    assert data["outcome"] == "checked"
+    proof = data["proofs"][0]
+    assert proof["url"] == HT_URL
+    assert proof["published_date"] == "2026-11-30"
+    assert "near Kachnar turn on National Highway-39" in proof["quote"]
+    assert "I have spent over a decade chronicling" not in proof["quote"]
+    assert "13 killed as" not in proof["quote"]
+    assert (await get(cid)).json()["claims"] == [claim]

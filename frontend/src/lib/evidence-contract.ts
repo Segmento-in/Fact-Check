@@ -1,9 +1,18 @@
-import type { ClaimRecord, SensitiveDomain, Stance } from './contract';
+import type { ClaimRecord, Confidence, Stance, Verdict } from './contract';
 
-export interface SavedClaim extends ClaimRecord {
-  needsReview: boolean;
-  reviewReasons: string[];
-  proposalSpans: { quote: string; start: number; end: number; kind: string; sensitiveDomain: SensitiveDomain | null }[] | null;
+// ponytail: must equal ARTICLE_CAP_CHARS in the backend. Limit: two copies. Trigger: revisit if the cap changes more than once, or when a shared contract file exists.
+export const ARTICLE_CAP_CHARS = 8500;
+export const ARTICLE_CAP_MESSAGE =
+  'We only accept shorter articles for now (about 1,300 words). Please try a link to a shorter article.';
+
+export class ArticleCapError extends Error {
+  constructor() {
+    super(ARTICLE_CAP_MESSAGE);
+  }
+}
+
+export interface SavedClaim extends Omit<ClaimRecord, 'previousSentence'> {
+  previousSentence: string | null;
 }
 
 export interface ArticleText {
@@ -15,63 +24,85 @@ export interface ArticleText {
 export interface SavedExtraction {
   contentId: string;
   claims: SavedClaim[];
+  skippedCount: number;
+  removedClaimsCount: number;
+  removedClaimsByReason: Record<string, number>;
 }
 
-export type EvidenceProvider = 'google_news' | 'newsapi' | 'newsdata' | 'wikipedia';
-export type QueryStrategy = 'llm' | 'deterministic';
-
-export interface EvidenceRequest {
+export interface EvidenceCheckRequest {
   contentId: string;
-  claim: SavedClaim;
-  provider: EvidenceProvider;
-  queryStrategy: QueryStrategy;
-  acknowledgeReviewWarnings: boolean;
-  originUrl: string;
+  claimId: string;
+  originUrl: string | null;
 }
 
-export interface FoundPassage {
+export interface EvidenceCheckProof {
   tag: string;
-  text: string;
-  sourceUrl: string;
-  sourceDomain: string;
-  pageDate: string | null;
+  stance: Stance;
+  quote: string;
+  url: string;
+  host: string;
+  siteName: string;
+  title: string;
+  publishedDate: string | null;
   fetchedAt: string;
+  provider: 'tavily' | 'google_news';
+  preferred: boolean;
+  copyGroupId: string;
 }
 
-export interface FoundEvidence {
-  status: 'ok' | 'could_not_finish';
-  outcome: 'passages_found' | 'partial' | 'no_usable_passages' | null;
-  reason: string | null;
-  message: string;
-  passages: FoundPassage[];
-  problems: string[];
-  originalExcluded: boolean;
-  coverageNote: string | null;
+export interface EvidenceCheckCounts {
+  supports: number;
+  supportsOnlyPart: number;
+  opposes: number;
+  saysNothing: number;
+  sites: {
+    supports: number;
+    supportsOnlyPart: number;
+    opposes: number;
+  };
 }
+
+export type FallbackIssue = 'capture_disabled' | 'timeout' | 'provider_challenged' | 'failed';
+
+export interface SearchNotes {
+  queriesRun: number;
+  queriesFailed: number;
+  resultsSkipped: number;
+  lowRelevanceDropped: number;
+  socialSkipped: number;
+  originExcluded: number;
+  duplicatesMerged: number;
+  passagesJudged: number;
+  passagesTrimmed: number;
+  fallbackUsed: boolean;
+  fallbackIssue: FallbackIssue | null;
+  tavilyIssue: string | null;
+}
+
+export interface EvidenceCheckOk {
+  status: 'ok';
+  schemaVersion: 1;
+  outcome: 'checked' | 'no_usable_evidence';
+  message: string;
+  claimId: string;
+  verdict: Verdict;
+  confidence: Confidence;
+  proofs: EvidenceCheckProof[];
+  counts: EvidenceCheckCounts;
+  passagesRemoved: number;
+  searchNotes: SearchNotes;
+}
+
+export interface EvidenceCheckFailure {
+  status: 'could_not_finish';
+  reason: string;
+  message: string;
+}
+
+export type EvidenceCheckResult = EvidenceCheckOk | EvidenceCheckFailure;
 
 export interface EvidenceWorkflow {
   extractArticle(url: string): Promise<ArticleText>;
   extractClaims(text: string, idempotencyKey: string): Promise<SavedExtraction>;
-  retrieve(input: EvidenceRequest): Promise<FoundEvidence>;
-  classify(input: SourceComparisonRequest): Promise<SourceComparison>;
-}
-
-export interface SourceComparisonRequest {
-  contentId: string;
-  claim: SavedClaim;
-  url: string;
-  originUrl: string;
-}
-
-export interface ComparedQuote extends FoundPassage {
-  stance: Stance;
-  quote: string;
-  detailWarnings: string[];
-}
-
-export interface SourceComparison {
-  status: 'ok' | 'could_not_finish';
-  outcome: 'classified' | 'no_usable_passages' | null;
-  reason: string | null;
-  quotes: ComparedQuote[];
+  checkEvidence(input: EvidenceCheckRequest): Promise<EvidenceCheckResult>;
 }

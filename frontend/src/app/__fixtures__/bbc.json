@@ -1,0 +1,49 @@
+{
+  "status": "ok",
+  "reason": null,
+  "schema_version": 3,
+  "message": "Claims extracted. They have not been fact-checked.",
+  "content_id": "a86e0da25a084f3a927bab9e666090b1",
+  "text": "UK inflation remained steady at 2.6 in November. Food prices rose slightly during the month.",
+  "model_name": "openai/gpt-oss-120b",
+  "claims": [
+    {
+      "id": "33333333333333333333333333333333",
+      "claim_text": "UK inflation remained steady at 2.6 in November.",
+      "original_sentence": "UK inflation remained steady at 2.6 in November.",
+      "place_in_content": 0,
+      "previous_sentence": null,
+      "start": 0,
+      "end": 48,
+      "sentence_start": 0,
+      "sentence_end": 48,
+      "sensitive_domain": "money",
+      "search_queries": [
+        "UK inflation rate November",
+        "United Kingdom consumer price index November",
+        "UK inflation November figures ONS"
+      ]
+    },
+    {
+      "id": "44444444444444444444444444444444",
+      "claim_text": "UK food prices rose slightly during November.",
+      "original_sentence": "Food prices rose slightly during the month.",
+      "place_in_content": 1,
+      "previous_sentence": "UK inflation remained steady at 2.6 in November.",
+      "start": 49,
+      "end": 92,
+      "sentence_start": 49,
+      "sentence_end": 92,
+      "sensitive_domain": "money",
+      "search_queries": [
+        "UK food prices November",
+        "Britain grocery inflation November",
+        "UK food price index November change"
+      ]
+    }
+  ],
+  "skipped_statements": [],
+  "removed_claims_count": 0,
+  "removed_claims_by_reason": {}
+}
+

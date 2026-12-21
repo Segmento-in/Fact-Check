@@ -1,0 +1,75 @@
+{
+  "status": "ok",
+  "reason": null,
+  "schema_version": 3,
+  "message": "Claims extracted. They have not been fact-checked.",
+  "content_id": "fc6b042364aa45349e995670a998ab5b",
+  "text": "Health regulators approved the new heart medication on Tuesday. Clinical trials reduced hospital visits by half. Patients should consult a doctor first. Subscribe to our daily newsletter.",
+  "model_name": "openai/gpt-oss-120b",
+  "claims": [
+    {
+      "id": "55555555555555555555555555555555",
+      "claim_text": "Health regulators approved the new heart medication on Tuesday.",
+      "original_sentence": "Health regulators approved the new heart medication on Tuesday.",
+      "place_in_content": 0,
+      "previous_sentence": null,
+      "start": 0,
+      "end": 63,
+      "sentence_start": 0,
+      "sentence_end": 63,
+      "sensitive_domain": "health",
+      "search_queries": [
+        "health regulators approved heart medication Tuesday",
+        "cardiac drug regulatory approval",
+        "heart medication approval decision review"
+      ]
+    },
+    {
+      "id": "66666666666666666666666666666666",
+      "claim_text": "Clinical trials of the new heart medication reduced hospital visits by half.",
+      "original_sentence": "Clinical trials reduced hospital visits by half.",
+      "place_in_content": 1,
+      "previous_sentence": "Health regulators approved the new heart medication on Tuesday.",
+      "start": 64,
+      "end": 112,
+      "sentence_start": 64,
+      "sentence_end": 112,
+      "sensitive_domain": "health",
+      "search_queries": [
+        "heart medication clinical trials hospital visits",
+        "cardiac drug trial hospitalization reduction",
+        "heart drug clinical trial results efficacy"
+      ]
+    }
+  ],
+  "skipped_statements": [
+    {
+      "original_sentence": "Patients should consult a doctor first.",
+      "place_in_content": 2,
+      "previous_sentence": "Clinical trials reduced hospital visits by half.",
+      "start": 113,
+      "end": 152,
+      "sentence_start": 113,
+      "sentence_end": 152,
+      "text": "Patients should consult a doctor first.",
+      "reason": "opinion"
+    },
+    {
+      "original_sentence": "Subscribe to our daily newsletter.",
+      "place_in_content": 3,
+      "previous_sentence": "Patients should consult a doctor first.",
+      "start": 153,
+      "end": 187,
+      "sentence_start": 153,
+      "sentence_end": 187,
+      "text": "Subscribe to our daily newsletter.",
+      "reason": "other"
+    }
+  ],
+  "removed_claims_count": 2,
+  "removed_claims_by_reason": {
+    "source_sentence_not_found": 1,
+    "duplicate": 1
+  }
+}
+
