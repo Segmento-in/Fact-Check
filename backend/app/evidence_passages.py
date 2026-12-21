@@ -5,8 +5,8 @@ from pydantic import Field
 
 from app.claim_extraction import ClaimRecord, StrictModel, sentences
 from app.evidence_capture import CaptureResponse
-from app.evidence_query import TOKEN_PATTERN
 from app.evidence_search import SearchResponse
+from app.evidence_shared import TOKEN_PATTERN
 import re
 
 

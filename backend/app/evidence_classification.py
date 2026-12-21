@@ -14,9 +14,9 @@ from app.config import Settings, evidence_groq_key
 from app.content_extraction import ContentExtractionService
 from app.evidence_capture import get_capture_service
 from app.evidence_passages import FUNCTION_WORDS, RetrievalResponse, select_passages
-from app.evidence_query import TOKEN_PATTERN
 from app.evidence_retrieval import PassageRequest, collect_page
-from app.evidence_search import SavedClaimRequest, SearchRoute, load_saved_claim
+from app.evidence_search import SavedClaimRequest, load_saved_claim
+from app.evidence_shared import SearchRoute, TOKEN_PATTERN
 
 
 PilotStance = Literal["supports", "opposes", "supports_only_part", "says_nothing"]

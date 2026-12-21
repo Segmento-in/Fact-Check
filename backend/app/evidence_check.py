@@ -31,7 +31,7 @@ from app.content_extraction import ContentExtractionService
 from app.evidence_capture import captured_page, get_fallback_capture_service
 from app.evidence_google_news import GoogleDiscoveryError, google_candidates
 from app.evidence_passages import CapturedPage, PageProblem, select_passages
-from app.evidence_search import SearchRoute, _search_slots
+from app.evidence_shared import SearchRoute, _search_slots
 from app.extraction.safe_fetcher import validate_article_url
 from app.trusted_sources import (
     SOCIAL_HOSTS,

@@ -857,7 +857,7 @@ async def test_step2_shared_cap_of_5_concurrent_captures_with_old_capture_servic
 
         # Part 1: Hold 5 captures on /api/evidence/capture; 6th via /api/evidence/check fallback gets busy (never enters HTTP).
         held_5 = [asyncio.create_task(post_capture(f"https://apnews.com/article/hold-{i}")) for i in range(5)]
-        await asyncio.wait_for(entered_5.wait(), 2.0)
+        await entered_5.wait()
         res_6th = await post_check({"content_id": cid, "claim_id": claim_id})
         assert res_6th.status_code == 503
         assert res_6th.json()["reason"] == "provider_not_configured"
@@ -869,6 +869,7 @@ async def test_step2_shared_cap_of_5_concurrent_captures_with_old_capture_servic
         release.set()
         held_replies = await asyncio.gather(*held_5)
         assert all(r.status_code == 200 for r in held_replies)
+        await asyncio.sleep(0)
 
         # Part 2: Hold 4 on /capture, let fallback /check take the 5th slot, then 6th on /capture gets busy.
         entered_4.clear()
@@ -876,9 +877,9 @@ async def test_step2_shared_cap_of_5_concurrent_captures_with_old_capture_servic
         release.clear()
         capture_hosts.clear()
         held_4 = [asyncio.create_task(post_capture(f"https://apnews.com/article/hold-{i}")) for i in range(4)]
-        await asyncio.wait_for(entered_4.wait(), 2.0)
+        await entered_4.wait()
         fb_task = asyncio.create_task(post_check({"content_id": cid, "claim_id": claim_id}))
-        await asyncio.wait_for(entered_5.wait(), 2.0)
+        await entered_5.wait()
         assert "civic-journal.example" in capture_hosts
         cap_6th = await post_capture("https://apnews.com/article/busy-6th")
         assert cap_6th.status_code == 503

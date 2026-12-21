@@ -9,6 +9,7 @@ from pydantic import Field
 
 from app.claim_extraction import GROQ_URL, StrictModel, unique_object
 from app.config import evidence_groq_key
+from app.evidence_shared import TOKEN_PATTERN
 
 
 class PlannedQuery(StrictModel):
@@ -66,7 +67,6 @@ anchors. If no useful broader form exists, return one query. Never add a vague
 fallback just to return two.
 """
 
-TOKEN_PATTERN = r"[+\-\u2212]?[^\W_]+(?:[.'\u2019:/%-][^\W_]+)*%?|[$\u20ac\u00a3\u20b9]"
 # ponytail: conservative 100-character NewsData query budget for all plans; revisit on measured useful-query rejections or reviewed provider limit changes.
 QUERY_CHAR_LIMITS = {"newsapi": 500, "wikipedia": 500, "newsdata": 100, "google_news": 500}
 # ponytail: short anchors, an English generic/time backstop and three literal occurrence suffixes, not entity recognition; revisit on held-out false rejections, unhelpful accepted plans, or before multilingual search.

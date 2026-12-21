@@ -11,8 +11,10 @@ from app.config import Settings
 from app.content_extraction import ContentExtractionService
 from app.evidence_capture import captured_page, get_capture_service
 from app.evidence_passages import CapturedPage, PageProblem, RetrievalResponse, select_passages
-from app.evidence_search import SavedClaimRequest, SearchRequest, SearchResponse, SearchRoute, candidate_url, load_saved_claim, discover_saved_claim
+from app.evidence_search import SavedClaimRequest, SearchRequest, SearchResponse, load_saved_claim, discover_saved_claim
+from app.evidence_shared import SearchRoute
 from app.extraction.safe_fetcher import validate_article_url
+from app.trusted_sources import candidate_url
 
 MAX_READABLE_PAGES = 3
 MAX_ATTEMPTS = 5

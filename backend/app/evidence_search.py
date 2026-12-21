@@ -7,51 +7,28 @@ from urllib.parse import unquote, urlsplit
 
 import httpx
 from fastapi import APIRouter, Request
-from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.claim_extraction import ClaimRecord, StrictModel, checked_saved, is_local_request, unique_object
 from app.claim_storage import ClaimStore, StorageError
 from app.config import Settings
-from app.evidence_query import QUERY_CHAR_LIMITS, TOKEN_PATTERN, PlanError, planned_queries
+from app.evidence_query import QUERY_CHAR_LIMITS, PlanError, planned_queries
+from app.evidence_shared import SearchRoute as _BaseSearchRoute, TOKEN_PATTERN, _search_slots
 from app.trusted_sources import TRUSTED_SOURCES, candidate_url
 from app.evidence_google_news import GoogleDiscoveryError, GoogleProviderIssue, google_candidates
 
 # ponytail: NewsAPI and NewsData stay bounded to the first 10 Trusted Sources; revisit before expanding provider source quotas.
 BOUNDED_DISCOVERY_SOURCES = TRUSTED_SOURCES[:10]
 
-# ponytail: three requests per process, no shared quota or search cache; revisit before public/multi-replica access or measured repeated-search quota pressure.
-_search_slots = asyncio.Semaphore(3)
 # ponytail: Wikipedia calls serialize per process; add shared coordination before replicas or measured rate pressure allow overlapping requests from this service.
 _wikipedia_slot = asyncio.Semaphore(1)
 
 
-class SearchRoute(APIRoute):
-    validation_message = "Supply saved Content ID, Claim ID, a supported provider and query strategy."
-    local_message = "Evidence discovery is available only on the local development backend."
-    busy_message = "Evidence discovery is busy. Try again shortly."
+class SearchRoute(_BaseSearchRoute):
     @staticmethod
     def failure(*args, **kwargs):
         return failed(*args, **kwargs)
-
-    def get_route_handler(self):
-        handler = super().get_route_handler()
-
-        async def bounded(request):
-            if not is_local_request(request):
-                return self.failure("local_only", self.local_message, 403)
-            if _search_slots.locked():
-                return self.failure("busy", self.busy_message, 503)
-            await _search_slots.acquire()
-            try:
-                return await handler(request)
-            except RequestValidationError:
-                return self.failure("invalid_request", self.validation_message, 422)
-            finally:
-                _search_slots.release()
-        return bounded
 
 
 router = APIRouter(prefix="/api/evidence", tags=["Evidence discovery"], route_class=SearchRoute)
