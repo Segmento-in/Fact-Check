@@ -1,11 +1,15 @@
 import socket
 import pytest
 
+from app.config import Settings
+
 ALLOWED_HOSTS = {"localhost", "127.0.0.1", "::1", "testserver"}
 
 
 @pytest.fixture(autouse=True)
 def no_live_claim_storage(monkeypatch):
+    # Never read backend/.env during tests unless an individual test passes _env_file=... explicitly.
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
     # Tests that exercise Appwrite explicitly override these with dummy values.
     monkeypatch.setenv("CLAIM_STORAGE_ENABLED", "false")
     monkeypatch.setenv("EVIDENCE_SEARCH_ENABLED", "false")

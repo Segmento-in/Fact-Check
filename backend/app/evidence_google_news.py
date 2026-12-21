@@ -218,10 +218,11 @@ async def google_candidates(client, query, config, query_index=0):
             stats["filtered_urls"] += 1
         else:
             seen.add(slot_key)
+            clean_title = "".join("\ufffd" if unicodedata.category(c) == "Cs" else c for c in title.strip())
             if direct_url:
-                retain(direct_url, title.strip())
+                retain(direct_url, clean_title)
             else:
-                pending.append((token, title.strip()))
+                pending.append((token, clean_title))
     envelopes = []
     pages = []
     for index, (token, title) in enumerate(pending):

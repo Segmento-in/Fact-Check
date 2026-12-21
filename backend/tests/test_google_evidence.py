@@ -176,3 +176,44 @@ async def test_fallback_google_byte_ceilings(fallback_http, stage, size):
     assert response.status_code == 200
     assert response.json()["search_notes"]["fallback_issue"] == "failed"
     assert fallback_http["pages"] == []
+
+
+@pytest.mark.asyncio
+async def test_fallback_google_40_item_cap_ignores_41st_item(fallback_http):
+    cid, claim = await create_v3_claim(fallback_http)
+    first_40_reuters = "".join(
+        f'<item><title>Reuters {i}</title><link>https://www.reuters.com/story-{i}</link>'
+        '<source url="https://www.reuters.com">Reuters</source></item>'
+        for i in range(40)
+    )
+    item_41 = (
+        '<item><title>Good 41st</title><link>https://good-41st.example/story</link></item>'
+    )
+    xml = f"<rss><channel>{first_40_reuters}{item_41}</channel></rss>".encode()
+    fallback_http["google_reply"] = lambda req: (
+        httpx.Response(200, content=xml) if req.url.path == "/rss/search" else google_reply(req)
+    )
+    response = await post_check({"content_id": cid, "claim_id": claim["id"]})
+    assert response.status_code == 200
+    assert response.json()["outcome"] == "no_usable_evidence"
+    assert fallback_http["pages"] == []
+
+
+@pytest.mark.asyncio
+async def test_google_lookalike_domain_treated_as_public_page_never_resolved(fallback_http):
+    cid, claim = await create_v3_claim(fallback_http)
+    lookalike_url = "https://news.google.com.evil.example/rss/articles/A"
+    xml = (
+        f'<rss><channel><item><title>Lookalike Public</title><link>{lookalike_url}</link>'
+        '<source url="https://www.hindustantimes.com">HT</source></item></channel></rss>'
+    )
+    fallback_http["google_reply"] = lambda _: httpx.Response(200, text=xml)
+    response = await post_check({"content_id": cid, "claim_id": claim["id"]})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["outcome"] == "checked"
+    assert data["proofs"][0]["url"] == lookalike_url
+    assert data["proofs"][0]["host"] == "news.google.com.evil.example"
+    assert data["proofs"][0]["preferred"] is False
+    assert all(req.url.path == "/rss/search" for req in fallback_http["google_calls"])
+    assert [req.headers["host"] for req in fallback_http["pages"]] == ["news.google.com.evil.example"]

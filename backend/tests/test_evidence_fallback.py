@@ -1323,3 +1323,54 @@ async def test_search_providers_never_receive_groq_keys(fallback_http):
         assert "offline-groq-judge-key" not in wire
 
 
+@pytest.mark.asyncio
+async def test_google_fallback_title_lone_surrogate_replaced_and_keeps_control_char(fallback_http, monkeypatch):
+    import app.evidence_check as ec
+
+    content_id, claim = await create_v3_claim(fallback_http)
+
+    async def fake_google_candidates(_client, _query, _config, query_index=0):
+        return {
+            "https://civic-journal.example/reports/delhi-labs": {
+                "url": "https://civic-journal.example/reports/delhi-labs",
+                "title": "Fallback\ud800Ctrl\x07Title",
+                "source_domain": "civic-journal.example",
+                "query_indexes": [query_index],
+                "discovery_url": None,
+            }
+        }, {"social_skipped": 0, "discovery_pages_examined": 0}
+
+    monkeypatch.setattr(ec, "google_candidates", fake_google_candidates)
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["outcome"] == "checked"
+    assert data["proofs"][0]["title"] == "Fallback\ufffdCtrl\x07Title"
+
+
+@pytest.mark.asyncio
+async def test_google_fallback_passage_with_tavily_marker_stays_one_passage(fallback_http):
+    content_id, claim = await create_v3_claim(fallback_http)
+    expected = "Delhi officials opened new public labs in all wards. [...] Officials confirmed 20 labs opened on 2026-05-01."
+    fallback_http["html"] = BASE_HTML.replace(b"</article>", f"<p>{expected}</p></article>".encode())
+    fallback_http["google_reply"] = lambda req: (
+        httpx.Response(
+            200,
+            content=rss_xml([
+                ("Civic report", "https://news.google.com/rss/articles/GW_MARKER", "https://civic-journal.example"),
+            ]),
+        )
+        if req.url.path == "/rss/search"
+        else default_google_reply(req, ["https://civic-journal.example/reports/marker"])
+    )
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["outcome"] == "checked"
+    assert data["search_notes"]["passages_judged"] == 1
+    assert len(fallback_http["judge_calls"]) == 1
+    judge_passages = json.loads(json.loads(fallback_http["judge_calls"][0].content)["messages"][-1]["content"])["passages"]
+    assert [p["text"] for p in judge_passages] == [expected]
+    assert [p["quote"] for p in data["proofs"]] == [expected]
+
+

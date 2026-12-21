@@ -3,8 +3,9 @@ from typing import Literal
 
 from app.claim_extraction import StrictModel, sentences
 from app.evidence_capture import CaptureResponse
-from app.evidence_shared import TOKEN_PATTERN
 import re
+
+TOKEN_PATTERN = r"[+\-\u2212]?[^\W_]+(?:[.'\u2019:/%-][^\W_]+)*%?|[$\u20ac\u00a3\u20b9]"
 
 
 class CapturedPage(CaptureResponse):

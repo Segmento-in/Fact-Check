@@ -40,7 +40,6 @@ def check_http(monkeypatch):
         "GROQ_API_KEY": "offline-groq-claim-key",
         "GROQ_EVIDENCE_API_KEY": "offline-groq-judge-key",
         "GROQ_CLAIM_MODEL": "openai/gpt-oss-120b",
-        "GROQ_JUDGE_MODEL": "",
         "TAVILY_API_KEY": "tvly-offline-secret-key",
         "APPWRITE_ENDPOINT": "https://test.cloud.appwrite.io/v1",
         "APPWRITE_PROJECT_ID": "offline-project",
@@ -1000,9 +999,9 @@ Return only JSON matching this schema:
 
 @pytest.mark.asyncio
 async def test_e1_e27_happy_path_judge_v4_prompt_payload_and_response_contract(check_http, monkeypatch):
-    from app.evidence_check import JUDGE_V3_PROMPT, JudgeV3Reply
+    from app.evidence_check import JUDGE_PROMPT, JudgeReply
 
-    assert JUDGE_V3_PROMPT == EXPECTED_JUDGE_V4_PROMPT
+    assert JUDGE_PROMPT == EXPECTED_JUDGE_V4_PROMPT
 
     content_id, claim = await create_v3_claim(check_http)
     p1 = "Delhi opened 20 new public laboratories across the capital on 2026-05-01."
@@ -1072,7 +1071,7 @@ async def test_e1_e27_happy_path_judge_v4_prompt_payload_and_response_contract(c
     assert j_payload["max_completion_tokens"] == 4096
     assert j_payload["response_format"] == {"type": "json_object"}
     assert j_payload["reasoning_effort"] == "low"
-    assert j_payload["messages"][0]["content"] == EXPECTED_JUDGE_V4_PROMPT + json.dumps(JudgeV3Reply.model_json_schema())
+    assert j_payload["messages"][0]["content"] == EXPECTED_JUDGE_V4_PROMPT + json.dumps(JudgeReply.model_json_schema())
     user_obj = json.loads(j_payload["messages"][1]["content"])
     assert user_obj == {
         "claim": {
@@ -1767,5 +1766,61 @@ def test_retired_env_keys_in_env_file_do_not_break_settings(tmp_path, monkeypatc
     )
     cfg = Settings(_env_file=env_file)
     assert cfg.EVIDENCE_SEARCH_ENABLED is True
+
+
+@pytest.mark.asyncio
+async def test_tavily_title_lone_surrogate_replaced_returns_200(check_http):
+    content_id, claim = await create_v3_claim(check_http)
+    p1 = "Delhi opened 20 new public laboratories across the city on 2026-05-01 according to officials."
+    p2 = "Officials confirmed Delhi opened 20 labs with control characters left intact in title."
+    results = [
+        {"url": "https://apnews.com/1", "title": "Bad\ud800Title", "content": p1, "score": 0.9},
+        {"url": "https://bbc.com/2", "title": "Ctrl\x07Title\nLine", "content": p2, "score": 0.8},
+    ]
+
+    def reply(req):
+        q = json.loads(req.content)["query"]
+        if q == claim["search_queries"][0]:
+            return httpx.Response(200, content=json.dumps({"query": q, "results": results}, ensure_ascii=True).encode("ascii"))
+        return tavily_ok([])
+
+    check_http["tavily_reply"] = reply
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["outcome"] == "checked"
+    assert data["search_notes"]["results_skipped"] == 0
+    titles_by_host = {p["host"]: p["title"] for p in data["proofs"]}
+    assert titles_by_host["apnews.com"] == "Bad\ufffdTitle"
+    assert titles_by_host["bbc.com"] == "Ctrl\x07Title\nLine"
+
+
+@pytest.mark.asyncio
+async def test_tavily_url_lone_surrogate_is_skipped_and_counted(check_http):
+    content_id, claim = await create_v3_claim(check_http)
+    p1 = "Delhi opened 20 new public laboratories across the city on 2026-05-01 according to officials."
+    results = [
+        {"url": "https://apnews.com/a\ud800b", "title": "Clean Title", "content": p1, "score": 0.9},
+    ]
+
+    def reply(req):
+        q = json.loads(req.content)["query"]
+        if q == claim["search_queries"][0]:
+            return httpx.Response(200, content=json.dumps({"query": q, "results": results}, ensure_ascii=True).encode("ascii"))
+        return tavily_ok([])
+
+    check_http["tavily_reply"] = reply
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["outcome"] == "no_usable_evidence"
+    assert data["search_notes"]["results_skipped"] == 1
+
+
+def test_tests_never_read_cwd_dot_env(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text("GROQ_JUDGE_MODEL=from-fake-dotenv\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("GROQ_JUDGE_MODEL", raising=False)
+    assert Settings().GROQ_JUDGE_MODEL is None
 
 
