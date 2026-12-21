@@ -40,6 +40,7 @@ def check_http(monkeypatch):
         "GROQ_API_KEY": "offline-groq-claim-key",
         "GROQ_EVIDENCE_API_KEY": "offline-groq-judge-key",
         "GROQ_CLAIM_MODEL": "openai/gpt-oss-120b",
+        "GROQ_JUDGE_MODEL": "",
         "TAVILY_API_KEY": "tvly-offline-secret-key",
         "APPWRITE_ENDPOINT": "https://test.cloud.appwrite.io/v1",
         "APPWRITE_PROJECT_ID": "offline-project",
@@ -1110,7 +1111,11 @@ async def test_e1_e27_happy_path_judge_v4_prompt_payload_and_response_contract(c
     (13, [("a.com", "supports_only_part"), ("b.com", "supports_only_part")], "mixed", "fairly_sure", {"supports": 0, "supports_only_part": 2, "opposes": 0}),
     (14, [("a.com", "supports"), ("b.com", "supports"), ("c.com", "supports_only_part")], "supported", "very_sure", {"supports": 2, "supports_only_part": 1, "opposes": 0}),
     (15, [("a.com", "supports"), ("b.com", "opposes"), ("c.com", "supports_only_part")], "mixed", "not_very_sure", {"supports": 1, "supports_only_part": 1, "opposes": 1}),
-    ("refuted_fairly_sure", [("a.com", "opposes")], "refuted", "fairly_sure", {"supports": 0, "supports_only_part": 0, "opposes": 1}),
+    (16, [("a.com", "opposes")], "not_enough_evidence", "not_very_sure", {"supports": 0, "supports_only_part": 0, "opposes": 1}),
+    (17, [("a.com", "opposes"), ("a.com", "opposes")], "not_enough_evidence", "not_very_sure", {"supports": 0, "supports_only_part": 0, "opposes": 1}),
+    (18, [("a.com", "opposes"), ("b.com", "says_nothing")], "not_enough_evidence", "not_very_sure", {"supports": 0, "supports_only_part": 0, "opposes": 1}),
+    (19, [("a.com", "opposes"), ("b.com", "opposes"), ("c.com", "says_nothing")], "refuted", "very_sure", {"supports": 0, "supports_only_part": 0, "opposes": 2}),
+    (20, [("a.com", "opposes"), ("b.com", "supports_only_part")], "mixed", "not_very_sure", {"supports": 0, "supports_only_part": 1, "opposes": 1}),
 ])
 async def test_e2_e26_verdict_and_confidence_appendix_c_cases(
     check_http, case_id, items, expected_verdict, expected_confidence, expected_sites
@@ -1133,6 +1138,75 @@ async def test_e2_e26_verdict_and_confidence_appendix_c_cases(
     assert data["verdict"] == expected_verdict
     assert data["confidence"] == expected_confidence
     assert data["counts"]["sites"] == expected_sites
+    assert data["counts"]["opposes"] == sum(1 for _, st in items if st == "opposes")
+    assert len(data["proofs"]) == len(items)
+
+
+def test_t5e_qwen_golden_verdicts_under_c31():
+    from app.evidence_check import EvidenceRecord, compute_verdict_and_confidence
+
+    fixture_path = Path(__file__).resolve().parent / "fixtures" / "qwen_golden_stances.json"
+    cases = json.loads(fixture_path.read_text(encoding="utf-8"))
+    verdicts = {}
+    for gid in ("G1", "G2", "G3", "G4", "G5", "G6"):
+        proofs = [
+            EvidenceRecord(
+                tag=p["tag"],
+                stance=p["stance"],
+                quote="Fixture quote text from golden run.",
+                url=f"https://{p['host']}/p/{p['tag']}",
+                host=p["host"],
+                site_name=p["host"],
+                title="",
+                published_date=None,
+                fetched_at="2026-12-19T00:00:00Z",
+                provider="tavily",
+                preferred=False,
+                copy_group_id=f"G{idx}",
+            )
+            for idx, p in enumerate(cases[gid]["passages"], start=1)
+        ]
+        verdict, confidence, _counts = compute_verdict_and_confidence(proofs)
+        verdicts[gid] = (verdict, confidence)
+        print(f"QWEN_GOLDEN {gid}: verdict={verdict} confidence={confidence}")
+        assert verdict != "refuted"
+
+    assert verdicts["G1"] == ("not_enough_evidence", "not_very_sure")
+    assert verdicts["G4"][0] == "supported"
+    assert verdicts["G6"][0] == "supported"
+
+
+@pytest.mark.asyncio
+async def test_t5e_qwen_judge_model_omits_reasoning_effort_and_uses_evidence_key(check_http, monkeypatch):
+    content_id, claim = await create_v3_claim(check_http)
+    p1 = "Delhi opened 20 new public laboratories across the capital on 2026-05-01."
+    check_http["tavily_reply"] = lambda req: tavily_ok(
+        [_make_result("https://apnews.com/1", p1, score=0.9)]
+        if json.loads(req.content)["query"] == claim["search_queries"][0] else []
+    )
+    check_http["judge_reply"] = lambda _req: judge_ok([
+        {"tag": "E1", "stance": "supports", "quote": p1},
+    ])
+
+    monkeypatch.setenv("GROQ_JUDGE_MODEL", "qwen/qwen3.8-27b")
+    res_qwen = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res_qwen.status_code == 200
+    assert check_http["judge_calls"][0].headers["authorization"] == "Bearer offline-groq-judge-key"
+    qwen_payload = json.loads(check_http["judge_calls"][0].content)
+    assert qwen_payload["model"] == "qwen/qwen3.8-27b"
+    assert "reasoning_effort" not in qwen_payload
+
+    check_http["judge_calls"].clear()
+    monkeypatch.setenv("GROQ_JUDGE_MODEL", "openai/gpt-oss-120b")
+    res_oss = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res_oss.status_code == 200
+    assert check_http["judge_calls"][0].headers["authorization"] == "Bearer offline-groq-judge-key"
+    oss_payload = json.loads(check_http["judge_calls"][0].content)
+    assert oss_payload["model"] == "openai/gpt-oss-120b"
+    assert oss_payload["reasoning_effort"] == "low"
+
+    env_example = Path(__file__).resolve().parents[1] / ".env.example"
+    assert "GROQ_JUDGE_MODEL=" in env_example.read_text(encoding="utf-8").splitlines()
 
 
 @pytest.mark.asyncio
