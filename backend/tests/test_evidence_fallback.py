@@ -355,8 +355,7 @@ async def test_s4_non_preferred_public_https_host_captured_with_metadata(fallbac
 
 
 @pytest.mark.asyncio
-async def test_s5_plain_queries_second_runs_only_when_first_zero_and_ignores_site_scope(fallback_http, monkeypatch):
-    monkeypatch.setenv("GOOGLE_NEWS_SITE_SCOPE", "true")
+async def test_s5_plain_queries_second_runs_only_when_first_zero_and_never_uses_site_scope(fallback_http):
     content_id, claim = await create_v3_claim(fallback_http)
     rss_queries = []
 
@@ -857,7 +856,7 @@ async def test_step2_shared_cap_of_5_concurrent_captures_with_old_capture_servic
 
         # Part 1: Hold 5 captures on /api/evidence/capture; 6th via /api/evidence/check fallback gets busy (never enters HTTP).
         held_5 = [asyncio.create_task(post_capture(f"https://apnews.com/article/hold-{i}")) for i in range(5)]
-        await entered_5.wait()
+        await asyncio.wait_for(entered_5.wait(), 30.0)
         res_6th = await post_check({"content_id": cid, "claim_id": claim_id})
         assert res_6th.status_code == 503
         assert res_6th.json()["reason"] == "provider_not_configured"
@@ -867,7 +866,7 @@ async def test_step2_shared_cap_of_5_concurrent_captures_with_old_capture_servic
         )
         assert "civic-journal.example" not in capture_hosts
         release.set()
-        held_replies = await asyncio.gather(*held_5)
+        held_replies = await asyncio.wait_for(asyncio.gather(*held_5), 30.0)
         assert all(r.status_code == 200 for r in held_replies)
         await asyncio.sleep(0)
 
@@ -877,16 +876,16 @@ async def test_step2_shared_cap_of_5_concurrent_captures_with_old_capture_servic
         release.clear()
         capture_hosts.clear()
         held_4 = [asyncio.create_task(post_capture(f"https://apnews.com/article/hold-{i}")) for i in range(4)]
-        await entered_4.wait()
+        await asyncio.wait_for(entered_4.wait(), 30.0)
         fb_task = asyncio.create_task(post_check({"content_id": cid, "claim_id": claim_id}))
-        await entered_5.wait()
+        await asyncio.wait_for(entered_5.wait(), 30.0)
         assert "civic-journal.example" in capture_hosts
         cap_6th = await post_capture("https://apnews.com/article/busy-6th")
         assert cap_6th.status_code == 503
         assert cap_6th.json()["reason"] == "busy"
         assert max_active_captures == 5, f"part2 hosts={capture_hosts}"
         release.set()
-        await asyncio.gather(*held_4, fb_task)
+        await asyncio.wait_for(asyncio.gather(*held_4, fb_task), 30.0)
     finally:
         release.set()
         get_capture_service.cache_clear()
@@ -1160,4 +1159,167 @@ async def test_step4_c29_queries_run_counts_tavily_plus_google_searches(fallback
     r4 = await post_check({"content_id": content_id, "claim_id": claim["id"]})
     assert r4.status_code == 200
     assert r4.json()["search_notes"]["queries_run"] == 3
+
+
+@pytest.mark.asyncio
+async def test_fallback_excludes_origin_after_redirect(fallback_http):
+    content_id, claim = await create_v3_claim(fallback_http)
+    origin = "https://origin-final.example/original-story"
+    fallback_http["google_reply"] = lambda req: (
+        httpx.Response(
+            200,
+            content=rss_xml([
+                ("Redirects to origin", "https://mirror.example/go", None),
+                ("Ind 1", "https://ind1.example/story", None),
+                ("Ind 2", "https://ind2.example/story", None),
+                ("Ind 3", "https://ind3.example/story", None),
+            ]),
+        )
+        if req.url.path == "/rss/search"
+        else default_google_reply(req)
+    )
+
+    def page_reply(req):
+        host = req.headers["host"]
+        if host == "mirror.example":
+            return httpx.Response(302, headers={"location": origin})
+        body = BASE_HTML.replace(
+            b"</article>",
+            f"<p>Delhi opened 20 labs on 2026-05-01 verified uniquely by {host}.</p></article>".encode(),
+        )
+        return httpx.Response(200, headers={"content-type": "text/html"}, content=body)
+
+    fallback_http["page_handler"] = page_reply
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"], "origin_url": origin})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["search_notes"]["origin_excluded"] == 1
+    assert [p["host"] for p in data["proofs"]] == ["ind1.example", "ind2.example", "ind3.example"]
+
+
+@pytest.mark.asyncio
+async def test_fallback_excludes_origin_via_canonical_link(fallback_http):
+    content_id, claim = await create_v3_claim(fallback_http)
+    origin = "https://origin-canon.example/original-story"
+    fallback_http["google_reply"] = lambda req: (
+        httpx.Response(
+            200,
+            content=rss_xml([
+                ("Canonical is origin", "https://reprint.example/story", None),
+                ("Independent", "https://civic-journal.example/reports/delhi-labs", None),
+            ]),
+        )
+        if req.url.path == "/rss/search"
+        else default_google_reply(req)
+    )
+
+    def page_reply(req):
+        content = fallback_http["html"]
+        if req.headers["host"] == "reprint.example":
+            content = content.replace(b"</head>", f'<link rel="canonical" href="{origin}"></head>'.encode())
+        return httpx.Response(200, headers={"content-type": "text/html"}, content=content)
+
+    fallback_http["page_handler"] = page_reply
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"], "origin_url": origin})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["search_notes"]["origin_excluded"] == 1
+    assert [p["host"] for p in data["proofs"]] == ["civic-journal.example"]
+
+
+@pytest.mark.asyncio
+async def test_fallback_excludes_identical_saved_content(fallback_http):
+    sentence = "Delhi opened 20 labs on 2026-05-01 for public health."
+    identical_html = (
+        b"<html><head><title>Same</title></head><body><article>"
+        b"<p>Without requiring synchronous block propagation. </p>" * 25
+        + b"<p>" + sentence.encode() + b"</p></article></body></html>"
+    )
+    fallback_http["page_handler"] = lambda _req: httpx.Response(
+        200, headers={"content-type": "text/html"}, content=identical_html
+    )
+    fallback_http["google_reply"] = lambda req: (
+        httpx.Response(
+            200,
+            content=rss_xml([("Same article copy", "https://same-source.example/article", None)]),
+        )
+        if req.url.path == "/rss/search"
+        else default_google_reply(req)
+    )
+    from app.extraction.article_text import ArticleTextExtractor
+    extracted = (await ArticleTextExtractor().extract_html(identical_html, "https://same-source.example/article")).text
+    fallback_http["database"].proposal = {"items": [{
+        "kind": "claim",
+        "source_sentence": sentence,
+        "claim_text": sentence,
+        "sensitive_domain": None,
+        "search_queries": ["Delhi 20 labs May 2026", "Delhi labs public health", "Delhi labs opened"],
+    }]}
+    stored_same = await post(extracted, str(uuid4()))
+    assert stored_same.status_code == 200
+    same_cid = stored_same.json()["content_id"]
+    same_claim_id = stored_same.json()["claims"][0]["id"]
+
+    res_same = await post_check({"content_id": same_cid, "claim_id": same_claim_id})
+    assert res_same.status_code == 200
+    assert res_same.json()["outcome"] == "no_usable_evidence"
+    assert res_same.json()["search_notes"]["origin_excluded"] == 1
+
+
+@pytest.mark.asyncio
+async def test_fallback_busy_capture_skips_candidate_and_continues(fallback_http, monkeypatch):
+    from app.content_extraction import result as extract_result
+    from app.evidence_capture import get_fallback_capture_service
+
+    content_id, claim = await create_v3_claim(fallback_http)
+    fallback_http["google_reply"] = lambda req: (
+        httpx.Response(
+            200,
+            content=rss_xml([
+                ("Busy first", "https://busy-first.example/story", None),
+                ("Good second", "https://good-second.example/story", None),
+            ]),
+        )
+        if req.url.path == "/rss/search"
+        else default_google_reply(req)
+    )
+    service = main.app.dependency_overrides[get_fallback_capture_service]()
+    orig_extract = service.extract
+
+    async def busy_first(url: str):
+        if url == "https://busy-first.example/story":
+            return extract_result("busy")
+        return await orig_extract(url)
+
+    monkeypatch.setattr(service, "extract", busy_first)
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["outcome"] == "checked"
+    assert data["search_notes"]["fallback_issue"] is None
+    assert [p["host"] for p in data["proofs"]] == ["good-second.example"]
+
+
+@pytest.mark.asyncio
+async def test_search_providers_never_receive_groq_keys(fallback_http):
+    content_id, claim = await create_v3_claim(fallback_http)
+    fallback_http["google_reply"] = lambda req: (
+        httpx.Response(
+            200,
+            content=rss_xml([
+                ("Civic wrap", "https://news.google.com/rss/articles/GW_0", "https://civic-journal.example"),
+            ]),
+        )
+        if req.url.path == "/rss/search"
+        else default_google_reply(req, ["https://civic-journal.example/reports/delhi-labs"])
+    )
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res.status_code == 200
+    assert len(fallback_http["tavily_calls"]) == 3
+    assert len(fallback_http["google_calls"]) == 3
+    for req in fallback_http["tavily_calls"] + fallback_http["google_calls"]:
+        wire = f"{req.url} {dict(req.headers)} {req.content.decode('utf-8', errors='replace')}"
+        assert "offline-groq-claim-key" not in wire
+        assert "offline-groq-judge-key" not in wire
+
 

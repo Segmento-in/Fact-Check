@@ -249,3 +249,32 @@ async def test_malformed_metadata_markup_does_not_discard_valid_page_text(captur
     assert response.status_code == 200
     assert "without requiring synchronous block propagation" in response.json()["text"]
     assert response.json()["page_date"] is None
+
+
+@pytest.mark.parametrize("url,expected", [
+    ("https://apnews.com/article/one", ("https://apnews.com/article/one", "apnews.com")),
+    ("https://www.reuters.com/world/fixture", ("https://www.reuters.com/world/fixture", "reuters.com")),
+    ("https://timesofindia.indiatimes.com/city/meerut/a", ("https://timesofindia.indiatimes.com/city/meerut/a", "timesofindia.indiatimes.com")),
+    ("https://www.bbc.co.uk/news/uk-12345", ("https://www.bbc.co.uk/news/uk-12345", "bbc.co.uk")),
+    ("https://apnews.com.evil.example/article/one", None),
+    ("https://evil-apnews.com/article/one", None),
+    ("http://apnews.com/article/plaintext", None),
+    ("https://user:password@apnews.com/article/one", None),
+    ("https://user@apnews.com/article/one", None),
+    ("https://indiatimes.com/page", None),
+    ("https://economictimes.indiatimes.com/page", None),
+    ("https://.apnews.com/article/fixture", None),
+    ("https://bad..apnews.com/page", None),
+    ("https://bad_name.apnews.com/page", None),
+    ("https://bad\x7f.apnews.com/page", None),
+    ("https://apnews.com:8443/article/one", None),
+    ("https://apnews.com\\@evil.example/one", None),
+    ("https://apnews.com\t.evil.example/one", None),
+    ("https://apnews.com/", None),
+    ("https://127.0.0.1/page", None),
+    ("https://outside.example/page", None),
+])
+def test_candidate_url_accepts_trusted_and_rejects_lookalike_http_creds_regional_and_bad_labels(url, expected):
+    from app.trusted_sources import candidate_url
+
+    assert candidate_url(url) == expected

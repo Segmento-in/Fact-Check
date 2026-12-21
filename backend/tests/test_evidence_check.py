@@ -1487,3 +1487,285 @@ async def test_real_spike_judge_fixture_article_2_c9(check_http):
     assert data["confidence"] == "very_sure"
     assert data["passages_removed"] == 0
 
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", [
+    "/api/evidence/search",
+    "/api/evidence/passages",
+    "/api/evidence/retrieve",
+    "/api/evidence/classify",
+])
+async def test_e21_retired_evidence_endpoints_return_404(path):
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=main.app, client=("127.0.0.1", 1234)),
+        base_url="http://localhost",
+    ) as client:
+        res = await client.post(path, json={"content_id": "0" * 32, "claim_id": "1" * 32})
+    assert res.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_check_busy_recovers_after_slots_release(check_http):
+    content_id, claim = await create_v3_claim(check_http)
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def hold(_request):
+        if len(check_http["tavily_calls"]) >= 3:
+            entered.set()
+        await release.wait()
+        return tavily_ok([])
+
+    check_http["tavily_reply"] = hold
+    running = [asyncio.create_task(post_check({"content_id": content_id, "claim_id": claim["id"]})) for _ in range(3)]
+    try:
+        await asyncio.wait_for(entered.wait(), 5)
+        busy_res = await asyncio.wait_for(post_check({"content_id": content_id, "claim_id": claim["id"]}), 1)
+        assert busy_res.status_code == 503
+        assert busy_res.json()["reason"] == "busy"
+    finally:
+        release.set()
+        replies = await asyncio.gather(*running)
+    assert all(r.status_code == 200 for r in replies)
+
+    check_http["tavily_reply"] = None
+    recovered = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert recovered.status_code == 200
+    assert recovered.json()["outcome"] == "no_usable_evidence"
+
+
+@pytest.mark.asyncio
+async def test_check_remote_malformed_body_rejected_before_parsing(check_http):
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=main.app, client=("203.0.113.1", 1234)),
+        base_url="http://localhost",
+    ) as client:
+        res = await client.post(
+            "/api/evidence/check",
+            content=b"not JSON at all",
+            headers={"Content-Type": "application/json"},
+        )
+    assert res.status_code == 403
+    assert res.json()["reason"] == "local_only"
+    assert check_http["tavily_calls"] == []
+
+
+@pytest.mark.asyncio
+async def test_check_422_never_echoes_supplied_text(check_http):
+    content_id, claim = await create_v3_claim(check_http)
+    sentinel = "private supplied text sentinel 98765"
+    res = await post_check({
+        "content_id": content_id,
+        "claim_id": claim["id"],
+        "text": sentinel,
+        "needs_review": False,
+    })
+    assert res.status_code == 422
+    assert res.json()["reason"] == "invalid_request"
+    assert sentinel not in res.text
+    assert res.headers["cache-control"] == "no-store"
+    assert check_http["tavily_calls"] == []
+
+
+@pytest.mark.asyncio
+async def test_check_rejects_corrupt_saved_grounding_with_502(check_http):
+    content_id, claim = await create_v3_claim(check_http)
+
+    def corrupt(table, row):
+        if table == "fact_checker_claims":
+            record = json.loads(row["record_json"])
+            record["original_sentence"] = "Tampered sentence text."
+            row["record_json"] = json.dumps(record)
+        return row
+
+    check_http["database"].corrupt = corrupt
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res.status_code == 502
+    assert res.json()["reason"] == "storage_invalid_response"
+    assert check_http["tavily_calls"] == []
+    assert check_http["judge_calls"] == []
+
+
+@pytest.mark.asyncio
+async def test_check_returns_503_when_storage_unavailable(check_http):
+    content_id, claim = await create_v3_claim(check_http)
+    check_http["database"].override = lambda _req: httpx.Response(503, json={"message": "private storage error"})
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res.status_code == 503
+    assert res.json()["reason"] == "storage_unavailable"
+    assert "private storage error" not in res.text
+    assert check_http["tavily_calls"] == []
+
+
+@pytest.mark.asyncio
+async def test_tavily_302_redirect_is_not_followed_and_returns_provider_unavailable(check_http):
+    content_id, claim = await create_v3_claim(check_http)
+    followed_urls: list[str] = []
+
+    def reply(req):
+        if req.url.path == "/redirected":
+            followed_urls.append(str(req.url))
+            return tavily_ok([])
+        return httpx.Response(302, headers={"Location": "https://api.tavily.com/redirected"})
+
+    check_http["tavily_reply"] = reply
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res.status_code == 503
+    assert res.json()["reason"] == "provider_unavailable"
+    assert followed_urls == []
+    assert len(check_http["tavily_calls"]) == len(claim["search_queries"])
+
+
+@pytest.mark.asyncio
+async def test_tavily_error_body_without_results_fails_without_secret_leak(check_http, caplog):
+    content_id, claim = await create_v3_claim(check_http)
+    check_http["tavily_reply"] = lambda _req: httpx.Response(
+        200,
+        json={"status": "error", "message": "private tavily upstream detail", "articles": []},
+    )
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res.status_code == 502
+    assert res.json()["status"] == "could_not_finish"
+    assert res.json()["reason"] == "provider_invalid_response"
+    assert "private tavily upstream detail" not in res.text + caplog.text
+    assert check_http["judge_calls"] == []
+
+
+@pytest.mark.asyncio
+async def test_check_cancellation_releases_search_capacity(check_http):
+    content_id, claim = await create_v3_claim(check_http)
+    entered = asyncio.Event()
+
+    async def stall(_request):
+        entered.set()
+        await asyncio.Event().wait()
+
+    check_http["tavily_reply"] = stall
+    tasks = [asyncio.create_task(post_check({"content_id": content_id, "claim_id": claim["id"]})) for _ in range(3)]
+    await asyncio.wait_for(entered.wait(), 5)
+    for t in tasks:
+        t.cancel()
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+    assert all(isinstance(r, asyncio.CancelledError) for r in results)
+
+    check_http["tavily_reply"] = None
+    recovered = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert recovered.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_no_usable_evidence_skips_judge_without_groq_key(check_http, monkeypatch):
+    content_id, claim = await create_v3_claim(check_http)
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    monkeypatch.setenv("GROQ_EVIDENCE_API_KEY", "")
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res.status_code == 200
+    assert res.json()["outcome"] == "no_usable_evidence"
+    assert check_http["judge_calls"] == []
+
+
+@pytest.mark.asyncio
+async def test_judge_302_redirect_is_not_followed_and_returns_judge_unavailable(check_http):
+    content_id, claim = await create_v3_claim(check_http)
+    p1 = "Delhi opened 20 new public laboratories across the city on 2026-05-01 according to officials."
+    check_http["tavily_reply"] = lambda req: tavily_ok(
+        [_make_result("https://apnews.com/1", p1, score=0.9)]
+        if json.loads(req.content)["query"] == claim["search_queries"][0] else []
+    )
+    followed_urls: list[str] = []
+    check_http["judge_reply"] = lambda _req: httpx.Response(
+        302, headers={"Location": "https://outside.example/judge-redirect"}
+    )
+    orig_handle = check_http["database"].handle
+
+    async def intercept_outside(req):
+        if req.url.host == "outside.example":
+            followed_urls.append(str(req.url))
+            return judge_ok([{"tag": "E1", "stance": "supports", "quote": p1}])
+        return await orig_handle(req)
+
+    check_http["database"].handle = intercept_outside
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res.status_code == 503
+    assert res.json()["reason"] == "judge_unavailable"
+    assert followed_urls == []
+
+
+@pytest.mark.asyncio
+async def test_oversized_claim_context_exceeding_12k_returns_422_judge_input_too_large(check_http):
+    long_claim = "Delhi " + ("laboratory " * 650) + "opened."
+    seeded = seed_v2_claim(check_http["database"], long_claim, claims=[{
+        "claim_text": long_claim,
+        "original_sentence": long_claim,
+        "place_in_content": 0,
+        "previous_sentence": "",
+        "start": 0,
+        "end": len(long_claim),
+        "sentence_start": 0,
+        "sentence_end": len(long_claim),
+        "sensitive_domain": None,
+        "needs_review": False,
+        "review_reasons": [],
+        "proposal_spans": [{"quote": long_claim, "start": 0, "end": len(long_claim), "kind": "claim", "sensitive_domain": None}],
+    }])
+    p1 = "Delhi laboratory opening confirmed by regional authorities with clear date details."
+    check_http["tavily_reply"] = lambda _req: tavily_ok([_make_result("https://apnews.com/1", p1, score=0.9)])
+    res = await post_check({"content_id": seeded["content_id"], "claim_id": seeded["claims"][0]["id"]})
+    assert res.status_code == 422
+    assert res.json()["reason"] == "judge_input_too_large"
+    assert check_http["judge_calls"] == []
+
+
+@pytest.mark.asyncio
+async def test_check_total_deadline_includes_saved_reads(check_http, monkeypatch):
+    content_id, claim = await create_v3_claim(check_http)
+    monkeypatch.setenv("EVIDENCE_RETRIEVAL_TIMEOUT_SECONDS", "0.03")
+    orig_handle = check_http["database"].handle
+
+    async def slow_read(req):
+        await asyncio.sleep(0.3)
+        return await orig_handle(req)
+
+    check_http["database"].handle = slow_read
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res.status_code == 504
+    assert res.json()["reason"] == "check_timeout"
+    assert check_http["tavily_calls"] == []
+    assert check_http["judge_calls"] == []
+
+
+@pytest.mark.asyncio
+async def test_e13_unicode_quote_passes_quote_check(check_http):
+    content_id, claim = await create_v3_claim(check_http)
+    quote = "Delhi\u2019s 20 new public caf\u00e9s opened on 1 May."
+    passage = quote + " Additional context about health records."
+    check_http["tavily_reply"] = lambda req: tavily_ok(
+        [_make_result("https://apnews.com/1", passage, score=0.9)]
+        if json.loads(req.content)["query"] == claim["search_queries"][0] else []
+    )
+    check_http["judge_reply"] = lambda _req: judge_ok([
+        {"tag": "E1", "stance": "supports", "quote": quote},
+    ])
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["passages_removed"] == 0
+    assert data["proofs"][0]["quote"] == quote
+
+
+def test_retired_env_keys_in_env_file_do_not_break_settings(tmp_path, monkeypatch):
+    monkeypatch.delenv("EVIDENCE_SEARCH_ENABLED", raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "\n".join([
+            "GROQ_QUERY_MODEL=legacy-model",
+            "EVIDENCE_QUERY_TIMEOUT_SECONDS=12",
+            "GOOGLE_NEWS_SITE_SCOPE=true",
+            "EVIDENCE_SEARCH_TIMEOUT_SECONDS=15",
+            "EVIDENCE_SEARCH_ENABLED=true",
+        ]),
+        encoding="utf-8",
+    )
+    cfg = Settings(_env_file=env_file)
+    assert cfg.EVIDENCE_SEARCH_ENABLED is True
+
+

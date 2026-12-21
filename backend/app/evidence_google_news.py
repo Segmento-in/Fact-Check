@@ -12,12 +12,10 @@ from typing import Literal
 from app.claim_extraction import StrictModel, unique_object
 from app.trusted_sources import (
     PUBLIC_HTTPS_MAX_URL_CHARS,
-    candidate_url,
     extract_host,
     is_fetch_blocked_host,
     is_public_hostname,
     is_social_host,
-    is_trusted_domain,
     public_https_url,
 )
 
@@ -94,19 +92,17 @@ def wrapper_id(value):
     return None
 
 
-def publisher_hint(value, *, public=False):
-    max_len = PUBLIC_HTTPS_MAX_URL_CHARS if public else 2048
-    if not isinstance(value, str) or not 1 <= len(value) <= max_len or "\\" in value or any(
+def publisher_hint(value):
+    if not isinstance(value, str) or not 1 <= len(value) <= PUBLIC_HTTPS_MAX_URL_CHARS or "\\" in value or any(
         c.isspace() or ord(c) <= 32 or ord(c) == 127 or unicodedata.category(c) in {"Cc", "Cs"} for c in value
     ):
         return False
     try:
         parts = urlsplit(value)
         host = (parts.hostname or "").lower()
-        host_ok = (is_public_hostname(host) and host != "news.google.com") if public else is_trusted_domain(host)
         return (parts.scheme.lower() == "https" and parts.port in (None, 443) and parts.username is None
                 and parts.password is None and parts.path in ("", "/") and not parts.query and not parts.fragment
-                and host_ok)
+                and is_public_hostname(host) and host != "news.google.com")
     except ValueError:
         return False
 
@@ -153,7 +149,7 @@ def resolved_pairs(raw, expected):
         raise GoogleDiscoveryError("resolution", len(expected) + 1) from None
 
 
-async def google_candidates(client, query, config, query_index=0, *, public_fallback=False):
+async def google_candidates(client, query, config, query_index=0):
     locale = {"hl": config.GOOGLE_NEWS_LANGUAGE, "gl": config.GOOGLE_NEWS_COUNTRY, "ceid": config.GOOGLE_NEWS_EDITION}
     raw = await google_bytes(client, "GET", RSS, "feed", 0, params={"q": query, **locale})
     try:
@@ -166,36 +162,26 @@ async def google_candidates(client, query, config, query_index=0, *, public_fall
     except (ValueError, etree.XMLSyntaxError):
         raise GoogleDiscoveryError("feed", 0) from None
     stats = dict(query_index=query_index, provider_matches=len(items), discovery_pages_examined=0, urls_examined=0,
-                 filtered_urls=0, duplicate_urls=0, retained_urls=0)
-    if public_fallback:
-        stats["social_skipped"] = 0
+                 filtered_urls=0, duplicate_urls=0, retained_urls=0, social_skipped=0)
     candidates, pending, seen = {}, [], set()
 
     def retain(value, title, discovery_url=None):
-        if public_fallback:
-            checked_url = public_https_url(value)
-            if checked_url is None:
-                stats["filtered_urls"] += 1
-                return
-            raw_host = (urlsplit(checked_url).hostname or "").lower()
-            if raw_host == "news.google.com" or is_fetch_blocked_host(raw_host):
-                stats["filtered_urls"] += 1
-                return
-            domain = extract_host(checked_url)
-            if is_social_host(domain):
-                stats["social_skipped"] += 1
-                return
-            url = checked_url
-        else:
-            checked = candidate_url(value)
-            if checked is None or is_fetch_blocked_host(urlsplit(checked[0]).hostname):
-                stats["filtered_urls"] += 1
-                return
-            url, domain = checked
-        if url in candidates:
+        checked_url = public_https_url(value)
+        if checked_url is None:
+            stats["filtered_urls"] += 1
+            return
+        raw_host = (urlsplit(checked_url).hostname or "").lower()
+        if raw_host == "news.google.com" or is_fetch_blocked_host(raw_host):
+            stats["filtered_urls"] += 1
+            return
+        domain = extract_host(checked_url)
+        if is_social_host(domain):
+            stats["social_skipped"] += 1
+            return
+        if checked_url in candidates:
             stats["duplicate_urls"] += 1
         else:
-            candidates[url] = dict(url=url, title=title, source_domain=domain, query_indexes=[query_index], discovery_url=discovery_url)
+            candidates[checked_url] = dict(url=checked_url, title=title, source_domain=domain, query_indexes=[query_index], discovery_url=discovery_url)
             stats["retained_urls"] += 1
 
     for item in items[:40]:
@@ -206,53 +192,36 @@ async def google_candidates(client, query, config, query_index=0, *, public_fall
             continue
         token = wrapper_id(link)
         source = item.find("source")
-        if public_fallback:
-            # AM-10: wrapper_id first; news.google.com is never a direct candidate.
-            if token is not None:
-                hint_url = source.get("url") if source is not None else None
-                if not publisher_hint(hint_url, public=True):
-                    stats["filtered_urls"] += 1
-                    continue
-                direct_url, slot_key, block_host = None, token, urlsplit(hint_url).hostname
-            else:
-                try:
-                    raw_link_host = (urlsplit(link).hostname or "").lower()
-                except ValueError:
-                    stats["filtered_urls"] += 1
-                    continue
-                direct_url = None if raw_link_host == "news.google.com" else public_https_url(link)
-                if direct_url is None:
-                    stats["filtered_urls"] += 1
-                    continue
-                slot_key, block_host = direct_url, urlsplit(direct_url).hostname
-            if is_fetch_blocked_host(block_host):
+        # AM-10: wrapper_id first; news.google.com is never a direct candidate.
+        if token is not None:
+            hint_url = source.get("url") if source is not None else None
+            if not publisher_hint(hint_url):
                 stats["filtered_urls"] += 1
-            elif slot_key in seen:
-                stats["duplicate_urls"] += 1
-            elif len(candidates) + len(pending) >= MAX_GOOGLE_LINKS:
-                stats["filtered_urls"] += 1
-            else:
-                seen.add(slot_key)
-                if direct_url:
-                    retain(direct_url, title.strip())
-                else:
-                    pending.append((token, title.strip()))
+                continue
+            direct_url, slot_key, block_host = None, token, urlsplit(hint_url).hostname
         else:
-            direct = candidate_url(link)
-            if direct is None and (token is None or source is None or not publisher_hint(source.get("url"))):
+            try:
+                raw_link_host = (urlsplit(link).hostname or "").lower()
+            except ValueError:
                 stats["filtered_urls"] += 1
-            elif is_fetch_blocked_host(urlsplit(direct[0] if direct else source.get("url")).hostname):
+                continue
+            direct_url = None if raw_link_host == "news.google.com" else public_https_url(link)
+            if direct_url is None:
                 stats["filtered_urls"] += 1
-            elif (token or link) in seen:
-                stats["duplicate_urls"] += 1
-            elif len(candidates) + len(pending) >= MAX_GOOGLE_LINKS:
-                stats["filtered_urls"] += 1
+                continue
+            slot_key, block_host = direct_url, urlsplit(direct_url).hostname
+        if is_fetch_blocked_host(block_host):
+            stats["filtered_urls"] += 1
+        elif slot_key in seen:
+            stats["duplicate_urls"] += 1
+        elif len(candidates) + len(pending) >= MAX_GOOGLE_LINKS:
+            stats["filtered_urls"] += 1
+        else:
+            seen.add(slot_key)
+            if direct_url:
+                retain(direct_url, title.strip())
             else:
-                seen.add(token or link)
-                if direct:
-                    retain(link, title)
-                else:
-                    pending.append((token, title))
+                pending.append((token, title.strip()))
     envelopes = []
     pages = []
     for index, (token, title) in enumerate(pending):

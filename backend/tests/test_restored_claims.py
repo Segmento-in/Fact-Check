@@ -1,11 +1,10 @@
-"""Legacy schema-1 and schema-2 restored-claim read, replay, and search-gate regressions."""
+"""Legacy schema-1 restored-claim read and replay regressions."""
 import json
 from uuid import UUID, uuid5
 
 import pytest
 
-from test_claim_storage import get, post, seed_v2_claim, storage
-from test_evidence_search import discovery, search
+from test_claim_storage import get, post, storage
 
 
 @pytest.mark.asyncio
@@ -38,27 +37,3 @@ async def test_legacy_restored_schema_one_record_keeps_its_historical_partial_wa
     assert read.status_code == replay.status_code == 200
     assert read.json()["claims"] == replay.json()["claims"] == [claim]
     assert storage.groq_calls == 0
-
-
-@pytest.mark.asyncio
-async def test_restored_claim_still_blocks_search_even_when_every_word_was_classified(discovery):
-    text = "Mira opened a clinic in Pune on Monday."
-    database = discovery["database"]
-    saved = seed_v2_claim(database, text, claims=[{
-        "claim_text": text, "original_sentence": text, "place_in_content": 0,
-        "previous_sentence": "", "start": 0, "end": len(text),
-        "sentence_start": 0, "sentence_end": len(text), "sensitive_domain": None,
-        "needs_review": True, "review_reasons": ["context_restored"],
-        "proposal_spans": [{"quote": "Mira opened a clinic", "start": 0, "end": 20,
-                            "kind": "claim", "sensitive_domain": None}],
-    }])
-    [claim] = saved["claims"]
-
-    response = await search({"content_id": saved["content_id"], "claim_id": claim["id"],
-                             "provider": "newsapi", "query_strategy": "llm"})
-
-    assert response.status_code == 409
-    assert response.json()["reason"] == "claim_needs_review"
-    assert response.json()["claim"] == claim
-    assert discovery["calls"] == []
-    assert database.groq_calls == 0

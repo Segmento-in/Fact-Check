@@ -1,11 +1,10 @@
-"""Legacy schema-1 and schema-2 reference-warning read, replay, and search-gate regressions."""
+"""Legacy schema-1 reference-warning read and replay regressions."""
 import json
 from uuid import UUID, uuid5
 
 import pytest
 
-from test_claim_storage import get, post, seed_v2_claim, storage
-from test_evidence_search import discovery, search
+from test_claim_storage import get, post, storage
 
 
 @pytest.mark.asyncio
@@ -39,27 +38,3 @@ async def test_legacy_schema_one_reference_flags_are_read_and_replayed_unchanged
     assert read.json()["schema_version"] == 1
     assert read.json()["claims"] == replay.json()["claims"] == [claim]
     assert storage.groq_calls == 0
-
-
-@pytest.mark.asyncio
-async def test_new_reference_warning_blocks_search_before_planning_or_provider(discovery):
-    text = "They used equipment to pull them out."
-    database = discovery["database"]
-    saved = seed_v2_claim(database, text, claims=[{
-        "claim_text": text, "original_sentence": text, "place_in_content": 0,
-        "previous_sentence": "", "start": 0, "end": len(text),
-        "sentence_start": 0, "sentence_end": len(text), "sensitive_domain": "safety",
-        "needs_review": True, "review_reasons": ["unresolved_reference"],
-        "proposal_spans": [{"quote": text, "start": 0, "end": len(text),
-                            "kind": "claim", "sensitive_domain": "safety"}],
-    }])
-    [claim] = saved["claims"]
-
-    response = await search({"content_id": saved["content_id"], "claim_id": claim["id"],
-                             "provider": "newsapi", "query_strategy": "llm"})
-
-    assert response.status_code == 409
-    assert response.json()["reason"] == "claim_needs_review"
-    assert response.json()["claim"] == claim
-    assert discovery["calls"] == []
-    assert database.groq_calls == 0

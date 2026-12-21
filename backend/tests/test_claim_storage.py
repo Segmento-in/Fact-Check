@@ -639,32 +639,3 @@ async def test_t1_c15_c16_v3_saves_search_queries_and_removed_counts_and_replays
     assert conflict.status_code == 409
     assert conflict.json()["reason"] == "idempotency_conflict"
 
-
-@pytest.mark.asyncio
-async def test_t1_old_evidence_endpoints_do_not_break_on_v3_claim(storage):
-    text = "Delhi is in India."
-    storage.proposal = {
-        "items": [
-            {
-                "kind": "claim",
-                "source_sentence": text,
-                "claim_text": text,
-                "sensitive_domain": None,
-                "search_queries": ["Delhi is in India", "Delhi capital India", "Delhi India fact"],
-            }
-        ]
-    }
-    created = await post(text, str(uuid4()))
-    assert created.status_code == 200
-    saved = created.json()
-    claim = saved["claims"][0]
-
-    from app.evidence_search import SavedClaimRequest, load_saved_claim
-    from app.config import Settings
-    loaded = await load_saved_claim(
-        SavedClaimRequest(content_id=saved["content_id"], claim_id=claim["id"]),
-        Settings(),
-    )
-    assert not isinstance(loaded, httpx.Response)
-    _, loaded_claim = loaded
-    assert loaded_claim == claim

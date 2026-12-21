@@ -14,6 +14,7 @@ import httpx
 from fastapi import APIRouter, Depends
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 from pydantic import Field, field_validator
 
 from app.claim_extraction import (
@@ -31,7 +32,7 @@ from app.content_extraction import ContentExtractionService
 from app.evidence_capture import captured_page, get_fallback_capture_service
 from app.evidence_google_news import GoogleDiscoveryError, google_candidates
 from app.evidence_passages import CapturedPage, PageProblem, select_passages
-from app.evidence_shared import SearchRoute, _search_slots
+from app.evidence_shared import _search_slots
 from app.extraction.safe_fetcher import validate_article_url
 from app.trusted_sources import (
     SOCIAL_HOSTS,
@@ -266,14 +267,14 @@ def check_failure(
     return JSONResponse(status_code=status_code, headers={"Cache-Control": "no-store"}, content=body)
 
 
-class CheckRoute(SearchRoute):
+class CheckRoute(APIRoute):
     validation_message = "Supply valid saved Content ID, Claim ID and optional HTTPS origin URL."
     local_message = "Evidence Check is available only on the local development backend."
     busy_message = "Evidence work is busy. Try again shortly."
     failure = staticmethod(check_failure)
 
     def get_route_handler(self):
-        handler = super(SearchRoute, self).get_route_handler()
+        handler = super().get_route_handler()
 
         async def guarded(request):
             if not is_local_request(request):
@@ -325,14 +326,14 @@ async def run_google_fallback(
             ) as client:
                 searches_run = 1
                 candidates, stats0 = await google_candidates(
-                    client, queries[0], config, query_index=0, public_fallback=True
+                    client, queries[0], config, query_index=0
                 )
                 social_skipped += stats0["social_skipped"]
                 wrappers_resolved += stats0["discovery_pages_examined"]
                 if not candidates and len(queries) > 1:
                     searches_run = 2
                     candidates, stats1 = await google_candidates(
-                        client, queries[1], config, query_index=1, public_fallback=True
+                        client, queries[1], config, query_index=1
                     )
                     social_skipped += stats1["social_skipped"]
                     wrappers_resolved += stats1["discovery_pages_examined"]

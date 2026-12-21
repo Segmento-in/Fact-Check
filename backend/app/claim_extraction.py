@@ -62,7 +62,6 @@ ItemKind = Literal["claim", "opinion", "joke", "plan", "other"]
 RemovedReason = Literal["source_sentence_not_found", "duplicate", "over_limit", "invalid_item"]
 ALLOWED_DOMAINS = frozenset({"health", "elections", "money", "safety"})
 NON_CLAIM_KINDS = frozenset({"opinion", "joke", "plan", "other"})
-NOTE_ONLY_REASONS = frozenset({"unsupported_normalisation"})  # Retained for schema 1/2 read validation.
 YEAR_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9])\d{4}(?![A-Za-z0-9])")
 # ponytail: five concurrent requests per process; add a shared client quota if replicas or traffic allow one client to starve others.
 _claim_slots = asyncio.Semaphore(5)
@@ -196,7 +195,7 @@ class SavedClaimsResponse(ClaimExtractionResponse):
             if isinstance(record, ClaimRecord):
                 if record.search_queries is not None or record.needs_review is None or record.review_reasons is None:
                     raise ValueError("Legacy schema requires review fields without search_queries")
-                if (has_blocking_reason(record.review_reasons) and not record.needs_review) or (
+                if (any(reason != "unsupported_normalisation" for reason in record.review_reasons) and not record.needs_review) or (
                     record.needs_review and not record.review_reasons
                 ):
                     raise ValueError("Inconsistent review flags")
@@ -321,10 +320,6 @@ def failure(reason: str, message: str, status_code: int, *, issue=None, retry_af
         **({'claim_issue': issue.model_dump()} if issue is not None else {}),
         **({'retry_after_seconds': retry_after} if retry_after is not None else {}),
     })
-
-
-def has_blocking_reason(reasons: list[str]) -> bool:
-    return any(reason not in NOTE_ONLY_REASONS for reason in reasons)
 
 
 def _is_fold_ws(char: str) -> bool:
