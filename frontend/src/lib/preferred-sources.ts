@@ -1,5 +1,5 @@
 // Source: the earlier project notes. The UL does not list them.
-export const TRUSTED_SOURCE_HOSTS = [
+export const PREFERRED_SOURCE_HOSTS = [
   'apnews.com',
   'reuters.com',
   'fec.gov',
@@ -10,15 +10,15 @@ export const TRUSTED_SOURCE_HOSTS = [
   'factcheck.org',
 ] as const;
 
-export type TrustedSourceHost = (typeof TRUSTED_SOURCE_HOSTS)[number];
+export type PreferredSourceHost = (typeof PREFERRED_SOURCE_HOSTS)[number];
 
 /**
- * Checks whether a URL is an allowed trusted link:
+ * Checks whether a URL is an allowed preferred link:
  * - Must use HTTPS protocol
- * - Host must match exactly one of the 8 trusted source domains or be a valid subdomain of one
+ * - Host must match exactly one of the 8 preferred source domains or be a valid subdomain of one
  * - Never throws on invalid or garbage input
  */
-export function isTrustedLink(url: string): boolean {
+export function isPreferredLink(url: string): boolean {
   if (typeof url !== 'string' || !url.trim()) {
     return false;
   }
@@ -30,8 +30,8 @@ export function isTrustedLink(url: string): boolean {
     }
 
     const host = parsed.hostname.toLowerCase();
-    return TRUSTED_SOURCE_HOSTS.some(
-      (trustedHost) => host === trustedHost || host.endsWith(`.${trustedHost}`)
+    return PREFERRED_SOURCE_HOSTS.some(
+      (preferredHost) => host === preferredHost || host.endsWith(`.${preferredHost}`)
     );
   } catch {
     return false;

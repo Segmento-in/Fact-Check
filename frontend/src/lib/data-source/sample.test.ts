@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { createSampleDataSource } from './sample';
 import { SAMPLE_REPORTS, SAMPLE_ARTICLES } from './sample-data';
-import { isTrustedLink } from '../trusted-sources';
+import { isPreferredLink } from '../preferred-sources';
 import { tallyVerdicts } from '../vocabulary';
 import { hasPercent, hasEmoji, collectStrings } from '../../test/text-rules';
 import type { Stance, Verdict } from '../contract';
@@ -75,11 +75,11 @@ describe('sample data source and sample data set', () => {
       });
     });
 
-    it('every Evidence link passes isTrustedLink', () => {
+    it('every Evidence link passes isPreferredLink', () => {
       SAMPLE_REPORTS.forEach((report) => {
         report.claims.forEach((c) => {
           c.evidence.forEach((ev) => {
-            expect(isTrustedLink(ev.link)).toBe(true);
+            expect(isPreferredLink(ev.link)).toBe(true);
           });
         });
       });
