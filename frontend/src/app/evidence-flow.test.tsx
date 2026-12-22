@@ -277,7 +277,7 @@ it('renders the "I wrote this" Switch as locked and non-interactive', () => {
 it('shows live help and footer copy with no percent sign or emoji in the top block', () => {
   const { container } = render(<CheckPage />);
   expect(document.getElementById('evidence-article-help')).toHaveTextContent(LIVE_ARTICLE_LINK_HELP);
-  expect(screen.getByText('Only approved Sources can supply Evidence.')).toBeInTheDocument();
+  expect(screen.getByText('Evidence comes from public web pages. Sources that are on our preferred list are shown first.')).toBeInTheDocument();
   const mesh = container.querySelector('.mesh');
   const topText = mesh?.textContent ?? '';
   expect(hasPercent(topText)).toBe(false);
@@ -1137,6 +1137,7 @@ describe('T5 live evidence check', () => {
     ['check_timeout', 504, 'raw backend msg', 'This step took too long. Try again.'],
     ['provider_invalid_response', 502, 'raw backend msg', 'The search service sent an answer we could not read.'],
     ['judge_invalid_response', 502, 'Groq Judge rule leaked', 'The reading step could not finish. Try again.'],
+    ['judge_input_too_large', 422, 'The reading step could not finish. Try again.', 'This claim is too long to check.'],
     ['judge_timeout', 504, 'raw judge timeout', 'The reading step could not finish. Try again.'],
     ['busy', 503, 'raw busy msg', 'The app is busy. Try again in a moment.'],
     ['content_not_found', 404, 'Saved Content was not found.', 'Saved Content was not found.'],

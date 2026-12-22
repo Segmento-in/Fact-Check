@@ -50,8 +50,8 @@ ConfidenceLevel = Literal["Low", "Medium", "High"]
 StanceKey = Literal["supports", "refutes", "neutral"]
 
 
-class TrustedSource(BaseModel):
-    """A verified, trusted source domain for factual corroboration."""
+class PreferredSource(BaseModel):
+    """A preferred source domain for evidence ranking."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -132,9 +132,9 @@ class ArticlesResponse(BaseModel):
     cached: bool
 
 
-class TrustedSourcesResponse(BaseModel):
-    """API response model for GET /api/trusted-sources."""
+class PreferredSourcesResponse(BaseModel):
+    """API response model for GET /api/preferred-sources."""
 
     model_config = ConfigDict(populate_by_name=True)
 
-    sources: List[TrustedSource]
+    sources: List[PreferredSource]

@@ -1,76 +1,76 @@
-"""Trusted sources list and domain verification utilities."""
+"""Preferred sources list and domain verification utilities."""
 
 from typing import List
 import re
 import unicodedata
 from urllib.parse import urlsplit, urlunsplit
 import httpx
-from app.models import TrustedSource
+from app.models import PreferredSource
 
-TRUSTED_SOURCES: List[TrustedSource] = [
-    TrustedSource(
+PREFERRED_SOURCES: List[PreferredSource] = [
+    PreferredSource(
         name="Associated Press",
         domain="apnews.com",
         category="Wire Service",
     ),
-    TrustedSource(
+    PreferredSource(
         name="Reuters",
         domain="reuters.com",
         category="Wire Service",
     ),
-    TrustedSource(
+    PreferredSource(
         name="Federal Election Commission",
         domain="fec.gov",
         category="Official Record",
     ),
-    TrustedSource(
+    PreferredSource(
         name="NIST",
         domain="nist.gov",
         category="Official Record",
     ),
-    TrustedSource(
+    PreferredSource(
         name="arXiv",
         domain="arxiv.org",
         category="Tech and Research",
     ),
-    TrustedSource(
+    PreferredSource(
         name="GitHub",
         domain="github.com",
         category="Tech and Research",
     ),
-    TrustedSource(
+    PreferredSource(
         name="Ars Technica",
         domain="arstechnica.com",
         category="Tech and Research",
     ),
-    TrustedSource(
+    PreferredSource(
         name="FactCheck.org",
         domain="factcheck.org",
         category="Fact-Check Org",
     ),
     # Eligibility approved 2026-11-30; publisher membership is not proof or independence.
-    TrustedSource(
+    PreferredSource(
         name="The Times of India",
         domain="timesofindia.indiatimes.com",
         category="News Reporting",
     ),
-    TrustedSource(
+    PreferredSource(
         name="Hindustan Times",
         domain="hindustantimes.com",
         category="News Reporting",
     ),
     # Eligibility approved 2026-12-16 (passed live Gate G1 capture); membership is not proof or independence.
-    TrustedSource(
+    PreferredSource(
         name="BBC",
         domain="bbc.com",
         category="News Reporting",
     ),
-    TrustedSource(
+    PreferredSource(
         name="BBC UK",
         domain="bbc.co.uk",
         category="News Reporting",
     ),
-    TrustedSource(
+    PreferredSource(
         name="The Hindu",
         domain="thehindu.com",
         category="News Reporting",
@@ -146,9 +146,9 @@ def is_fetch_blocked_host(host: str | None) -> bool:
     return any(host_matches_domain(normalized, domain.lower()) for domain in FETCH_BLOCKED_DOMAINS)
 
 
-def is_trusted_domain(host: str) -> bool:
+def is_preferred_domain(host: str) -> bool:
     """
-    Check if a host matches a trusted source domain or is a valid subdomain of one.
+    Check if a host matches a preferred source domain or is a valid subdomain of one.
 
     Rejects look-alikes, empty strings, ports, paths, or malformed hosts.
     """
@@ -166,8 +166,7 @@ def is_trusted_domain(host: str) -> bool:
     if host.startswith("."):
         return False
 
-    return any(host_matches_domain(host, source.domain.lower()) for source in TRUSTED_SOURCES)
-
+    return any(host_matches_domain(host, source.domain.lower()) for source in PREFERRED_SOURCES)
 
 
 def candidate_url(value):
@@ -181,7 +180,7 @@ def candidate_url(value):
         host = parts.hostname or ""
         if len(host) > 253 or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", host):
             return None
-        domain = next((source.domain for source in TRUSTED_SOURCES
+        domain = next((source.domain for source in PREFERRED_SOURCES
                        if host_matches_domain(host, source.domain)), None)
         if domain is None:
             return None

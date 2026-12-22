@@ -20,9 +20,9 @@ from app.models import (
     ArticlesResponse,
     ExtractionResult,
     ExtractionSummary,
-    TrustedSourcesResponse,
+    PreferredSourcesResponse,
 )
-from app.trusted_sources import TRUSTED_SOURCES
+from app.preferred_sources import PREFERRED_SOURCES
 
 # HTTPX INFO logs contain full request URLs, including private query values.
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -83,10 +83,10 @@ def health_check() -> dict:
     return {"status": "ok"}
 
 
-@app.get("/api/trusted-sources", response_model=TrustedSourcesResponse)
-def get_trusted_sources() -> TrustedSourcesResponse:
-    """Return the list of trusted sources for fact-checking."""
-    return TrustedSourcesResponse(sources=TRUSTED_SOURCES)
+@app.get("/api/preferred-sources", response_model=PreferredSourcesResponse)
+def get_preferred_sources() -> PreferredSourcesResponse:
+    """Return the list of preferred sources for fact-checking."""
+    return PreferredSourcesResponse(sources=PREFERRED_SOURCES)
 
 
 @app.get("/api/articles", response_model=ArticlesResponse)

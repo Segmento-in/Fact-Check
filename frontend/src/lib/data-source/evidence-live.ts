@@ -1,6 +1,6 @@
 import type { Confidence, SensitiveDomain, Stance, Verdict } from '../contract';
 import {
-  ArticleCapError,
+  ARTICLE_CAP_MESSAGE,
   type EvidenceCheckProof,
   type EvidenceCheckResult,
   type EvidenceWorkflow,
@@ -9,7 +9,6 @@ import {
 } from '../evidence-contract';
 
 const NOTE_ONLY_REASONS = new Set(['unsupported_normalisation']);
-const SKIPPED_REASONS = new Set(['opinion', 'joke', 'plan', 'other']);
 const VALID_VERDICTS = new Set<Verdict>(['supported', 'refuted', 'mixed', 'not_enough_evidence']);
 const VALID_CONFIDENCES = new Set<Confidence>(['very_sure', 'fairly_sure', 'not_very_sure']);
 const VALID_STANCES = new Set<Stance>(['supports', 'opposes', 'supports_only_part', 'says_nothing']);
@@ -312,7 +311,7 @@ export function createEvidenceWorkflow(baseUrl: string): EvidenceWorkflow {
       if (!response.ok && keepFailure && raw.status !== 'could_not_finish') return invalid();
       if (!response.ok && !keepFailure) {
         if (response.status === 413 && raw.reason === 'text_too_long_for_provider') {
-          throw new ArticleCapError();
+          throw new Error(ARTICLE_CAP_MESSAGE);
         }
         throw new Error(typeof raw.message === 'string' ? raw.message : 'This step could not finish. Try again when ready.');
       }
@@ -342,18 +341,7 @@ export function createEvidenceWorkflow(baseUrl: string): EvidenceWorkflow {
       if (version !== 1 && version !== 2 && version !== 3) return invalid();
       const claims = array(raw.claims, 99).map(item => claim(item, version));
       if (new Set(claims.map(c => c.id)).size !== claims.length) return invalid();
-      const skipped = raw.skipped_statements === undefined
-        ? []
-        : array(raw.skipped_statements, 150).map(item => {
-            const entry = object(item);
-            const reason = text(entry.reason);
-            if (!SKIPPED_REASONS.has(reason)) return invalid();
-            text(entry.original_sentence);
-            text(entry.text);
-            integer(entry.place_in_content);
-            if (entry.previous_sentence !== null) text(entry.previous_sentence);
-            return reason;
-          });
+      const skippedCount = raw.skipped_statements === undefined ? 0 : array(raw.skipped_statements, 150).length;
       const removedClaimsCount = raw.removed_claims_count === undefined ? 0 : integer(raw.removed_claims_count);
       const removedClaimsByReason: Record<string, number> = {};
       if (raw.removed_claims_by_reason !== undefined) {
@@ -365,7 +353,7 @@ export function createEvidenceWorkflow(baseUrl: string): EvidenceWorkflow {
       return {
         contentId: id(raw.content_id),
         claims,
-        skippedCount: skipped.length,
+        skippedCount,
         removedClaimsCount,
         removedClaimsByReason,
       };

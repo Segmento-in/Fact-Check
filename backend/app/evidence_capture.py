@@ -14,7 +14,7 @@ from app.claim_extraction import is_local_request
 from app.config import Settings
 from app.content_extraction import ContentExtractionRequest, ContentExtractionService, HTTP_STATUSES
 from app.extraction.safe_fetcher import SafeFetcher, validate_article_url
-from app.trusted_sources import candidate_url, public_https_url
+from app.preferred_sources import candidate_url, public_https_url
 
 
 class CaptureResponse(BaseModel):

@@ -80,7 +80,7 @@ async def test_fallback_fifth_failing_link_page_sets_fallback_issue_failed(fallb
 async def test_fallback_captures_bbc_and_the_hindu_resolved_urls(fallback_http, url, host, site_name):
     cid, claim = await create_v3_claim(fallback_http)
     xml = (
-        '<rss><channel><item><title>Trusted story</title>'
+        '<rss><channel><item><title>Preferred story</title>'
         '<link>https://news.google.com/rss/articles/ARTICLE_NEW</link>'
         f'<source url="https://{host}">Pub</source></item></channel></rss>'
     )
@@ -96,3 +96,4 @@ async def test_fallback_captures_bbc_and_the_hindu_resolved_urls(fallback_http, 
     assert proof["host"] == host
     assert proof["site_name"] == site_name
     assert proof["preferred"] is True
+

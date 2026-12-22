@@ -20,7 +20,7 @@ from app.models import (
     ExtractionResult,
     ExtractionSummary,
 )
-from app.trusted_sources import TRUSTED_SOURCES, is_trusted_domain
+from app.preferred_sources import PREFERRED_SOURCES, is_preferred_domain
 from app.verdicts import VERDICT_COLORS, VERDICT_LABELS
 
 
@@ -92,40 +92,40 @@ def test_verdict_labels_and_colors_match_contract_and_contain_no_fake():
 
 
 # ---------------------------------------------------------------------------
-# Test 3: TRUSTED_SOURCES list length and unique domains
+# Test 3: PREFERRED_SOURCES list length and unique domains
 # ---------------------------------------------------------------------------
-def test_trusted_sources_has_expected_unique_domains():
-    assert len(TRUSTED_SOURCES) == 13
-    domains = [s.domain for s in TRUSTED_SOURCES]
+def test_preferred_sources_has_expected_unique_domains():
+    assert len(PREFERRED_SOURCES) == 13
+    domains = [s.domain for s in PREFERRED_SOURCES]
     assert len(set(domains)) == 13
 
 
 # ---------------------------------------------------------------------------
-# Test 4: is_trusted_domain validation and security look-alike rejection
+# Test 4: is_preferred_domain validation and security look-alike rejection
 # ---------------------------------------------------------------------------
-def test_is_trusted_domain_accepts_valid_and_rejects_lookalikes():
-    # Accepts all 10 approved domains
-    for source in TRUSTED_SOURCES:
-        assert is_trusted_domain(source.domain) is True
+def test_is_preferred_domain_accepts_valid_and_rejects_lookalikes():
+    # Accepts all 13 approved domains
+    for source in PREFERRED_SOURCES:
+        assert is_preferred_domain(source.domain) is True
 
     # Accepts valid subdomains
-    assert is_trusted_domain("www.reuters.com") is True
-    assert is_trusted_domain("blogs.nist.gov") is True
+    assert is_preferred_domain("www.reuters.com") is True
+    assert is_preferred_domain("blogs.nist.gov") is True
 
     # Rejects look-alikes and security threats
-    assert is_trusted_domain("evilreuters.com") is False
-    assert is_trusted_domain("reuters.com.evil.io") is False
-    assert is_trusted_domain("notnist.gov") is False
-    assert is_trusted_domain("") is False
-    assert is_trusted_domain("reuters.com:443/path") is False
+    assert is_preferred_domain("evilreuters.com") is False
+    assert is_preferred_domain("reuters.com.evil.io") is False
+    assert is_preferred_domain("notnist.gov") is False
+    assert is_preferred_domain("") is False
+    assert is_preferred_domain("reuters.com:443/path") is False
 
 
 # ---------------------------------------------------------------------------
-# Test 5: /api/trusted-sources endpoint returns 10 sources
+# Test 5: /api/preferred-sources endpoint returns 13 sources; legacy path returns 404
 # ---------------------------------------------------------------------------
-def test_api_trusted_sources_returns_configured_sources():
+def test_api_preferred_sources_returns_configured_sources():
     client = TestClient(app)
-    response = client.get("/api/trusted-sources")
+    response = client.get("/api/preferred-sources")
     assert response.status_code == 200
     data = response.json()
     assert "sources" in data
@@ -133,6 +133,11 @@ def test_api_trusted_sources_returns_configured_sources():
     names = [s["name"] for s in data["sources"]]
     assert "Associated Press" in names
     assert "Reuters" in names
+
+
+def test_api_legacy_trusted_sources_returns_404():
+    client = TestClient(app)
+    assert client.get("/api/trusted-sources").status_code == 404
 
 
 # ---------------------------------------------------------------------------

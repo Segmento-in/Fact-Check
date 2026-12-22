@@ -116,35 +116,25 @@ export function LiveEvidenceResult({
       )}
 
       <div className="space-y-5">
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-ink-secondary">
-            Supports
-          </h3>
-          {supports.length === 0 ? (
-            <p className="text-sm text-ink-secondary">None found</p>
-          ) : (
-            <div className="space-y-3">
-              {supports.map(proof => (
-                <LiveProofCard key={proof.tag} proof={proof} />
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-ink-secondary">
-            Challenges
-          </h3>
-          {challenges.length === 0 ? (
-            <p className="text-sm text-ink-secondary">None found</p>
-          ) : (
-            <div className="space-y-3">
-              {challenges.map(proof => (
-                <LiveProofCard key={proof.tag} proof={proof} />
-              ))}
-            </div>
-          )}
-        </div>
+        {[
+          { title: 'Supports', items: supports },
+          { title: 'Challenges', items: challenges },
+        ].map(({ title, items }) => (
+          <div key={title} className="space-y-3">
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-ink-secondary">
+              {title}
+            </h3>
+            {items.length === 0 ? (
+              <p className="text-sm text-ink-secondary">None found</p>
+            ) : (
+              <div className="space-y-3">
+                {items.map(proof => (
+                  <LiveProofCard key={proof.tag} proof={proof} />
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
 
         {data.counts.saysNothing > 0 && (
           <p className="text-sm text-ink-secondary">

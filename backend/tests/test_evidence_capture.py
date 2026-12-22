@@ -94,7 +94,7 @@ async def test_ineligible_destination_is_blocked_before_dns(capture_http, url):
 
 
 @pytest.mark.asyncio
-async def test_untrusted_redirect_is_blocked_before_its_dns_lookup(capture_http):
+async def test_non_preferred_redirect_is_blocked_before_its_dns_lookup(capture_http):
     async def redirect(request):
         return httpx.Response(302, headers={"location": "https://evil.example/article"})
     capture_http["handler"] = redirect
@@ -173,7 +173,7 @@ async def test_private_query_values_and_invalid_body_are_not_logged(capture_http
 
 
 @pytest.mark.asyncio
-async def test_untrusted_canonical_is_metadata_only_and_not_followed(capture_http):
+async def test_non_preferred_canonical_is_metadata_only_and_not_followed(capture_http):
     capture_http["html"] = BASE_HTML.replace(b"</head>", b'<link rel="canonical" href="https://evil.example/article"></head>')
     response = await capture({"url": PAGE_URL})
     assert response.status_code == 200
@@ -274,7 +274,7 @@ async def test_malformed_metadata_markup_does_not_discard_valid_page_text(captur
     ("https://127.0.0.1/page", None),
     ("https://outside.example/page", None),
 ])
-def test_candidate_url_accepts_trusted_and_rejects_lookalike_http_creds_regional_and_bad_labels(url, expected):
-    from app.trusted_sources import candidate_url
+def test_candidate_url_accepts_preferred_and_rejects_lookalike_http_creds_regional_and_bad_labels(url, expected):
+    from app.preferred_sources import candidate_url
 
     assert candidate_url(url) == expected
