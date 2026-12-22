@@ -1232,4 +1232,62 @@ describe('T5 live evidence check', () => {
     expect(screen.getByText('Verified with evidence')).toBeInTheDocument();
     expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(1);
   });
+
+  it.each([
+    ['daily_limit_reached', 'The free daily limit is used up. Please try again tomorrow.'],
+    ['visitor_limit_reached', 'You have used your free checks for today. Please try again tomorrow.'],
+  ] as const)(
+    'shows %s message on Claim extraction with role="alert" and no Verdict chip',
+    async (reason, expectedText) => {
+      const baseFetch = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation((input, init) => {
+        if (String(input).endsWith('/api/claims/extract')) {
+          requests.push({ url: String(input), init: init! });
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                status: 'could_not_finish',
+                reason,
+                message: expectedText,
+                claims: [],
+                skipped_statements: [],
+              }),
+              { status: 429, headers: { 'Content-Type': 'application/json' } }
+            )
+          );
+        }
+        return baseFetch(input, init);
+      });
+
+      startArticle();
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(expectedText);
+      expect(document.querySelector('[data-verdict]')).toBeNull();
+      expect(screen.queryByText(/Verified with evidence|Evidence says this is false|Evidence shows only part of this is true|Not enough evidence yet/)).not.toBeInTheDocument();
+    }
+  );
+
+  it.each([
+    ['daily_limit_reached', 'The free daily limit is used up. Please try again tomorrow.'],
+    ['visitor_limit_reached', 'You have used your free checks for today. Please try again tomorrow.'],
+  ] as const)(
+    'shows %s message on Evidence Check with Try again and no Verdict chip',
+    async (reason, expectedText) => {
+      checkStatus = 429;
+      checkReply = () => ({
+        status: 'could_not_finish',
+        reason,
+        message: expectedText,
+      });
+
+      await extractAndChoose();
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('We could not finish this check');
+      expect(alert).toHaveTextContent(expectedText);
+      expect(document.querySelector('[data-verdict]')).toBeNull();
+      expect(screen.queryByText(/Verified with evidence|Evidence says this is false|Evidence shows only part of this is true|Not enough evidence yet/)).not.toBeInTheDocument();
+    }
+  );
 });

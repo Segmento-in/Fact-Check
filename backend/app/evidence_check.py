@@ -11,7 +11,7 @@ import unicodedata
 from urllib.parse import unquote_plus, urlsplit, urlunsplit
 
 import httpx
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
@@ -40,6 +40,7 @@ from app.preferred_sources import (
     is_social_host,
     public_https_url,
 )
+from app.public_guard import ORIGIN_NOT_ALLOWED_MESSAGE, consume_public_quota, origin_allowed
 
 # ponytail: three requests per process, no shared quota or search cache; revisit before public/multi-replica access or measured repeated-search quota pressure.
 _search_slots = asyncio.Semaphore(3)
@@ -259,6 +260,7 @@ def check_failure(
     status_code: int,
     *,
     judge_issue: JudgeIssue | None = None,
+    retry_after: int | None = None,
 ) -> JSONResponse:
     body: dict = {
         "status": "could_not_finish",
@@ -267,7 +269,10 @@ def check_failure(
     }
     if judge_issue is not None:
         body["judge_issue"] = judge_issue.model_dump()
-    return JSONResponse(status_code=status_code, headers={"Cache-Control": "no-store"}, content=body)
+    headers = {"Cache-Control": "no-store"}
+    if retry_after is not None:
+        headers["Retry-After"] = str(retry_after)
+    return JSONResponse(status_code=status_code, headers=headers, content=body)
 
 
 class CheckRoute(APIRoute):
@@ -280,9 +285,12 @@ class CheckRoute(APIRoute):
         handler = super().get_route_handler()
 
         async def guarded(request):
-            if not is_local_request(request):
-                return self.failure("local_only", self.local_message, 403)
             config = Settings()
+            if config.PUBLIC_MODE:
+                if not origin_allowed(request, config):
+                    return self.failure("origin_not_allowed", ORIGIN_NOT_ALLOWED_MESSAGE, 403)
+            elif not is_local_request(request):
+                return self.failure("local_only", self.local_message, 403)
             if not config.CLAIM_STORAGE_ENABLED:
                 return self.failure("storage_disabled", "Local/dev Claim storage is not enabled.", 503)
             if not config.EVIDENCE_SEARCH_ENABLED:
@@ -1061,6 +1069,7 @@ def _search_notes(
 @router.post("/check", response_model=EvidenceCheckResponse)
 async def check_evidence(
     body: CheckRequest,
+    request: Request,
     capture_service: ContentExtractionService = Depends(get_fallback_capture_service),
 ):
     config = Settings()
@@ -1077,6 +1086,12 @@ async def check_evidence(
             claim = next((item for item in saved["claims"] if item["id"] == body.claim_id), None)
             if claim is None:
                 return check_failure("claim_not_found", "Claim was not found in this saved Content.", 404)
+
+            if config.PUBLIC_MODE:
+                limit_hit = consume_public_quota("check", request, config)
+                if limit_hit is not None:
+                    reason, message, retry_after = limit_hit
+                    return check_failure(reason, message, 429, retry_after=retry_after)
 
             raw_queries = claim.get("search_queries")
             queries = list(raw_queries) if raw_queries else [_fallback_query(claim["claim_text"])]

@@ -17,12 +17,16 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from app.config import Settings
 from app.claim_storage import ClaimStore, StorageError
+from app.public_guard import ORIGIN_NOT_ALLOWED_MESSAGE, consume_public_quota, origin_allowed
 
 class ClaimsRoute(APIRoute):
     def get_route_handler(self):
         handler = super().get_route_handler()
 
         async def validate_request(request):
+            config = Settings()
+            if request.url.path == "/api/claims/extract" and config.PUBLIC_MODE and not origin_allowed(request, config):
+                return failure("origin_not_allowed", ORIGIN_NOT_ALLOWED_MESSAGE, 403)
             if _claim_slots.locked():
                 return failure("busy", "Claim Extraction is busy. Try again shortly.", 503)
             await _claim_slots.acquire()
@@ -745,7 +749,7 @@ async def extract_claims(body: ClaimExtractionRequest, request: Request,
     config = Settings()
     store = None
     if config.CLAIM_STORAGE_ENABLED:
-        if not is_local_request(request):
+        if not config.PUBLIC_MODE and not is_local_request(request):
             return failure("local_only", "Saved Claims are available only on the local development backend.", 403)
         try:
             content_id = UUID(idempotency_key or "")
@@ -764,6 +768,11 @@ async def extract_claims(body: ClaimExtractionRequest, request: Request,
             return failure(error.reason, "Saved Claims could not be loaded. Try again.", error.status_code)
     if not config.GROQ_API_KEY or not config.GROQ_API_KEY.get_secret_value().strip():
         return failure("not_configured", "Claim Extraction is not configured.", 503)
+    if config.PUBLIC_MODE:
+        limit_hit = consume_public_quota("extract", request, config)
+        if limit_hit is not None:
+            reason, message, retry_after = limit_hit
+            return failure(reason, message, 429, retry_after=retry_after)
     try:
         data = await propose_claims(config, body.text)
         if isinstance(data, JSONResponse):
