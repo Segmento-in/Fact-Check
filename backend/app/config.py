@@ -82,6 +82,11 @@ class Settings(BaseSettings):
     # Evidence Check search provider key (backend only).
     TAVILY_API_KEY: SecretStr | None = Field(default=None, repr=False)
 
+    # Public deployment guard (Origin check and in-memory UTC daily caps).
+    PUBLIC_MODE: bool = False
+    PUBLIC_DAILY_CHECKS: int = Field(default=10, ge=0)
+    PUBLIC_DAILY_EXTRACTS: int = Field(default=30, ge=0)
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
