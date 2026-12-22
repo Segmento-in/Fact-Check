@@ -8,7 +8,6 @@ import { COMING_SOON, ICON_SIZE_SM, ICON_STROKE, LIVE_ARTICLE_LINK_HELP, LIVE_LO
 import {
   ARTICLE_CAP_CHARS,
   ARTICLE_CAP_MESSAGE,
-  ArticleCapError,
   type ArticleText,
   type EvidenceCheckOk,
   type SavedExtraction,
@@ -20,7 +19,7 @@ import { LiveEvidenceResult } from './LiveEvidenceResult';
 type ClaimCheckState =
   | { status: 'running' }
   | { status: 'done'; data: EvidenceCheckOk }
-  | { status: 'failed'; message: string; reason: string | null };
+  | { status: 'failed'; message: string };
 
 const FAILURE_REASON_MESSAGES: Record<string, string> = {
   provider_not_configured: 'Web search is not set up on this computer yet.',
@@ -30,6 +29,7 @@ const FAILURE_REASON_MESSAGES: Record<string, string> = {
   provider_timeout: 'This step took too long. Try again.',
   check_timeout: 'This step took too long. Try again.',
   provider_invalid_response: 'The search service sent an answer we could not read.',
+  judge_input_too_large: 'This claim is too long to check.',
   busy: 'The app is busy. Try again in a moment.',
 };
 
@@ -97,7 +97,7 @@ export function EvidenceCheck() {
       setBusy('claims');
       setSaved(await workflow.extractClaims(attempt.article.text, attempt.key));
     } catch (error) {
-      if (error instanceof ArticleCapError) setPending(null);
+      if (error instanceof Error && error.message === ARTICLE_CAP_MESSAGE) setPending(null);
       setError(error instanceof Error ? error.message : 'This step could not finish. Try again when ready.');
     }
     finally { setBusy(null); }
@@ -122,7 +122,6 @@ export function EvidenceCheck() {
           ...current,
           [claim.id]: {
             status: 'failed',
-            reason: checked.reason,
             message: couldNotFinishMessage(checked.reason, checked.message),
           },
         }));
@@ -133,7 +132,6 @@ export function EvidenceCheck() {
           ...current,
           [claim.id]: {
             status: 'failed',
-            reason: null,
             message: err instanceof Error ? err.message : 'This step could not finish. Try again when ready.',
           },
         }));
@@ -187,7 +185,7 @@ export function EvidenceCheck() {
               </div>
 
               <button type="submit" disabled={busy !== null} className={`${button} mt-8 w-full`}>Extract article and Claims</button>
-              <p className="mt-4 text-center text-xs text-ink-mute">Only approved Sources can supply Evidence.</p>
+              <p className="mt-4 text-center text-xs text-ink-mute">Evidence comes from public web pages. Sources that are on our preferred list are shown first.</p>
             </form>
             {pending && <details className="mt-4 text-sm text-ink-secondary">
               <summary className="cursor-pointer rounded-sm hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">Read extracted Article Text ({pending.article.wordCount} words)</summary>

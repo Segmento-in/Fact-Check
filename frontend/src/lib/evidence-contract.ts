@@ -5,12 +5,6 @@ export const ARTICLE_CAP_CHARS = 8500;
 export const ARTICLE_CAP_MESSAGE =
   'We only accept shorter articles for now (about 1,300 words). Please try a link to a shorter article.';
 
-export class ArticleCapError extends Error {
-  constructor() {
-    super(ARTICLE_CAP_MESSAGE);
-  }
-}
-
 export interface SavedClaim extends Omit<ClaimRecord, 'previousSentence'> {
   previousSentence: string | null;
 }
