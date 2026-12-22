@@ -201,7 +201,7 @@ async def post_check(body, *, host="localhost", peer="127.0.0.1"):
 
 
 def test_s1_public_https_url_accepts_and_rejects_invalid_and_local_urls():
-    from app.trusted_sources import public_https_url
+    from app.preferred_sources import public_https_url
 
     assert public_https_url("https://independent.example/news/delhi-labs?id=1#top") == "https://independent.example/news/delhi-labs?id=1"
     assert public_https_url("https://Sub.Example.org:443/a") == "https://sub.example.org/a"
@@ -259,7 +259,7 @@ async def test_am10_wrapper_checked_first_and_non_wrapper_google_rejected(fallba
     content_id, claim = await create_v3_claim(fallback_http)
     items = [
         ("Non-wrapper Google topic", "https://news.google.com/topics/CAAq123", None),
-        ("Wrapper non-trusted hint", "https://news.google.com/rss/articles/WRAP_1?oc=5", "https://regional-paper.example"),
+        ("Wrapper non-preferred hint", "https://news.google.com/rss/articles/WRAP_1?oc=5", "https://regional-paper.example"),
     ]
 
     def reply(req):

@@ -33,8 +33,8 @@ from app.evidence_capture import captured_page, get_fallback_capture_service
 from app.evidence_google_news import GoogleDiscoveryError, google_candidates
 from app.evidence_passages import CapturedPage, PageProblem, select_passages
 from app.extraction.safe_fetcher import validate_article_url
-from app.trusted_sources import (
-    TRUSTED_SOURCES,
+from app.preferred_sources import (
+    PREFERRED_SOURCES,
     extract_host,
     host_matches_domain,
     is_social_host,
@@ -504,7 +504,7 @@ async def _tavily_one(client: httpx.AsyncClient, api_key: str, query: str) -> tu
         "topic": TAVILY_TOPIC,
         "max_results": TAVILY_MAX_RESULTS,
         "chunks_per_source": TAVILY_CHUNKS_PER_SOURCE,
-        "include_domains": [source.domain for source in TRUSTED_SOURCES],
+        "include_domains": [source.domain for source in PREFERRED_SOURCES],
         "include_domains_mode": "prefer",
         "include_published_date": TAVILY_INCLUDE_PUBLISHED_DATE,
         "include_answer": False,
@@ -581,11 +581,11 @@ def canonical_url(url: str) -> str:
 
 
 def is_preferred_host(host: str) -> bool:
-    return any(host_matches_domain(host, source.domain.lower()) for source in TRUSTED_SOURCES)
+    return any(host_matches_domain(host, source.domain.lower()) for source in PREFERRED_SOURCES)
 
 
 def site_name_for_host(host: str) -> str:
-    for source in TRUSTED_SOURCES:
+    for source in PREFERRED_SOURCES:
         if host_matches_domain(host, source.domain.lower()):
             return source.name
     return host

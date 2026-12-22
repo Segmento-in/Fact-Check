@@ -286,7 +286,7 @@ class _ByteStream(httpx.AsyncByteStream):
 
 @pytest.mark.asyncio
 async def test_e30_tavily_request_body_headers_and_parallel_execution(check_http):
-    from app.trusted_sources import TRUSTED_SOURCES
+    from app.preferred_sources import PREFERRED_SOURCES
 
     content_id, claim = await create_v3_claim(check_http)
     all_started = asyncio.Event()
@@ -305,7 +305,7 @@ async def test_e30_tavily_request_body_headers_and_parallel_execution(check_http
     assert res.json()["outcome"] == "no_usable_evidence"
     assert len(check_http["tavily_calls"]) == 3
 
-    expected_domains = [s.domain for s in TRUSTED_SOURCES]
+    expected_domains = [s.domain for s in PREFERRED_SOURCES]
     for idx, call in enumerate(check_http["tavily_calls"]):
         assert call.headers["authorization"] == "Bearer tvly-offline-secret-key"
         assert "tvly-offline-secret-key" not in str(call.url)

@@ -10,7 +10,7 @@ from pydantic import Field
 from typing import Literal
 
 from app.claim_extraction import StrictModel, unique_object
-from app.trusted_sources import (
+from app.preferred_sources import (
     PUBLIC_HTTPS_MAX_URL_CHARS,
     extract_host,
     is_fetch_blocked_host,
