@@ -55,9 +55,9 @@ Status: **v3.8** (2026-12-22). Split from the single v1 file and updated to the 
 
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
-| **Content Kind Selector** | The group of four options above the Check Box where the User picks a Content Kind. Not tabs: every kind uses the same pipeline and shows the same Report. | Tabs, Tool picker |
-| **Check Page** | The `/` screen: a Content Kind Selector, one box for text or a link, the "I wrote this" switch and one button. | Home, chatbot, analyzer |
-| **Report Dashboard** | The `/report/[id]` screen that shows one Verification Report. Its own route, never shown below the Check Box. Try again re-loads the report. | Result page, results panel |
+| **Content Kind Selector** | The group of four options above the Check Box: Article link is open, and Claim or text, Social post, and Headline are Locked Kinds ("Coming soon"). | Tabs, Tool picker |
+| **Check Page** | The `/` screen: a Content Kind Selector, the Article URL Check Box, the locked "I wrote this" Switch and one submit button, followed by the extracted Claims and on-screen Evidence Check results. | Home, chatbot, analyzer |
+| **Report Dashboard** | The planned `/report/[id]` screen for one saved Verification Report. Live reports remain pending; today `/report/[id]` shows only the Loading Skeleton and the not-found Empty State ("We could not find this report"). | Result page, results panel |
 | **Live Feed Page** | The `/feed` screen: Articles the platform checks by itself. The User only reads and cannot control it. | News page, ticker |
 | **Feed Card** | One Article on the Live Feed Page: a Cover Image or Cover Tile, a Feed Pill and date, a headline, a Feed Card State area pinned at the bottom, and a byline with Publisher and Feed Score when available. Cards in a row have equal height. | Article tile, news card |
 | **Feed Score** | The Feed's own popularity number for an Article, shown only for a Feed that has one. It says nothing about truth. | Score (alone), truth score, rank |
@@ -65,25 +65,24 @@ Status: **v3.8** (2026-12-22). Split from the single v1 file and updated to the 
 | **Cover Tile** | The icon-only replacement for a missing or broken Cover Image. It has no text and is hidden from assistive technology. | Placeholder image |
 | **Feed Pill** | The pill on a Feed Card that shows the Feed name. It is not the Publisher and not a category. | Publisher badge, category tag |
 | **Claim Tally** | On a Feed Card: how many Claims got each Verdict, shown as small Verdict Chips with counts. Never one Verdict for the whole Article. | Article verdict, overall verdict, score |
-| **Check Box** | The one input on the Check Page. It takes pasted text or a link, as the Content Kind says. | Chat box, textarea, search bar |
-| **"I wrote this" Switch** | Tells the app the User wrote the Content, so the Report adds a Fix List. | Author mode |
+| **Check Box** | The one input on the Check Page. Today it takes an Article link; the other Content Kinds are Locked Kinds ("Coming soon"). | Chat box, textarea, search bar |
+| **"I wrote this" Switch** | Planned switch on the Check Page telling the app the User wrote the Content (for a Fix List). Shown locked ("Coming soon") today. | Author mode |
 | **Locked Kind** | A Content Kind shown in the Content Kind Selector but not usable yet: greyed, with a lock icon and the words "Coming soon". It never submits and never changes the Check Box. | Disabled tab, greyed option, hidden mode |
-| **Fix List** | In a Report on the User's own writing: the places where the writing disagrees with Evidence. | Corrections, suggestions |
+| **Fix List** | Planned Report section for the User's own writing showing places where the writing disagrees with Evidence (not shown on screen today). | Corrections, suggestions |
 
 ## Report parts
 
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
-| **Count Tiles** | The top row of the Report Dashboard: the number of Claims per Verdict, plus skipped. | Stats, metrics, KPIs |
-| **Claim List** | The left column: one row per Claim with its Verdict Chip. | Claims table, fact check points |
-| **Selected Claim** | The Claim open in the centre column, with its Verdict Chip, Confidence Line and Proof Cards. | Active claim |
+| **Claim List** | The list of extracted Claims on the Check Page, shown as selectable rows so the User can pick one to run an Evidence Check. | Claims table, fact check points |
+| **Selected Claim** | The Claim picked from the Claim List, shown with its Verdict Chip, Confidence Line and Proof Cards. | Active claim |
 | **Verdict Chip** | The icon and words that show the Verdict. | Badge, tag |
 | **Confidence Line** | The Confidence in words beside the Verdict Chip. | Score line |
 | **Proof Card** | One Passage on screen: site name, exact quote, link, dates and Stance sentence. | Publisher Card, Source Card |
 | **Proof Group** | Supports or Challenges; says-nothing Passages are only a count. | Publisher group |
 | **Next Steps** | The "what to do next" text in a Report. | Recommendation |
 | **How We Checked** | One line saying how the check was done. | Methodology, analysis |
-| **Checked by a Person** | A label shown after an Editor confirms or changes a Claim. | Verified by human, moderated |
+| **Checked by a Person** | A planned label shown after an Editor confirms or changes a Claim (not shown on screen today). | Verified by human, moderated |
 | **Skipped Claims** | Opinions, jokes and plans the filter dropped, shown only as a count. | Ignored, filtered out |
 | **Removed Count** | The plain line that says how many Claims, Passages or social posts were removed or skipped. | Error count |
 
@@ -113,9 +112,7 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
-| **Sample Mode** | The demo mode with Sample Data; frozen, never changed by evidence tickets. | Demo |
-| **Sample Data** | Hand-made reports and Feed Articles used while the backend is aside. Marked as sample in code, never presented as real Evidence. | Mock, fake, seeded evidence |
-| **Data Source** | The one seam through which screens get Reports and Feed Articles: Sample Data now, the real API later. A single setting picks Sample Data (default) or live. No button on screen and no silent fallback. Live mode now works for the Feed and the live Check Page; the live `/report/[id]` Report Dashboard remains pending. | API layer, service |
+| **Data Source** | The one seam through which screens call the backend API for the Check Page and Live Feed. There is no mode switch; live `/report/[id]` reports remain pending, and opening a report link shows the not-found screen. | API layer, service |
 
 - **Live Check Page persistence and caching:** Claim Extraction uses a UUID v4 `Idempotency-Key` (kept on retry with exact Article Text without re-fetching the link), commits Content, Claim Records, and Skipped Statements all at once under a durable **Content ID** (distinct from a Verification Report ID), and rejects texts over the 8,500-character **Article Cap** before calling Claim Extraction. Selecting any Claim starts an **Evidence Check** immediately; results live in React state in memory only (lost on refresh), switching back to an already-checked Claim reuses the cached result with zero requests, and `Check again` runs a fresh check. Client timeouts are 30 s for content extraction, 280 s for Claim Extraction, and 70 s for Evidence Check. Whole-call Judge envelope failures render **Could Not Finish** without echoing private model text, and empty searches show `Not enough evidence yet` rather than a fabricated label.
 
@@ -145,13 +142,13 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 ## Relationships
 
 - The app has two routes for getting Content in: the **Check Page** (the User submits) and the **Live Feed Page** (the platform submits).
-- The Check Page sends a Content Kind with the Content. The Content Kind is a hint, never a Verdict.
-- A **Report Dashboard** shows exactly one **Verification Report**.
+- The Check Page today accepts an Article link and sends its URL for Content Extraction; the other Content Kinds are Locked Kinds.
+- Saved **Verification Reports** on the **Report Dashboard** (`/report/[id]`) remain pending; today `/report/[id]` shows the not-found screen.
 - A **Verification Report** lists one **Verdict** per **Claim**, never one per Article.
-- A **Claim** shows one **Verdict Chip**, one **Confidence Line** and zero or more **Proof Cards**, in two **Proof Groups**.
-- A **Feed Card** opens the same **Report Dashboard** that the Check Page opens.
-- A **Feed Card** shows a **Claim Tally**, never one **Verdict** for the **Article**.
-- **Warning Signs** are shown beside a Report. They never change a **Verdict**.
+- On the Check Page, a checked **Claim** shows one **Verdict Chip**, one **Confidence Line** and zero or more **Proof Cards**, in two **Proof Groups**.
+- Live **Feed Cards** arrive with **Feed Card State** Not checked yet and do not open a **Report Dashboard** today.
+- A checked **Feed Card** shows a **Claim Tally**, never one **Verdict** for the **Article** (live Feed Cards stay Not checked yet until background checking is connected).
+- **Warning Signs** never change a **Verdict** (Warning Signs UI is not shown on screen today).
 - **Triage** is never shown to the User.
 - A **Content** has one **Article Text** (at most the **Article Cap**), zero or more **Claim Records**, and counts of **Removed Claims** and **Skipped Statements**.
 - A **Claim Record** has exactly one **Source Sentence** and one to three **Search Queries**.
@@ -187,7 +184,6 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 - **Claim Record** and **Content ID**: live Evidence Check (**Verdict**, **Confidence**, **Proof Cards**) is connected on the Check Page, while full **Verification Reports** (live `/report/[id]`) remain pending.
 - **Icon library** *(decided: `lucide-react`)*: one family only.
 - **"Trusted Source List" vs Preferred Source List**: "Trusted Source List" is now **Preferred Source List**. It ranks; it does not exclude. Never say "trusted" in code or on screen.
-- **Sample Mode frozen "trusted" copy**: the Sample Mode demo texts (the Check Page line, the Report "no proof" line, and two Sample Data strings) still say "trusted" and are frozen demo copy (S-6).
 - **Source vs Passage**: **Source** means a web site that supplies a Passage. Do not use it for the **Passage** itself.
 - **Removed vs skipped vs removed passage**: a **Removed Claim** failed the Source Sentence Check (or is a duplicate, over the limit, invalid); a **Skipped Statement** is not checkable; a **Removed Passage** failed the Quote Check.
 - **"Retrieved" vs fetched**: "Retrieved" is not "fetched by us": Evidence may come from the Search Provider's snippet; its time is the retrieval time.
@@ -208,21 +204,21 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
   - **Review Flag** and all flag names (`needs_review`, `unsupported_normalisation`, `unresolved_reference`, `partial_sentence_context`, `context_restored`, `unclassified_text`, `negation_or_condition_omitted`, `subject_or_object_omitted`) -> retired for schema 3 (old schema 1 and 2 records retain historical flags unread by checks)
   - **Publisher Card** -> **Proof Card**
   - **Comparison Label** -> **Stance** sentence on a **Proof Card**
-  - **Advanced Options** -> retired (removed from the live Check Page)
+  - **Advanced Options** -> retired (removed from the Check Page)
   - **Chunk** -> retired (Claim Extraction reads the whole Article Text in one call)
 
 ## Live Feed quantity
 
-- Live mode requests up to 60 Articles with `source=all` and `extract_text=false`, so all configured Feeds are requested even when the backend default selects one.
+- The Live Feed Page requests up to 60 Articles with `source=all` and `extract_text=false`, so all configured Feeds are requested even when the backend default selects one.
 - Feed Cards retain the current Cover Image or Cover Tile, Feed Pill, Publisher, date, Feed Score and Feed Card State. An Article awaiting verification stays Not checked yet.
-- The request timeout is 30 seconds. Sample Data stays at eight Articles; use `NEXT_PUBLIC_DATA_SOURCE=live` to load real Articles.
+- The request timeout is 30 seconds.
 
 ## Additional Feeds
 
 - Google News, NewsData.io and NewsAPI use the same Feed Cards as Hacker News and Medium. `source` remains the Feed name; optional `publisher` holds the Publisher label. The frontend prefers that label and retains its existing domain fallback.
 - Only Hacker News has a Feed Score. Publisher popularity, provider rankings, sentiment and API-generated summaries never become Verdicts, Confidence or Evidence.
-- The frontend environment file contains public Data Source and API URL settings only. Provider credentials belong only in the backend environment file.
+- The frontend environment file contains only the public backend API URL setting (`NEXT_PUBLIC_API_BASE_URL`). Provider credentials belong only in the backend environment file.
 
-## Live Check Page look - 2026-12-15
+## Check Page top block - 2026-12-15
 
-In live mode, the Check Page top block matches the Sample-mode Check Page layout: it shows the Content Kind Selector with Article link open and three Locked Kinds, the "I wrote this" Switch shown as locked, and the Mesh covering the top band only. There is no behaviour change, and Sample mode remains unchanged.
+The Check Page top block shows the Content Kind Selector with Article link open and three Locked Kinds, the "I wrote this" Switch shown as locked, and the Mesh covering the top band only.
