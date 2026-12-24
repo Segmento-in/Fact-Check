@@ -23,27 +23,6 @@ export const CONTENT_KIND_LABEL: Record<ContentKind, string> = {
   headline: 'Headline',
 };
 
-export const CONTENT_KIND_FIELD_LABEL: Record<ContentKind, string> = {
-  claim_or_text: 'Text or link',
-  article_link: 'Link',
-  social_post: 'Post',
-  headline: 'Headline',
-};
-
-export const CONTENT_KIND_PLACEHOLDER: Record<ContentKind, string> = {
-  claim_or_text: 'Paste a claim, a few sentences, or a text',
-  article_link: 'Paste the link to a news page',
-  social_post: 'Paste the post text, or its link',
-  headline: 'Paste the headline',
-};
-
-export const CONTENT_KIND_HELP: Record<ContentKind, string> = {
-  claim_or_text: 'One or more sentences. We find the claims inside.',
-  article_link: 'Starts with http:// or https://. If a site blocks us, switch to Claim or text and paste the text.',
-  social_post: 'From X, Reddit, LinkedIn or a forwarded message. Pasting the text works best, because some sites block links.',
-  headline: 'One short line, 10 to 300 characters.',
-};
-
 export const COMING_SOON = 'Coming soon';
 export const LIVE_LOCKED_KINDS: readonly ContentKind[] = ['claim_or_text', 'social_post', 'headline'] as const;
 export const LIVE_ARTICLE_LINK_HELP = 'Starts with http:// or https://. The other kinds are coming soon.';

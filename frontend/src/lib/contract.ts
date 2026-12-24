@@ -66,7 +66,6 @@ export type ReportStatus = "checked" | "no_checkable_claims" | "could_not_finish
 // VerificationReport: From UL term "Verification Report" - The result for one Content: its Claims, each with a Verdict, a Confidence and its proof.
 export interface VerificationReport {
   id: string;
-  isSample: boolean;
   status: ReportStatus;
   contentTitle: string;
   iWroteThis: boolean;
@@ -96,7 +95,6 @@ export type FeedCardState =
 // Feed Score is shown only for a Feed that has one. It says nothing about truth.
 export interface Article {
   id: string;
-  isSample: boolean;
   headline: string;
   publisher: string;
   feed: string;
@@ -107,12 +105,5 @@ export interface Article {
   state: FeedCardState;
 }
 
-// CheckSubmission: From UL term "Check Page" / "Check Box" - The input from the Check Page: text or link, and the "I wrote this" switch.
 export type ContentKind = "claim_or_text" | "article_link" | "social_post" | "headline";
-
-export interface CheckSubmission {
-  text: string;
-  iWroteThis: boolean;
-  contentKind: ContentKind;
-}
 

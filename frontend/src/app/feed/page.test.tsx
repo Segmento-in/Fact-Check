@@ -10,7 +10,6 @@ import { hasPercent, hasEmoji } from '@/test/text-rules';
 const FIXTURE_ARTICLES: Article[] = [
   {
     id: 'art-1',
-    isSample: false,
     headline: 'Highland community council considers updated solar canopy ordinance',
     publisher: 'Civic Herald',
     feed: 'Hacker News',
@@ -22,7 +21,6 @@ const FIXTURE_ARTICLES: Article[] = [
   },
   {
     id: 'art-2',
-    isSample: false,
     headline: 'Redwood Valley timber cooperative tests biochar soil amendments',
     publisher: 'Valley Dispatch',
     feed: 'Medium',
@@ -34,7 +32,6 @@ const FIXTURE_ARTICLES: Article[] = [
   },
   {
     id: 'art-3',
-    isSample: false,
     headline: 'Harbor City council votes on transit levy measures for local fleet',
     publisher: 'Portside Chronicle',
     feed: 'Hacker News',
@@ -50,7 +47,6 @@ const FIXTURE_ARTICLES: Article[] = [
   },
   {
     id: 'art-4',
-    isSample: false,
     headline: 'Orchard County fair confirms seasonal night market dates and permits',
     publisher: 'County Gazette',
     feed: 'Hacker News',
@@ -66,7 +62,6 @@ const FIXTURE_ARTICLES: Article[] = [
   },
   {
     id: 'art-5',
-    isSample: false,
     headline: 'Meridian Cells announces battery production timelines for regional facility',
     publisher: 'Industrial Weekly',
     feed: 'Hacker News',
@@ -82,7 +77,6 @@ const FIXTURE_ARTICLES: Article[] = [
   },
   {
     id: 'art-6',
-    isSample: false,
     headline: 'Pine Hollow trail conditions bulletin advises caution near northern ridges',
     publisher: 'Outdoors Daily',
     feed: 'Hacker News',
@@ -98,7 +92,6 @@ const FIXTURE_ARTICLES: Article[] = [
   },
   {
     id: 'art-7',
-    isSample: false,
     headline: 'Reflections on regional cultural events and civic identity this season',
     publisher: 'Metro Review',
     feed: 'Medium',
@@ -113,7 +106,6 @@ const FIXTURE_ARTICLES: Article[] = [
   },
   {
     id: 'art-8',
-    isSample: false,
     headline: 'Harbor shipping logistics briefing delayed pending documentation reviews',
     publisher: 'Maritime Press',
     feed: 'Medium',
@@ -130,7 +122,6 @@ const FIXTURE_ARTICLES: Article[] = [
 
 function stubFeedArticles(articles: Article[] = FIXTURE_ARTICLES) {
   return vi.spyOn(dataSourceModule, 'getDataSource').mockReturnValue({
-    submitCheck: vi.fn(),
     getReport: vi.fn(),
     listFeedArticles: vi.fn().mockResolvedValue([...articles]),
   });
@@ -230,7 +221,6 @@ describe('LiveFeedPage', () => {
   it('shows Could-Not-Finish block and Try again when listing fails', async () => {
     const mockList = vi.fn().mockRejectedValueOnce(new Error('Network failure')).mockResolvedValueOnce([]);
     vi.spyOn(dataSourceModule, 'getDataSource').mockReturnValue({
-      submitCheck: vi.fn(),
       getReport: vi.fn(),
       listFeedArticles: mockList,
     });

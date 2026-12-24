@@ -11,7 +11,6 @@ describe('ReportView component', () => {
 
   it('shows loading skeleton without spinner while getReport is pending', () => {
     vi.spyOn(dataSourceModule, 'getDataSource').mockReturnValue({
-      submitCheck: vi.fn(),
       getReport: () => new Promise(() => undefined),
       listFeedArticles: vi.fn(),
     });
@@ -24,7 +23,6 @@ describe('ReportView component', () => {
 
   it('unknown id renders Empty State', async () => {
     vi.spyOn(dataSourceModule, 'getDataSource').mockReturnValue({
-      submitCheck: vi.fn(),
       getReport: vi.fn().mockResolvedValue(null),
       listFeedArticles: vi.fn(),
     });
@@ -39,7 +37,6 @@ describe('ReportView component', () => {
 
   it('when getReport rejects, renders Empty State with no Verdict Chip', async () => {
     vi.spyOn(dataSourceModule, 'getDataSource').mockReturnValue({
-      submitCheck: vi.fn(),
       getReport: vi.fn().mockRejectedValueOnce(new Error('Report is not available in live mode yet.')),
       listFeedArticles: vi.fn(),
     });

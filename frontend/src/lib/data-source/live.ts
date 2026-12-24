@@ -11,10 +11,6 @@ export function createLiveDataSource(): DataSource {
 
   return {
     evidence: createEvidenceWorkflow(baseUrl),
-    async submitCheck(): Promise<{ reportId: string }> {
-      // ponytail: submitCheck requires a completed Verification Report; revisit when real report generation exists.
-      throw new Error('Submit is not available in live mode yet.');
-    },
 
     async getReport(): Promise<VerificationReport | null> {
       // ponytail: getReport has no real report service; revisit when saved Verification Reports exist.
