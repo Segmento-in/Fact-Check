@@ -6,6 +6,7 @@ describe('WCAG Contrast Ratios from globals.css tokens', () => {
     const textPairs = [
       ['ink', 'canvas'],
       ['ink', 'canvas-soft'],
+      ['ink-secondary', 'canvas'],
       ['ink-secondary', 'canvas-soft'],
       ['on-primary', 'primary'],
       ['primary', 'canvas'],

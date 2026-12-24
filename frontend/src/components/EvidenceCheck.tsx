@@ -152,7 +152,7 @@ export function EvidenceCheck() {
 
           <details className="mt-8 rounded-xl border border-hairline bg-canvas p-6 shadow-float sm:p-8" open={!selected || choosing}>
             <summary className="cursor-pointer rounded-sm text-ink hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"><h2 id="article-heading" className="inline text-xl">{selected && !choosing ? 'Article and extracted text' : 'Add an article'}</h2></summary>
-            <form className="mt-6" onSubmit={event => { event.preventDefault(); void extract(); }}>
+            <form noValidate className="mt-6" onSubmit={event => { event.preventDefault(); void extract(); }}>
               <ContentKindSelector value="article_link" onChange={() => {}} lockedKinds={LIVE_LOCKED_KINDS} />
               <label htmlFor="evidence-article" className="mb-2 block text-sm font-medium text-ink">Article URL</label>
               <input id="evidence-article" type="url" value={url} disabled={busy !== null}

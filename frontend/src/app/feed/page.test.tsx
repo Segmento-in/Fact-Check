@@ -1,6 +1,5 @@
 import { within } from '@testing-library/react';
 import type { Article, FeedCardState } from '@/lib/contract';
-import { SAMPLE_ARTICLES } from '@/lib/data-source/sample-data';
 import '@testing-library/jest-dom/vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -8,10 +7,140 @@ import LiveFeedPage from './page';
 import * as dataSourceModule from '@/lib/data-source';
 import { hasPercent, hasEmoji } from '@/test/text-rules';
 
+const FIXTURE_ARTICLES: Article[] = [
+  {
+    id: 'art-1',
+    isSample: false,
+    headline: 'Highland community council considers updated solar canopy ordinance',
+    publisher: 'Civic Herald',
+    feed: 'Hacker News',
+    imageUrl: 'https://cdn.example/cover-1.png',
+    feedScore: 412,
+    publishedAt: '2026-11-01',
+    url: 'https://example.org/story/solar-canopy-ordinance',
+    state: { kind: 'not_checked_yet' },
+  },
+  {
+    id: 'art-2',
+    isSample: false,
+    headline: 'Redwood Valley timber cooperative tests biochar soil amendments',
+    publisher: 'Valley Dispatch',
+    feed: 'Medium',
+    imageUrl: 'https://cdn.example/cover-2.png',
+    feedScore: null,
+    publishedAt: '2026-11-02',
+    url: 'https://example.org/story/timber-biochar-trials',
+    state: { kind: 'checking' },
+  },
+  {
+    id: 'art-3',
+    isSample: false,
+    headline: 'Harbor City council votes on transit levy measures for local fleet',
+    publisher: 'Portside Chronicle',
+    feed: 'Hacker News',
+    imageUrl: 'https://cdn.example/cover-3.png',
+    feedScore: 642,
+    publishedAt: '2026-11-03',
+    url: 'https://example.org/story/harbor-city-transit-levy',
+    state: {
+      kind: 'checked',
+      reportId: 'report-all-verdicts',
+      tally: { supported: 1, refuted: 1, mixed: 1, not_enough_evidence: 1 },
+    },
+  },
+  {
+    id: 'art-4',
+    isSample: false,
+    headline: 'Orchard County fair confirms seasonal night market dates and permits',
+    publisher: 'County Gazette',
+    feed: 'Hacker News',
+    imageUrl: null,
+    feedScore: 789,
+    publishedAt: '2026-11-04',
+    url: 'https://example.org/story/orchard-county-fair-schedule',
+    state: {
+      kind: 'checked',
+      reportId: 'report-verified',
+      tally: { supported: 2, refuted: 0, mixed: 0, not_enough_evidence: 0 },
+    },
+  },
+  {
+    id: 'art-5',
+    isSample: false,
+    headline: 'Meridian Cells announces battery production timelines for regional facility',
+    publisher: 'Industrial Weekly',
+    feed: 'Hacker News',
+    imageUrl: null,
+    feedScore: 815,
+    publishedAt: '2026-11-05',
+    url: 'https://example.org/story/meridian-cells-battery-facility',
+    state: {
+      kind: 'checked',
+      reportId: 'report-false',
+      tally: { supported: 0, refuted: 2, mixed: 0, not_enough_evidence: 0 },
+    },
+  },
+  {
+    id: 'art-6',
+    isSample: false,
+    headline: 'Pine Hollow trail conditions bulletin advises caution near northern ridges',
+    publisher: 'Outdoors Daily',
+    feed: 'Hacker News',
+    imageUrl: null,
+    feedScore: 310,
+    publishedAt: '2026-11-06',
+    url: 'https://example.org/story/pine-hollow-trail-bulletin',
+    state: {
+      kind: 'checked',
+      reportId: 'report-not-enough',
+      tally: { supported: 0, refuted: 0, mixed: 0, not_enough_evidence: 1 },
+    },
+  },
+  {
+    id: 'art-7',
+    isSample: false,
+    headline: 'Reflections on regional cultural events and civic identity this season',
+    publisher: 'Metro Review',
+    feed: 'Medium',
+    imageUrl: null,
+    feedScore: null,
+    publishedAt: '2026-11-07',
+    url: 'https://example.org/story/metro-review-cultural-essay',
+    state: {
+      kind: 'no_checkable_claims',
+      reportId: 'report-no-checkable-claims',
+    },
+  },
+  {
+    id: 'art-8',
+    isSample: false,
+    headline: 'Harbor shipping logistics briefing delayed pending documentation reviews',
+    publisher: 'Maritime Press',
+    feed: 'Medium',
+    imageUrl: null,
+    feedScore: null,
+    publishedAt: '2026-11-08',
+    url: 'https://example.org/story/harbor-shipping-briefing',
+    state: {
+      kind: 'could_not_finish',
+      reportId: 'report-could-not-finish',
+    },
+  },
+];
+
+function stubFeedArticles(articles: Article[] = FIXTURE_ARTICLES) {
+  return vi.spyOn(dataSourceModule, 'getDataSource').mockReturnValue({
+    submitCheck: vi.fn(),
+    getReport: vi.fn(),
+    listFeedArticles: vi.fn().mockResolvedValue([...articles]),
+  });
+}
+
 describe('LiveFeedPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.restoreAllMocks();
+    stubFeedArticles();
   });
 
   it('renders exactly 8 Feed Cards with no percent sign and no emoji', async () => {
@@ -48,9 +177,9 @@ describe('LiveFeedPage', () => {
     // Art 1 (not_checked_yet) has no link
     expect(screen.queryByRole('link', { name: /Highland community council/i })).not.toBeInTheDocument();
 
-    // Art 3 (checked, sample-all-verdicts) has a link
+    // Art 3 (checked, report-all-verdicts) has a link
     const link = screen.getByRole('link', { name: /Harbor City council votes/i });
-    expect(link).toHaveAttribute('href', '/report/sample-all-verdicts');
+    expect(link).toHaveAttribute('href', '/report/report-all-verdicts');
   });
 
   it('Refresh Feed reloads the articles', async () => {
@@ -125,11 +254,12 @@ describe('LiveFeedPage', () => {
 describe('Ticket 6: magazine Feed Cards', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    stubFeedArticles();
   });
 
   async function renderCard(overrides: Partial<Article> = {}) {
     const article: Article = {
-      ...SAMPLE_ARTICLES[0],
+      ...FIXTURE_ARTICLES[0],
       feed: 'Medium',
       imageUrl: null,
       feedScore: null,
@@ -157,10 +287,10 @@ describe('Ticket 6: magazine Feed Cards', () => {
   });
 
   it('shows a decorative Cover Image and replaces a broken image with a Cover Tile', async () => {
-    const { card } = await renderCard({ imageUrl: '/sample-covers/cover-1.svg' });
+    const { card } = await renderCard({ imageUrl: 'https://cdn.example/cover-1.png' });
     expect(card.querySelectorAll('img')).toHaveLength(1);
     const image = card.querySelector('img')!;
-    expect(image).toHaveAttribute('src', '/sample-covers/cover-1.svg');
+    expect(image).toHaveAttribute('src', 'https://cdn.example/cover-1.png');
     expect(image).toHaveAttribute('alt', '');
     expect(image).toHaveAttribute('loading', 'lazy');
     expect(image).toHaveAttribute('referrerpolicy', 'no-referrer');
@@ -211,20 +341,20 @@ describe('Ticket 6: magazine Feed Cards', () => {
       label: 'Claim Tally',
       state: {
         kind: 'checked',
-        reportId: 'sample-all-verdicts',
+        reportId: 'report-all-verdicts',
         tally: { supported: 2, refuted: 1, mixed: 3, not_enough_evidence: 4 },
       },
-      reportId: 'sample-all-verdicts',
+      reportId: 'report-all-verdicts',
     },
     {
       label: 'No checkable claims',
-      state: { kind: 'no_checkable_claims', reportId: 'sample-no-checkable-claims' },
-      reportId: 'sample-no-checkable-claims',
+      state: { kind: 'no_checkable_claims', reportId: 'report-no-checkable-claims' },
+      reportId: 'report-no-checkable-claims',
     },
     {
       label: 'We could not finish this check',
-      state: { kind: 'could_not_finish', reportId: 'sample-could-not-finish' },
-      reportId: 'sample-could-not-finish',
+      state: { kind: 'could_not_finish', reportId: 'report-could-not-finish' },
+      reportId: 'report-could-not-finish',
     },
   ];
 

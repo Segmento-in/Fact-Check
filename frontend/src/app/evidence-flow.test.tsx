@@ -80,7 +80,6 @@ let evidenceReply: () => unknown;
 let evidenceStatus: number;
 
 beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_DATA_SOURCE', 'live');
   vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', 'http://localhost:8000');
   requests.length = 0;
   claimsReply = () => structuredClone(saved);
@@ -274,7 +273,7 @@ it('renders the "I wrote this" Switch as locked and non-interactive', () => {
   expect(requests).toHaveLength(0);
 });
 
-it('shows live help and footer copy with no percent sign or emoji in the top block', () => {
+it('shows live help and footer copy with no percent sign or emoji on the whole page', () => {
   const { container } = render(<CheckPage />);
   expect(document.getElementById('evidence-article-help')).toHaveTextContent(LIVE_ARTICLE_LINK_HELP);
   expect(screen.getByText('Evidence comes from public web pages. Sources that are on our preferred list are shown first.')).toBeInTheDocument();
@@ -282,6 +281,36 @@ it('shows live help and footer copy with no percent sign or emoji in the top blo
   const topText = mesh?.textContent ?? '';
   expect(hasPercent(topText)).toBe(false);
   expect(hasEmoji(topText)).toBe(false);
+  const fullText = container.textContent ?? '';
+  expect(hasPercent(fullText)).toBe(false);
+  expect(hasEmoji(fullText)).toBe(false);
+});
+
+it('Article link plus text shows its message and calls fetch 0 times', () => {
+  render(<CheckPage />);
+  fireEvent.change(screen.getByLabelText('Article URL'), {
+    target: { value: 'Not a link at all, just plain text here.' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Paste a link that starts with http:// or https://.'
+  );
+  expect(requests).toHaveLength(0);
+});
+
+it('renders the live Check Page when NEXT_PUBLIC_DATA_SOURCE is unset', () => {
+  const prev = process.env.NEXT_PUBLIC_DATA_SOURCE;
+  delete process.env.NEXT_PUBLIC_DATA_SOURCE;
+  try {
+    render(<CheckPage />);
+    expect(screen.getByRole('heading', { level: 1, name: 'What do the sources say?' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Article URL')).toBeInTheDocument();
+  } finally {
+    if (prev !== undefined) {
+      process.env.NEXT_PUBLIC_DATA_SOURCE = prev;
+    }
+  }
 });
 
 it('applies the Mesh only to the top band and excludes the Claims list', async () => {
