@@ -71,9 +71,7 @@ describe('source-rules check', () => {
       if (rel === 'lib/vocabulary.ts') return;
 
       const content = fs.readFileSync(file, 'utf-8');
-      const rawMatches = content.match(verdictColorClassRegex) || [];
-      // 'sample-verified' is a sample report ID in sample-data.ts, not a UI colour class name
-      const classMatches = rawMatches.filter((m) => m !== 'sample-verified');
+      const classMatches = content.match(verdictColorClassRegex) || [];
       expect(
         classMatches.length > 0 ? classMatches : null,
         `Verdict colour class names (${classMatches.join(', ')}) found outside vocabulary.ts in ${rel}`

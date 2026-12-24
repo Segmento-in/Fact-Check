@@ -1,23 +1,8 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { getDataSource } from './index';
 
 describe('data-source selector (getDataSource)', () => {
-  const originalEnv = process.env.NEXT_PUBLIC_DATA_SOURCE;
-
-  beforeEach(() => {
-    vi.unstubAllEnvs();
-    delete process.env.NEXT_PUBLIC_DATA_SOURCE;
-  });
-
-  afterEach(() => {
-    if (originalEnv !== undefined) {
-      process.env.NEXT_PUBLIC_DATA_SOURCE = originalEnv;
-    } else {
-      delete process.env.NEXT_PUBLIC_DATA_SOURCE;
-    }
-  });
-
-  it('returns live source when NEXT_PUBLIC_DATA_SOURCE is unset', async () => {
+  it('returns the live DataSource', async () => {
     const ds = getDataSource();
 
     expect(ds.evidence).toBeDefined();
