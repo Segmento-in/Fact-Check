@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Lock } from 'lucide-react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { ChevronDown, CircleAlert, Lock } from 'lucide-react';
 import { getDataSource } from '@/lib/data-source';
 import { validateCheckInput } from '@/lib/check-input';
 import { COMING_SOON, ICON_SIZE_SM, ICON_STROKE, LIVE_ARTICLE_LINK_HELP, LIVE_LOCKED_KINDS } from '@/lib/vocabulary';
@@ -46,6 +47,27 @@ function couldNotFinishMessage(reason: string, message: string): string {
   return 'Something went wrong. Try again.';
 }
 
+function validSearchUrl(raw: string | null): string {
+  if (!raw) return '';
+  const result = validateCheckInput(raw, 'article_link');
+  return result.ok ? result.value : '';
+}
+
+function UrlPrefill({ onUrl }: { onUrl: (value: string) => void }) {
+  const searchParams = useSearchParams();
+  const rawUrl = searchParams.get('url');
+  const applied = useRef(false);
+
+  useEffect(() => {
+    if (applied.current) return;
+    applied.current = true;
+    const valid = validSearchUrl(rawUrl);
+    if (valid) onUrl(valid);
+  }, [rawUrl, onUrl]);
+
+  return null;
+}
+
 const button = 'min-h-11 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-deep active:bg-primary-press transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed';
 const control = 'min-h-11 w-full rounded-md border border-hairline-input bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-mute focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60';
 const panel = 'rounded-xl border border-hairline bg-canvas p-5 sm:p-6 shadow-card';
@@ -53,6 +75,12 @@ const panel = 'rounded-xl border border-hairline bg-canvas p-5 sm:p-6 shadow-car
 export function EvidenceCheck() {
   const [workflow] = useState(() => getDataSource().evidence);
   const [url, setUrl] = useState('');
+  const userTyped = useRef(false);
+  const handlePrefillUrl = useCallback((value: string) => {
+    if (!userTyped.current) {
+      setUrl(current => current || value);
+    }
+  }, []);
   // ponytail: retry and selection state are in memory; revisit when resuming a check after page refresh is scoped.
   const [pending, setPending] = useState<{ article: ArticleText; key: string; pastedUrl: string } | null>(null);
   const [saved, setSaved] = useState<SavedExtraction | null>(null);
@@ -151,9 +179,29 @@ export function EvidenceCheck() {
       <div className="flex flex-col gap-2.5 sm:flex-row">
         <input id="evidence-article" type="url" value={url} disabled={busy !== null}
           placeholder="https://publisher.com/article" aria-describedby="evidence-article-help" className={`${control} sm:flex-1`}
-          onChange={event => { setUrl(event.target.value); setPending(null); setSaved(null); setSelectedId(''); setChoosing(true); setArticleOpen(true); setChecksByClaim({}); setError(null); }} />
+          onChange={event => { userTyped.current = true; setUrl(event.target.value); setPending(null); setSaved(null); setSelectedId(''); setChoosing(true); setArticleOpen(true); setChecksByClaim({}); setError(null); }} />
         <button type="submit" disabled={busy !== null} className={`${button} shrink-0 whitespace-nowrap`}>Extract article and Claims</button>
       </div>
+      {!saved && (busy === 'article' || busy === 'claims') && (
+        <p role="status" className="mt-2.5 text-sm font-medium text-primary">
+          {busy === 'article' ? 'Reading article...' : 'Extracting and saving Claims...'}
+        </p>
+      )}
+      {!saved && (error || (pending && !busy)) && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-3">
+          {error && (
+            <p role="alert" className="flex items-center gap-1.5 text-sm font-medium text-ink">
+              <CircleAlert size={ICON_SIZE_SM} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
+              <span>{error}</span>
+            </p>
+          )}
+          {pending && !busy && (
+            <button type="button" className={button} onClick={() => void extract(pending)}>
+              Retry Claims
+            </button>
+          )}
+        </div>
+      )}
       <p id="evidence-article-help" className="mt-2.5 text-xs text-ink-secondary">{LIVE_ARTICLE_LINK_HELP}</p>
 
       <div className="mt-5 flex items-center justify-between gap-4 border-t border-hairline pt-4">
@@ -192,7 +240,10 @@ export function EvidenceCheck() {
   ) : null;
 
   return (
-    <div className={saved || error || busy || pending ? 'min-h-[calc(100vh-64px)] bg-canvas-soft' : 'min-h-[calc(100vh-64px)] bg-canvas'}>
+    <div className={saved ? 'min-h-[calc(100vh-64px)] bg-canvas-soft' : 'min-h-[calc(100vh-64px)] bg-canvas'}>
+      <Suspense fallback={null}>
+        <UrlPrefill onUrl={handlePrefillUrl} />
+      </Suspense>
       <div className={saved ? 'mesh px-4 py-12 sm:px-6' : 'mesh px-4 py-10 sm:px-6 lg:py-16'}>
         <div className={saved ? 'mx-auto max-w-2xl' : 'mx-auto grid max-w-[1160px] grid-cols-1 items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16'}>
           <div>
@@ -219,7 +270,6 @@ export function EvidenceCheck() {
                 {extractedArticlePreview}
               </div>
             </div>
-            {!saved && pending && !busy && <button type="button" className={`${button} mt-4`} onClick={() => void extract(pending)}>Retry Claims</button>}
           </div>
           {!saved && !error && <ExampleResult />}
         </div>
@@ -227,8 +277,8 @@ export function EvidenceCheck() {
 
       <div className="px-4 pb-10 pt-6 sm:px-6">
         <div className="mx-auto max-w-4xl space-y-6">
-          {busy && <p role="status" className="text-sm font-medium text-primary">{busy === 'article' ? 'Reading article...' : busy === 'claims' ? 'Extracting and saving Claims...' : 'Finding evidence for this claim...'}</p>}
-          {error && <p role="alert" className="rounded-lg border border-hairline bg-canvas p-4 text-ink">{error}</p>}
+          {saved && busy === 'evidence' && <p role="status" className="text-sm font-medium text-primary">Finding evidence for this claim...</p>}
+          {saved && error && <p role="alert" className="rounded-lg border border-hairline bg-canvas p-4 text-ink">{error}</p>}
 
         {saved && <div className="space-y-6">
           {choosing ? <section className={`${panel} min-w-0`} aria-labelledby="claims-heading">

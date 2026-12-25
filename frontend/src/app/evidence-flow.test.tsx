@@ -12,7 +12,11 @@ import { CONTENT_KIND_LABEL, CONTENT_KIND_ORDER, LIVE_ARTICLE_LINK_HELP } from '
 import { hasEmoji, hasPercent } from '@/test/text-rules';
 import { getContrastBetweenTokens } from '@/lib/contrast';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+let searchParams = new URLSearchParams();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => searchParams,
+}));
 
 // Synthetic external HTTP fixtures, never runtime Evidence or saved report seeds.
 const articleUrl = 'https://timesofindia.indiatimes.com/city/riverford/original';
@@ -82,6 +86,7 @@ let evidenceReply: () => unknown;
 let evidenceStatus: number;
 
 beforeEach(() => {
+  searchParams = new URLSearchParams();
   vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', 'http://localhost:8000');
   requests.length = 0;
   claimsReply = () => structuredClone(saved);
@@ -1374,5 +1379,100 @@ describe('T2 first screen ExampleResult card', () => {
 
     expect(screen.getByLabelText('Article URL')).toBe(inputBefore);
     expect(inputBefore).toHaveFocus();
+  });
+});
+
+describe('T2 url query prefill', () => {
+  it('fills Article URL once from a valid ?url= query parameter with zero fetch calls', () => {
+    searchParams = new URLSearchParams({ url: articleUrl });
+    render(<CheckPage />);
+
+    expect(screen.getByLabelText('Article URL')).toHaveValue(articleUrl);
+    expect(requests).toHaveLength(0);
+  });
+
+  it.each(['javascript:alert(1)', 'ftp://example.org/story'])('ignores invalid ?url= value: %s', invalidUrl => {
+    searchParams = new URLSearchParams({ url: invalidUrl });
+    render(<CheckPage />);
+
+    expect(screen.getByLabelText('Article URL')).toHaveValue('');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(requests).toHaveLength(0);
+  });
+
+  it('keeps user typing when ?url= prefilled the input', () => {
+    searchParams = new URLSearchParams({ url: articleUrl });
+    const { rerender } = render(<CheckPage />);
+
+    const input = screen.getByLabelText('Article URL');
+    expect(input).toHaveValue(articleUrl);
+
+    const typed = 'https://apnews.com/article/typed-by-user';
+    fireEvent.change(input, { target: { value: typed } });
+    rerender(<CheckPage />);
+
+    expect(screen.getByLabelText('Article URL')).toHaveValue(typed);
+    expect(requests).toHaveLength(0);
+  });
+});
+
+describe('T2 first screen status and error placement', () => {
+  it('renders reading and extracting status inside the form area before Claims load', async () => {
+    let releaseArticle!: () => void;
+    let releaseClaims!: () => void;
+    const normalFetch = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).endsWith('/api/content/extract')) {
+        requests.push({ url: String(input), init: init! });
+        return new Promise<Response>(resolve => {
+          releaseArticle = () => resolve(new Response(
+            JSON.stringify({ status: 'ok', text: claim.claim_text, word_count: 5, final_url: articleUrl, message: 'Extracted.' }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          ));
+        });
+      }
+      if (String(input).endsWith('/api/claims/extract')) {
+        requests.push({ url: String(input), init: init! });
+        return new Promise<Response>(resolve => {
+          releaseClaims = () => resolve(new Response(JSON.stringify(saved), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        });
+      }
+      return normalFetch(input, init);
+    });
+
+    startArticle();
+
+    const form = screen.getByLabelText('Article URL').closest('form');
+    expect(form).not.toBeNull();
+    const readingStatus = screen.getByRole('status');
+    expect(readingStatus).toHaveTextContent('Reading article...');
+    expect(form!.contains(readingStatus)).toBe(true);
+
+    await act(async () => { releaseArticle(); });
+
+    const extractingStatus = screen.getByRole('status');
+    expect(extractingStatus).toHaveTextContent('Extracting and saving Claims...');
+    expect(form!.contains(extractingStatus)).toBe(true);
+
+    await act(async () => { releaseClaims(); });
+    await screen.findByRole('heading', { level: 2, name: 'Choose one claim' });
+  });
+
+  it('renders error alert and Retry Claims inside the form area before Claims load', async () => {
+    let fail = true;
+    claimsReply = () => { if (fail) { fail = false; throw new TypeError('connection lost'); } return structuredClone(saved); };
+
+    startArticle();
+
+    const alert = await screen.findByRole('alert');
+    const retryBtn = screen.getByRole('button', { name: 'Retry Claims' });
+    const form = screen.getByLabelText('Article URL').closest('form');
+    expect(form).not.toBeNull();
+    expect(form!.contains(alert)).toBe(true);
+    expect(form!.contains(retryBtn)).toBe(true);
+    expect(alert.parentElement!.contains(retryBtn)).toBe(true);
+
+    fireEvent.click(retryBtn);
+    await screen.findByRole('heading', { level: 2, name: 'Choose one claim' });
   });
 });

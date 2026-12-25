@@ -48,6 +48,19 @@ test.describe('App E2E', () => {
     expect(page.url()).toMatch(/\/$/);
   });
 
+  test('/?url= prefills Article URL once with zero backend calls and ignores javascript:', async ({ page, baseURL }) => {
+    verifyBackend = await installBackendFake(page, { baseURL });
+    await page.goto('/?url=https%3A%2F%2Fexample.org%2Friverford-story');
+
+    const input = page.locator('#evidence-article');
+    await expect(input).toHaveValue('https://example.org/riverford-story');
+    await input.fill('https://example.org/typed');
+    await expect(input).toHaveValue('https://example.org/typed');
+
+    await page.goto('/?url=javascript%3Aalert(1)');
+    await expect(page.locator('#evidence-article')).toHaveValue('');
+  });
+
   test('/feed: 8 cards and Refresh Feed reloads articles', async ({ page, baseURL }) => {
     let calls = 0;
     verifyBackend = await installBackendFake(page, {
