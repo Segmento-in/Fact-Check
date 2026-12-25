@@ -18,8 +18,8 @@ export function NavBar() {
       >
         Skip to content
       </a>
-      <div className="max-w-[1200px] h-full mx-auto px-6 flex items-center justify-between whitespace-nowrap">
-        <span className="text-lg font-medium text-[var(--color-ink)] tracking-tight select-none">
+      <div className="max-w-[1200px] h-full mx-auto px-4 sm:px-6 flex items-center justify-between whitespace-nowrap">
+        <span className="text-base sm:text-lg font-semibold text-[var(--color-ink)] tracking-tight select-none">
           Fact Checker
         </span>
         <nav aria-label="Main Navigation" className="flex items-center gap-6">
@@ -28,8 +28,8 @@ export function NavBar() {
             aria-current={isCheckActive ? "page" : undefined}
             className={`text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-primary-soft)] focus-visible:outline-offset-2 rounded-sm ${
               isCheckActive
-                ? "text-[var(--color-primary)] font-medium"
-                : "text-[var(--color-ink-secondary)] font-normal hover:text-[var(--color-ink)]"
+                ? "text-[var(--color-primary)] font-semibold"
+                : "text-[var(--color-ink)] font-normal hover:text-[var(--color-primary)]"
             }`}
           >
             Check
@@ -39,8 +39,8 @@ export function NavBar() {
             aria-current={isFeedActive ? "page" : undefined}
             className={`text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-primary-soft)] focus-visible:outline-offset-2 rounded-sm ${
               isFeedActive
-                ? "text-[var(--color-primary)] font-medium"
-                : "text-[var(--color-ink-secondary)] font-normal hover:text-[var(--color-ink)]"
+                ? "text-[var(--color-primary)] font-semibold"
+                : "text-[var(--color-ink)] font-normal hover:text-[var(--color-primary)]"
             }`}
           >
             Live Feed

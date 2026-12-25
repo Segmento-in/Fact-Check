@@ -4,6 +4,7 @@ import {
   VERDICT_LABEL,
   VERDICT_ICON,
   VERDICT_STYLE,
+  TALLY_BAR_CLASS,
   CONFIDENCE_LABEL,
   ICON_SIZE,
   ICON_SIZE_SM,
@@ -74,6 +75,14 @@ describe('vocabulary module', () => {
     expect(VERDICT_STYLE.not_enough_evidence).toEqual({
       tint: 'bg-ink-mute-tint',
       icon: 'text-ink-mute',
+    });
+  });
+
+  it('TALLY_BAR_CLASS maps supporting, part-supporting, and opposing stances to static verdict bar classes', () => {
+    expect(TALLY_BAR_CLASS).toEqual({
+      supports: 'bg-verified',
+      supports_only_part: 'bg-lemon',
+      opposes: 'bg-ruby',
     });
   });
 });

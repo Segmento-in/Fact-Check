@@ -25,8 +25,10 @@ const claim = {
   review_reasons: ['context_restored'],
   proposal_spans: [{ quote: 'Riverford bridge', start: 0, end: 16, kind: 'claim', sensitive_domain: 'safety' }],
 };
-const saved = { status: 'ok', reason: null, message: 'Saved.', content_id: contentId,
-  schema_version: 2, claims: [claim], skipped_statements: [] };
+const saved = {
+  status: 'ok', reason: null, message: 'Saved.', content_id: contentId,
+  schema_version: 2, claims: [claim], skipped_statements: []
+};
 const quote = 'The Riverford bridge opened in 2024.';
 const found = {
   status: 'ok',
@@ -90,8 +92,8 @@ beforeEach(() => {
     const data = input.endsWith('/api/content/extract')
       ? { status: 'ok', text: claim.claim_text, word_count: 5, final_url: articleUrl, message: 'Extracted.' }
       : input.endsWith('/api/claims/extract') ? claimsReply()
-      : input.endsWith('/api/evidence/check') ? evidenceReply()
-      : (() => { throw new Error('Unexpected external HTTP request'); })();
+        : input.endsWith('/api/evidence/check') ? evidenceReply()
+          : (() => { throw new Error('Unexpected external HTTP request'); })();
     return new Response(JSON.stringify(data), { status: input.endsWith('/api/evidence/check') ? evidenceStatus : 200, headers: { 'Content-Type': 'application/json' } });
   }));
 });
@@ -1011,10 +1013,10 @@ describe('T5 live evidence check', () => {
         verdict === 'refuted'
           ? 'opposes'
           : verdict === 'mixed'
-          ? 'supports_only_part'
-          : verdict === 'not_enough_evidence'
-          ? 'says_nothing'
-          : 'supports';
+            ? 'supports_only_part'
+            : verdict === 'not_enough_evidence'
+              ? 'says_nothing'
+              : 'supports';
       checkReply = () =>
         makeCheckOk({
           verdict,
@@ -1319,4 +1321,58 @@ describe('T5 live evidence check', () => {
       expect(screen.queryByText(/Verified with evidence|Evidence says this is false|Evidence shows only part of this is true|Not enough evidence yet/)).not.toBeInTheDocument();
     }
   );
+});
+
+describe('T2 first screen ExampleResult card', () => {
+  it('shows the static Example result card on the first screen without calling fetch', () => {
+    render(<CheckPage />);
+
+    const card = screen.getByRole('region', { name: 'Example result' });
+    expect(card).toBeInTheDocument();
+    expect(within(card).getByText('Example result (made up)')).toBeInTheDocument();
+    expect(within(card).getByText('The city added 12 new bus routes in March.')).toBeInTheDocument();
+    expect(within(card).getByText('Evidence shows only part of this is true')).toBeInTheDocument();
+    expect(within(card).getByText('Not very sure')).toBeInTheDocument();
+
+    const tallyBar = card.querySelector('div[aria-hidden="true"]');
+    expect(tallyBar).not.toBeNull();
+    expect(tallyBar!.querySelectorAll('span')).toHaveLength(6);
+    expect(within(card).getByText('6 passages: 5 agree with only part, 1 disagrees')).toBeInTheDocument();
+    expect(requests).toHaveLength(0);
+  });
+
+  it('hides the Example result card when an error message shows', () => {
+    render(<CheckPage />);
+    expect(screen.getByRole('region', { name: 'Example result' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Paste a link first.');
+    expect(screen.queryByRole('region', { name: 'Example result' })).not.toBeInTheDocument();
+  });
+
+  it('removes the Example result card after Claims load', async () => {
+    render(<CheckPage />);
+    expect(screen.getByRole('region', { name: 'Example result' })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: articleUrl } });
+    fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+
+    await screen.findByRole('heading', { level: 2, name: 'Choose one claim' });
+    expect(screen.queryByRole('region', { name: 'Example result' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the same Article URL DOM node and focus when editing the URL after Claims load', async () => {
+    startArticle();
+    await screen.findByRole('heading', { level: 2, name: 'Choose one claim' });
+
+    const inputBefore = screen.getByLabelText('Article URL');
+    inputBefore.focus();
+    expect(inputBefore).toHaveFocus();
+
+    fireEvent.change(inputBefore, { target: { value: 'https://apnews.com/article/another' } });
+
+    expect(screen.getByLabelText('Article URL')).toBe(inputBefore);
+    expect(inputBefore).toHaveFocus();
+  });
 });

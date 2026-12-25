@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Lock } from 'lucide-react';
+import { ChevronDown, Lock } from 'lucide-react';
 import { getDataSource } from '@/lib/data-source';
 import { validateCheckInput } from '@/lib/check-input';
 import { COMING_SOON, ICON_SIZE_SM, ICON_STROKE, LIVE_ARTICLE_LINK_HELP, LIVE_LOCKED_KINDS } from '@/lib/vocabulary';
@@ -14,6 +14,7 @@ import {
   type SavedClaim,
 } from '@/lib/evidence-contract';
 import { ContentKindSelector } from './ContentKindSelector';
+import { ExampleResult } from './ExampleResult';
 import { LiveEvidenceResult } from './LiveEvidenceResult';
 
 type ClaimCheckState =
@@ -45,8 +46,8 @@ function couldNotFinishMessage(reason: string, message: string): string {
   return 'Something went wrong. Try again.';
 }
 
-const button = 'rounded-pill bg-primary px-5 py-3 text-sm font-medium text-on-primary hover:bg-primary-deep active:bg-primary-press transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed';
-const control = 'w-full rounded-md border border-hairline-input bg-canvas px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60';
+const button = 'min-h-11 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-deep active:bg-primary-press transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed';
+const control = 'min-h-11 w-full rounded-md border border-hairline-input bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-mute focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60';
 const panel = 'rounded-xl border border-hairline bg-canvas p-5 sm:p-6 shadow-card';
 
 export function EvidenceCheck() {
@@ -57,6 +58,7 @@ export function EvidenceCheck() {
   const [saved, setSaved] = useState<SavedExtraction | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [choosing, setChoosing] = useState(true);
+  const [articleOpen, setArticleOpen] = useState(true);
   const selectedHeading = useRef<HTMLHeadingElement>(null);
   const selectedRadio = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<'article' | 'claims' | 'evidence' | null>(null);
@@ -80,7 +82,7 @@ export function EvidenceCheck() {
     if (!workflow || busy) return;
     const validation = validateCheckInput(url, 'article_link');
     if (!retry && !validation.ok) { setError(validation.message); return; }
-    setError(null); setChecksByClaim({}); setSaved(null); setSelectedId(''); setChoosing(true);
+    setError(null); setChecksByClaim({}); setSaved(null); setSelectedId(''); setChoosing(true); setArticleOpen(true);
     try {
       let attempt = retry;
       if (!attempt) {
@@ -141,58 +143,85 @@ export function EvidenceCheck() {
   }
 
   if (!workflow) return <p role="alert">Source finding is unavailable.</p>;
+
+  const articleForm = (
+    <form noValidate onSubmit={event => { event.preventDefault(); void extract(); }}>
+      <ContentKindSelector value="article_link" onChange={() => {}} lockedKinds={LIVE_LOCKED_KINDS} />
+      <label htmlFor="evidence-article" className="mb-2 block text-sm font-semibold text-ink">Article URL</label>
+      <div className="flex flex-col gap-2.5 sm:flex-row">
+        <input id="evidence-article" type="url" value={url} disabled={busy !== null}
+          placeholder="https://publisher.com/article" aria-describedby="evidence-article-help" className={`${control} sm:flex-1`}
+          onChange={event => { setUrl(event.target.value); setPending(null); setSaved(null); setSelectedId(''); setChoosing(true); setArticleOpen(true); setChecksByClaim({}); setError(null); }} />
+        <button type="submit" disabled={busy !== null} className={`${button} shrink-0 whitespace-nowrap`}>Extract article and Claims</button>
+      </div>
+      <p id="evidence-article-help" className="mt-2.5 text-xs text-ink-secondary">{LIVE_ARTICLE_LINK_HELP}</p>
+
+      <div className="mt-5 flex items-center justify-between gap-4 border-t border-hairline pt-4">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span id="live-author-switch-label" className="text-sm font-medium text-ink">I wrote this</span>
+          <span className="inline-flex items-center gap-1 text-xs text-ink-secondary">
+            <Lock size={ICON_SIZE_SM} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
+            <span>{COMING_SOON}</span>
+          </span>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked="false"
+          aria-disabled="true"
+          aria-labelledby="live-author-switch-label"
+          onClick={event => event.preventDefault()}
+          className="relative inline-flex h-6 w-11 shrink-0 cursor-not-allowed rounded-pill border-2 border-transparent bg-ink-mute transition-colors duration-200 ease-in-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none inline-block h-5 w-5 translate-x-0 transform rounded-pill bg-canvas shadow ring-0 transition duration-200 ease-in-out motion-reduce:transition-none"
+          />
+        </button>
+      </div>
+
+      <p className="mt-5 text-xs text-ink-secondary">Evidence comes from public web pages. Sources that are on our preferred list are shown first.</p>
+    </form>
+  );
+
+  const extractedArticlePreview = pending ? (
+    <details className="mt-4 text-sm text-ink-secondary">
+      <summary className="cursor-pointer rounded-sm hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">Read extracted Article Text ({pending.article.wordCount} words)</summary>
+      <p className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap leading-relaxed">{pending.article.text}</p>
+    </details>
+  ) : null;
+
   return (
-    <div className="min-h-[calc(100vh-64px)] bg-canvas-soft">
-      <div className="mesh px-4 py-12 sm:px-6">
-        <div className="mx-auto max-w-2xl">
-          <header className="text-center">
-            <h1 className="text-4xl font-light tracking-tight text-ink sm:text-5xl">What do the sources say?</h1>
-            <p className="mt-3 text-lg font-light text-ink-secondary">Choose one claim. We will find sources and check what they say about it.</p>
-          </header>
-
-          <details className="mt-8 rounded-xl border border-hairline bg-canvas p-6 shadow-float sm:p-8" open={!selected || choosing}>
-            <summary className="cursor-pointer rounded-sm text-ink hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"><h2 id="article-heading" className="inline text-xl">{selected && !choosing ? 'Article and extracted text' : 'Add an article'}</h2></summary>
-            <form noValidate className="mt-6" onSubmit={event => { event.preventDefault(); void extract(); }}>
-              <ContentKindSelector value="article_link" onChange={() => {}} lockedKinds={LIVE_LOCKED_KINDS} />
-              <label htmlFor="evidence-article" className="mb-2 block text-sm font-medium text-ink">Article URL</label>
-              <input id="evidence-article" type="url" value={url} disabled={busy !== null}
-                placeholder="https://publisher.com/article" aria-describedby="evidence-article-help" className={control}
-                onChange={event => { setUrl(event.target.value); setPending(null); setSaved(null); setSelectedId(''); setChoosing(true); setChecksByClaim({}); setError(null); }} />
-              <p id="evidence-article-help" className="mt-2 text-xs text-ink-mute">{LIVE_ARTICLE_LINK_HELP}</p>
-
-              <div className="mt-6 flex items-center justify-between border-t border-hairline pt-6">
-                <div>
-                  <span id="live-author-switch-label" className="block text-sm font-medium text-ink">I wrote this</span>
-                  <span className="mt-0.5 flex items-center gap-1 text-xs text-ink-mute">
-                    <Lock size={ICON_SIZE_SM} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
-                    <span>{COMING_SOON}</span>
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked="false"
-                  aria-disabled="true"
-                  aria-labelledby="live-author-switch-label"
-                  onClick={event => event.preventDefault()}
-                  className="relative inline-flex h-6 w-11 shrink-0 cursor-not-allowed rounded-pill border-2 border-transparent bg-ink-mute transition-colors duration-200 ease-in-out motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-soft"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none inline-block h-5 w-5 translate-x-0 transform rounded-pill bg-canvas shadow ring-0 transition duration-200 ease-in-out motion-reduce:transition-none"
-                  />
-                </button>
+    <div className={saved || error || busy || pending ? 'min-h-[calc(100vh-64px)] bg-canvas-soft' : 'min-h-[calc(100vh-64px)] bg-canvas'}>
+      <div className={saved ? 'mesh px-4 py-12 sm:px-6' : 'mesh px-4 py-10 sm:px-6 lg:py-16'}>
+        <div className={saved ? 'mx-auto max-w-2xl' : 'mx-auto grid max-w-[1160px] grid-cols-1 items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16'}>
+          <div>
+            <header className={saved ? 'text-center' : undefined}>
+              <h1 className={saved ? 'text-4xl font-light tracking-tight text-ink sm:text-5xl' : 'text-[40px] font-light leading-[1.05] tracking-[-0.03em] text-ink sm:text-[56px]'}>What do the sources say?</h1>
+              <p className={saved ? 'mt-3 text-lg font-light text-ink-secondary' : 'mt-4 text-base font-normal text-ink-secondary sm:text-lg'}>Choose one claim. We will find sources and check what they say about it.</p>
+            </header>
+            <div className={saved ? 'mt-8 rounded-xl border border-hairline bg-canvas p-6 shadow-float sm:p-8' : 'contents'}>
+              {saved ? (
+                <h2 id="article-heading" className="text-xl">
+                  <button
+                    type="button"
+                    aria-expanded={articleOpen}
+                    onClick={() => setArticleOpen(open => !open)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm text-left text-ink hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                  >
+                    <span>{selected && !choosing ? 'Article and extracted text' : 'Add an article'}</span>
+                    <ChevronDown size={18} strokeWidth={ICON_STROKE} aria-hidden="true" className={`shrink-0 transition-transform motion-reduce:transition-none ${articleOpen ? '' : '-rotate-90'}`} />
+                  </button>
+                </h2>
+              ) : null}
+              <div hidden={Boolean(saved && !articleOpen)} className={saved ? 'mt-6' : 'mt-8'}>
+                {articleForm}
+                {extractedArticlePreview}
               </div>
-
-              <button type="submit" disabled={busy !== null} className={`${button} mt-8 w-full`}>Extract article and Claims</button>
-              <p className="mt-4 text-center text-xs text-ink-mute">Evidence comes from public web pages. Sources that are on our preferred list are shown first.</p>
-            </form>
-            {pending && <details className="mt-4 text-sm text-ink-secondary">
-              <summary className="cursor-pointer rounded-sm hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">Read extracted Article Text ({pending.article.wordCount} words)</summary>
-              <p className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap leading-relaxed">{pending.article.text}</p>
-            </details>}
-            {pending && !saved && !busy && <button type="button" className={`${button} mt-4`} onClick={() => void extract(pending)}>Retry Claims</button>}
-          </details>
+            </div>
+            {!saved && pending && !busy && <button type="button" className={`${button} mt-4`} onClick={() => void extract(pending)}>Retry Claims</button>}
+          </div>
+          {!saved && !error && <ExampleResult />}
         </div>
       </div>
 
@@ -205,7 +234,7 @@ export function EvidenceCheck() {
           {choosing ? <section className={`${panel} min-w-0`} aria-labelledby="claims-heading">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="claims-heading" className="text-xl text-ink">Choose one claim</h2>
-              {selected && <button type="button" className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-deep focus-visible:outline-2 focus-visible:outline-primary" onClick={() => setChoosing(false)}>Back to sources</button>}
+              {selected && <button type="button" className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-deep focus-visible:outline-2 focus-visible:outline-primary" onClick={() => { setChoosing(false); setArticleOpen(false); }}>Back to sources</button>}
             </div>
             <p role="status" className="mt-2 text-sm text-ink-secondary">{saved.claims.length} {saved.claims.length === 1 ? 'Claim' : 'Claims'} saved.</p>
             {(saved.removedClaimsCount > 0 || saved.skippedCount > 0) && (
@@ -227,6 +256,7 @@ export function EvidenceCheck() {
                   onChange={() => {
                     setSelectedId(claim.id);
                     setChoosing(false);
+                    setArticleOpen(false);
                     setError(null);
                     if (!checksByClaim[claim.id]) {
                       void checkClaim(claim);

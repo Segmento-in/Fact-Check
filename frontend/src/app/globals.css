@@ -57,9 +57,9 @@ h1, h2, .display-text {
 }
 
 .mesh {
-  background-color: var(--color-canvas-soft);
+  background-color: var(--color-canvas);
   background-image:
-    radial-gradient(at 15% 15%, color-mix(in srgb, var(--color-primary-subdued) 45%, transparent) 0px, transparent 55%),
-    radial-gradient(at 85% 20%, color-mix(in srgb, var(--color-magenta) 25%, transparent) 0px, transparent 50%),
-    radial-gradient(at 50% 85%, color-mix(in srgb, var(--color-canvas-cream) 90%, transparent) 0px, transparent 65%);
+    radial-gradient(60% 45% at 8% 0%, color-mix(in srgb, var(--color-primary-subdued) 45%, transparent) 0px, transparent 100%),
+    radial-gradient(45% 40% at 55% 0%, color-mix(in srgb, var(--color-magenta) 25%, transparent) 0px, transparent 100%),
+    radial-gradient(45% 35% at 90% 0%, color-mix(in srgb, var(--color-canvas-cream) 90%, transparent) 0px, transparent 100%);
 }

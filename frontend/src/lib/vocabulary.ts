@@ -75,6 +75,12 @@ export const VERDICT_STYLE: Record<
   },
 };
 
+export const TALLY_BAR_CLASS: Record<'supports' | 'supports_only_part' | 'opposes', string> = {
+  supports: 'bg-verified',
+  supports_only_part: 'bg-lemon',
+  opposes: 'bg-ruby',
+};
+
 export const CONFIDENCE_LABEL: Record<Confidence, string> = {
   very_sure: 'Very sure',
   fairly_sure: 'Fairly sure',

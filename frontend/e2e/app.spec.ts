@@ -88,7 +88,6 @@ test.describe('App E2E', () => {
     await page.keyboard.press('Tab'); // Skip to content
     await page.keyboard.press('Tab'); // Check
     await page.keyboard.press('Tab'); // Live Feed
-    await page.keyboard.press('Tab'); // Add an article <summary>
     await page.keyboard.press('Tab'); // ContentKindSelector checked radio (article_link)
 
     const radioFocused = page.locator(':focus');
@@ -100,15 +99,18 @@ test.describe('App E2E', () => {
     await expect(inputFocused).toHaveAttribute('id', 'evidence-article');
     await page.keyboard.type('https://example.org/riverford-story');
 
+    await page.keyboard.press('Tab'); // Submit button (beside Article URL)
+    const buttonFocused = page.locator(':focus');
+    await expect(buttonFocused).toHaveText('Extract article and Claims');
+
     await page.keyboard.press('Tab'); // Locked I wrote this switch
     const switchFocused = page.locator(':focus');
     await expect(switchFocused).toHaveAttribute('role', 'switch');
     await page.keyboard.press('Space');
     await expect(switchFocused).toHaveAttribute('aria-checked', 'false');
 
-    await page.keyboard.press('Tab'); // Submit button
-    const buttonFocused = page.locator(':focus');
-    await expect(buttonFocused).toHaveText('Extract article and Claims');
+    await page.keyboard.press('Shift+Tab'); // Back to Submit button
+    await expect(page.locator(':focus')).toHaveText('Extract article and Claims');
     await page.keyboard.press('Enter');
 
     await expect(page.getByRole('heading', { name: 'Choose one claim' })).toBeVisible();
