@@ -136,10 +136,10 @@ test.describe('App E2E', () => {
     await claim1.focus();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByRole('heading', { name: 'Selected claim' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Selected claim' })).toHaveCount(0);
 
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Selected claim' })).toBeFocused();
+    await expect(page.getByRole('region', { name: 'Selected claim' }).getByRole('heading', { level: 2, name: 'Riverford bridge opened in 2024.' })).toBeFocused();
     await expect(page.getByText('Verified with evidence')).toBeVisible();
   });
 
@@ -165,7 +165,7 @@ test.describe('App E2E', () => {
     expect(bClaim1!.y).toBeLessThan(bArticle!.y);
 
     await claim1.click();
-    await expect(page.getByRole('heading', { name: 'Selected claim' })).toBeFocused();
+    await expect(page.getByRole('region', { name: 'Selected claim' }).getByRole('heading', { level: 2, name: 'Riverford bridge opened in 2024.' })).toBeFocused();
     await expect(page.getByRole('list', { name: 'Claims list' })).toBeHidden();
 
     const allBtn = page.getByRole('button', { name: 'All 2 claims' });

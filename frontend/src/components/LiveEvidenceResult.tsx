@@ -19,7 +19,7 @@ export const STANCE_SENTENCE: Record<Stance, string> = {
 const primaryButton =
   'inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-deep active:bg-primary-press transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed';
 const secondaryButton =
-  'inline-flex min-h-11 items-center gap-2 rounded-md border border-primary px-5 py-2.5 text-sm font-medium text-primary hover:bg-canvas-soft transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed';
+  'inline-flex min-h-11 items-center gap-2 rounded-md border border-primary-subdued px-5 py-2.5 text-sm font-semibold text-primary hover:bg-canvas-soft transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed';
 
 function formatTallyText(agrees: number, part: number, disagrees: number): string {
   const total = agrees + part + disagrees;
@@ -179,44 +179,38 @@ export function LiveEvidenceResult({
             )}
           </div>
         ))}
+      </div>
 
+      <div className="space-y-1 text-sm text-ink-secondary">
         {data.counts.saysNothing > 0 && (
-          <p className="text-sm text-ink-secondary">
+          <p>
             {data.counts.saysNothing === 1
               ? '1 passage says nothing about this claim.'
               : `${data.counts.saysNothing} passages say nothing about this claim.`}
           </p>
         )}
+        {data.searchNotes.originExcluded > 0 && (
+          <p>The original article was excluded from these results.</p>
+        )}
+        {data.passagesRemoved > 0 && (
+          <p>
+            {data.passagesRemoved === 1
+              ? '1 passage removed because the quote did not match the text.'
+              : `${data.passagesRemoved} passages removed because the quote did not match the text.`}
+          </p>
+        )}
+        {data.searchNotes.socialSkipped > 0 && (
+          <p>
+            {data.searchNotes.socialSkipped === 1
+              ? '1 social-media post skipped.'
+              : `${data.searchNotes.socialSkipped} social-media posts skipped.`}
+          </p>
+        )}
+        <p>
+          We searched the web with {data.searchNotes.queriesRun} short searches and read{' '}
+          {data.searchNotes.passagesJudged} passages.
+        </p>
       </div>
-
-      {(data.searchNotes.originExcluded > 0 ||
-        data.passagesRemoved > 0 ||
-        data.searchNotes.socialSkipped > 0) && (
-        <div className="space-y-1 text-sm text-ink-secondary">
-          {data.searchNotes.originExcluded > 0 && (
-            <p>The original article was excluded from these results.</p>
-          )}
-          {data.passagesRemoved > 0 && (
-            <p>
-              {data.passagesRemoved === 1
-                ? '1 passage removed because the quote did not match the text.'
-                : `${data.passagesRemoved} passages removed because the quote did not match the text.`}
-            </p>
-          )}
-          {data.searchNotes.socialSkipped > 0 && (
-            <p>
-              {data.searchNotes.socialSkipped === 1
-                ? '1 social-media post skipped.'
-                : `${data.searchNotes.socialSkipped} social-media posts skipped.`}
-            </p>
-          )}
-        </div>
-      )}
-
-      <p className="text-sm text-ink-secondary">
-        We searched the web with {data.searchNotes.queriesRun} short searches and read{' '}
-        {data.searchNotes.passagesJudged} passages.
-      </p>
 
       <div className="flex flex-wrap gap-3">
         <button type="button" disabled={busy} className={primaryButton} onClick={onCheckAgain}>

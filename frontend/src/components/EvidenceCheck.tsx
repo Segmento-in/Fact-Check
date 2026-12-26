@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, CircleAlert, Link2, Lock } from 'lucide-react';
 import { getDataSource } from '@/lib/data-source';
 import { validateCheckInput } from '@/lib/check-input';
-import { COMING_SOON, ICON_SIZE_SM, ICON_STROKE, LIVE_ARTICLE_LINK_HELP, LIVE_LOCKED_KINDS } from '@/lib/vocabulary';
+import { COMING_SOON, ICON_SIZE_SM, ICON_STROKE, LIVE_ARTICLE_LINK_HELP, LIVE_LOCKED_KINDS, VERDICT_ICON } from '@/lib/vocabulary';
 import {
   ARTICLE_CAP_CHARS,
   ARTICLE_CAP_MESSAGE,
@@ -78,9 +78,8 @@ function articleHost(rawUrl: string | undefined): string {
 }
 
 const button = 'min-h-11 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-deep active:bg-primary-press transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed';
-const secondaryButton = 'min-h-11 rounded-md border border-primary px-5 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none';
+const secondaryButton = 'min-h-11 rounded-md border border-primary-subdued px-5 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none';
 const control = 'min-h-11 w-full rounded-md border border-hairline-input bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-mute focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60';
-const panel = 'rounded-xl border border-hairline bg-canvas p-5 sm:p-6 shadow-card';
 
 export function EvidenceCheck() {
   const [workflow] = useState(() => getDataSource().evidence);
@@ -314,6 +313,8 @@ export function EvidenceCheck() {
                 <ul className="space-y-1.5" aria-label="Claims list">
                   {saved.claims.map((claim, index) => {
                     const isSelected = claim.id === selectedId;
+                    const claimCheck = checksByClaim[claim.id];
+                    const VerdictIcon = claimCheck?.status === 'done' ? VERDICT_ICON[claimCheck.data.verdict] : null;
                     return (
                       <li key={claim.id}>
                         <button
@@ -335,7 +336,18 @@ export function EvidenceCheck() {
                           }`}
                         >
                           <span aria-hidden="true" className="text-ink-secondary tabular-nums">{index + 1}</span>
-                          <span className="min-w-0 whitespace-pre-wrap break-words">{claim.claimText}</span>
+                          <span className="min-w-0">
+                            <span className="block whitespace-pre-wrap break-words">{claim.claimText}</span>
+                            {VerdictIcon && (
+                              <>
+                                {' '}
+                                <span className="mt-1 flex items-center gap-1.5 text-xs font-normal text-ink-secondary">
+                                  <VerdictIcon size={ICON_SIZE_SM} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
+                                  <span>Checked</span>
+                                </span>
+                              </>
+                            )}
+                          </span>
                         </button>
                       </li>
                     );
@@ -362,7 +374,7 @@ export function EvidenceCheck() {
                     ref={claimsHeading}
                     tabIndex={-1}
                     id="claims-heading"
-                    className="rounded-sm text-[28px] font-light tracking-tight text-ink sm:text-[32px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                    className="rounded-sm text-[26px] font-medium leading-[1.3] tracking-[-0.015em] text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
                   >
                     Choose one claim
                   </h2>
@@ -393,18 +405,23 @@ export function EvidenceCheck() {
                   type="button"
                   disabled={busy !== null}
                   onClick={() => setChoosing(true)}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-md border border-hairline-input bg-canvas px-3.5 py-2 text-sm font-medium text-primary hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 lg:hidden"
+                  className="flex w-full min-h-11 items-center justify-center gap-2 rounded-md border border-primary-subdued bg-canvas px-3.5 py-2 text-sm font-semibold text-primary hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 lg:hidden"
                 >
                   <ArrowLeft size={16} strokeWidth={ICON_STROKE} aria-hidden="true" />
                   <span>All {saved.claims.length} {saved.claims.length === 1 ? 'claim' : 'claims'}</span>
                 </button>
 
-                <section className={`${panel} min-w-0`} aria-labelledby="selected-heading">
-                  <h2 ref={selectedHeading} tabIndex={-1} id="selected-heading" className="rounded-sm text-sm font-medium text-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">Selected claim</h2>
-                  <p className="mt-4 max-w-3xl whitespace-pre-wrap break-words text-xl font-medium leading-relaxed text-ink sm:text-2xl">{selected.claimText}</p>
-                  <details className="mt-5 border-t border-hairline pt-4 text-sm text-ink-secondary">
-                    <summary className="cursor-pointer rounded-sm font-medium hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">Read the claim in context</summary>
-                    <div className="mt-4 space-y-4">
+                <section className="min-w-0" aria-label="Selected claim">
+                  <h2
+                    ref={selectedHeading}
+                    tabIndex={-1}
+                    className="max-w-3xl rounded-sm whitespace-pre-wrap break-words text-[26px] font-medium leading-[1.3] tracking-[-0.015em] text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                  >
+                    {selected.claimText}
+                  </h2>
+                  <details className="mt-2.5 text-xs text-ink-secondary">
+                    <summary className="cursor-pointer rounded-sm hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">Read the claim in context</summary>
+                    <div className="mt-4 space-y-4 text-sm">
                       {selected.previousSentence && <div><h3 className="font-medium text-ink">Preceding context</h3><p className="mt-1 whitespace-pre-wrap leading-relaxed">{selected.previousSentence}</p></div>}
                       <div><h3 className="font-medium text-ink">Source sentence</h3><p className="mt-1 whitespace-pre-wrap leading-relaxed">{selected.originalSentence}</p></div>
                     </div>
@@ -412,16 +429,16 @@ export function EvidenceCheck() {
                 </section>
 
                 <section className="min-w-0 py-2" aria-labelledby="evidence-heading">
-                  <h2 id="evidence-heading" className="text-2xl text-ink">Evidence for this claim</h2>
+                  <h2 id="evidence-heading" className="sr-only">Evidence for this claim</h2>
                   {currentCheck?.status === 'running' && (
                     <div className="mt-6 space-y-5">
                       <p role="status" className="text-sm font-medium text-primary">
                         Finding evidence for this claim...
                       </p>
-                      <div data-loading-skeleton="" aria-hidden="true" className="animate-pulse motion-reduce:animate-none">
-                        <div className="h-[35px] w-full max-w-[309px] rounded-md bg-hairline" />
+                      <div data-loading-skeleton="" aria-hidden="true">
+                        <div className="h-[35px] w-full max-w-[309px] rounded-md bg-hairline animate-pulse motion-reduce:animate-none" />
                         <div className="mt-6 border-t-2 border-ink pt-5">
-                          <div className="space-y-3">
+                          <div className="space-y-3 animate-pulse motion-reduce:animate-none">
                             {[0, 1, 2].flatMap(group =>
                               ['w-1/4', 'w-full', 'w-[70%]'].map((width, index) => (
                                 <div key={`${group}-${index}`} className={`h-[14px] ${width} rounded-sm bg-hairline`} />

@@ -136,10 +136,10 @@ for (const width of [1280, 360]) {
     await firstClaim.focus();
     await firstClaim.press('ArrowDown');
     await firstClaim.press('ArrowRight');
-    await expect(page.getByRole('heading', { name: 'Selected claim' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Selected claim' })).toHaveCount(0);
     await firstClaim.press('Enter');
 
-    await expect(page.getByRole('heading', { name: 'Selected claim' })).toBeFocused();
+    await expect(page.getByRole('region', { name: 'Selected claim' }).getByRole('heading', { level: 2, name: claimText })).toBeFocused();
     await expect(page.getByText('Verified with evidence')).toBeVisible();
     await expect(page.getByText('Fairly sure')).toBeVisible();
     await expect(page.getByText(quote, { exact: true })).toBeVisible();

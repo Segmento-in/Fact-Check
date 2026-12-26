@@ -309,7 +309,7 @@ for (const width of [1280, 360]) {
     // Returning to Claim 1 makes no new call (cached)
     const callsBeforeCachedSwitch = calls.length;
     await page.getByRole('button', { name: 'Change claim' }).click();
-    await page.getByRole('button', { name: claimTexts[0], exact: true }).click();
+    await page.getByRole('button', { name: `${claimTexts[0]} Checked`, exact: true }).click();
     await expect(page.getByText('Verified with evidence')).toBeVisible();
     expect(calls).toHaveLength(callsBeforeCachedSwitch);
 

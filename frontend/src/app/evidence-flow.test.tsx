@@ -162,7 +162,9 @@ it('shows expandable original sentence and preceding context', async () => {
 it('keeps unsaved extraction from becoming searchable', async () => {
   claimsReply = () => ({ ...saved, content_id: null });
   startArticle();
-  expect(await screen.findByRole('alert')).toHaveTextContent('Claims were not saved');
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('Claims were not saved. Please try again in a moment.');
+  expect(alert.textContent).not.toMatch(/backend/i);
   expect(screen.queryByRole('button', { name: claim.claim_text })).not.toBeInTheDocument();
   expect(requests).toHaveLength(2);
 });
@@ -792,7 +794,7 @@ describe('T5 live evidence check', () => {
 
     // Change claim -> no call, select Claim A again -> cached, no call!
     fireEvent.click(screen.getByRole('button', { name: 'Change claim' }));
-    fireEvent.click(screen.getByRole('button', { name: claim.claim_text }));
+    fireEvent.click(screen.getByRole('button', { name: `${claim.claim_text} Checked` }));
     expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
     expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(2);
 
@@ -1435,7 +1437,8 @@ describe('T5 live evidence check', () => {
     await extractAndChoose();
     let alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('We could not finish this check');
-    expect(alert).toHaveTextContent('Could not reach the backend. Check that it is running, then try again.');
+    expect(alert).toHaveTextContent('We could not connect. Please try again in a moment.');
+    expect(alert.textContent).not.toMatch(/backend/i);
     expect(document.querySelector('[data-verdict]')).toBeNull();
 
     // Client timeout (70,000 ms)
@@ -1475,7 +1478,7 @@ describe('T5 live evidence check', () => {
     expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Change claim' }));
-    fireEvent.click(screen.getByRole('button', { name: claim.claim_text }));
+    fireEvent.click(screen.getByRole('button', { name: `${claim.claim_text} Checked` }));
     expect(screen.getByText('Verified with evidence')).toBeInTheDocument();
     expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(1);
   });
@@ -1695,7 +1698,7 @@ describe('T3 claim workspace', () => {
 
     fireEvent.click(btn1);
     expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: claim.claim_text })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: `${claim.claim_text} Checked` })).toHaveAttribute('aria-current', 'true');
     expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(1);
   });
 
@@ -1723,7 +1726,8 @@ describe('T3 claim workspace', () => {
     const btn1 = await screen.findByRole('button', { name: claim.claim_text });
     fireEvent.click(btn1);
 
-    const selectedHeading = await screen.findByRole('heading', { level: 2, name: 'Selected claim' });
+    const selectedRegion = screen.getByRole('region', { name: 'Selected claim' });
+    const selectedHeading = await within(selectedRegion).findByRole('heading', { level: 2, name: claim.claim_text });
     expect(selectedHeading).toHaveFocus();
 
     const backBtn = screen.getByRole('button', { name: 'All 2 claims' });
@@ -1874,5 +1878,62 @@ describe('T3 claim workspace', () => {
       resolveCheck3(new Response(JSON.stringify(freshProof3), { status: 200, headers: { 'Content-Type': 'application/json' } }));
     });
     expect(await screen.findByText('Fresh check answer three.')).toBeInTheDocument();
+  });
+
+  it('shows verdict icon and neutral Checked mark in the claim list only for finished checks', async () => {
+    const claimB = { ...claim, id: 'c'.repeat(32), claim_text: 'The bridge opened in May.' };
+    const baseFetch = vi.mocked(fetch).getMockImplementation()!;
+    let resolveCheck1!: (res: Response) => void;
+    let resolveCheck2!: (res: Response) => void;
+    let checkCall = 0;
+
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      const target = String(input);
+      if (target.endsWith('/api/evidence/check')) {
+        checkCall += 1;
+        requests.push({ url: target, init: init! });
+        if (checkCall === 1) {
+          return new Promise<Response>(resolve => { resolveCheck1 = resolve; });
+        }
+        return new Promise<Response>(resolve => { resolveCheck2 = resolve; });
+      }
+      return baseFetch(input, init);
+    });
+    claimsReply = () => ({ ...saved, claims: [claim, claimB] });
+    startArticle();
+
+    const list = await screen.findByRole('list', { name: 'Claims list' });
+    const btn1 = within(list).getByRole('button', { name: claim.claim_text });
+    const btn2 = within(list).getByRole('button', { name: claimB.claim_text });
+
+    // Running: no Checked mark yet
+    fireEvent.click(btn1);
+    expect(within(list).queryByText('Checked')).not.toBeInTheDocument();
+
+    // Finished: Claim 1 shows verdict icon + neutral Checked without data-verdict
+    await act(async () => {
+      resolveCheck1(new Response(JSON.stringify(found), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    });
+    expect(await within(btn1).findByText('Checked')).toBeInTheDocument();
+    const checkedMark = within(btn1).getByText('Checked').parentElement;
+    expect(checkedMark).not.toBeNull();
+    expect(checkedMark).toHaveClass('text-ink-secondary');
+    expect(checkedMark!.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(list.querySelector('[data-verdict]')).toBeNull();
+
+    // Failed: Claim 2 does not show Checked; Claim 1 keeps Checked
+    fireEvent.click(btn2);
+    expect(within(btn2).queryByText('Checked')).not.toBeInTheDocument();
+    await act(async () => {
+      resolveCheck2(
+        new Response(
+          JSON.stringify({ status: 'could_not_finish', reason: 'busy', message: 'Busy.' }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not finish this check');
+    expect(within(btn2).queryByText('Checked')).not.toBeInTheDocument();
+    expect(within(btn1).getByText('Checked')).toBeInTheDocument();
   });
 });
