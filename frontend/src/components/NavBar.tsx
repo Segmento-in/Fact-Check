@@ -18,7 +18,7 @@ export function NavBar() {
       >
         Skip to content
       </a>
-      <div className="max-w-[1200px] h-full mx-auto px-4 sm:px-6 flex items-center justify-between whitespace-nowrap">
+      <div className="w-full h-full px-4 sm:px-8 flex items-center justify-between whitespace-nowrap">
         <span className="text-base sm:text-lg font-semibold text-[var(--color-ink)] tracking-tight select-none">
           Fact Checker
         </span>

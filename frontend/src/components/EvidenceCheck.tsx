@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ChevronDown, CircleAlert, Lock } from 'lucide-react';
+import { ArrowLeft, CircleAlert, Link2, Lock } from 'lucide-react';
 import { getDataSource } from '@/lib/data-source';
 import { validateCheckInput } from '@/lib/check-input';
 import { COMING_SOON, ICON_SIZE_SM, ICON_STROKE, LIVE_ARTICLE_LINK_HELP, LIVE_LOCKED_KINDS } from '@/lib/vocabulary';
@@ -68,6 +68,15 @@ function UrlPrefill({ onUrl }: { onUrl: (value: string) => void }) {
   return null;
 }
 
+function articleHost(rawUrl: string | undefined): string {
+  if (!rawUrl) return '';
+  try {
+    return new URL(rawUrl).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
 const button = 'min-h-11 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-deep active:bg-primary-press transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed';
 const control = 'min-h-11 w-full rounded-md border border-hairline-input bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-mute focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60';
 const panel = 'rounded-xl border border-hairline bg-canvas p-5 sm:p-6 shadow-card';
@@ -86,13 +95,13 @@ export function EvidenceCheck() {
   const [saved, setSaved] = useState<SavedExtraction | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [choosing, setChoosing] = useState(true);
-  const [articleOpen, setArticleOpen] = useState(true);
+  const claimsHeading = useRef<HTMLHeadingElement>(null);
   const selectedHeading = useRef<HTMLHeadingElement>(null);
-  const selectedRadio = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<'article' | 'claims' | 'evidence' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checksByClaim, setChecksByClaim] = useState<Record<string, ClaimCheckState>>({});
   const checking = useRef(false);
+  const checkRunId = useRef(0);
   const mounted = useRef(true);
   const selected = saved?.claims.find(claim => claim.id === selectedId);
   const currentCheck = selectedId ? checksByClaim[selectedId] ?? null : null;
@@ -103,14 +112,28 @@ export function EvidenceCheck() {
   }, []);
 
   useEffect(() => {
-    if (selectedId) (choosing ? selectedRadio.current : selectedHeading.current)?.focus();
+    if (selectedId) (choosing ? claimsHeading.current : selectedHeading.current)?.focus();
   }, [selectedId, choosing]);
+
+  function resetToFirstScreen() {
+    checkRunId.current += 1;
+    checking.current = false;
+    userTyped.current = true;
+    setUrl('');
+    setPending(null);
+    setSaved(null);
+    setSelectedId('');
+    setChoosing(true);
+    setChecksByClaim({});
+    setError(null);
+    setBusy(null);
+  }
 
   async function extract(retry?: { article: ArticleText; key: string; pastedUrl: string }) {
     if (!workflow || busy) return;
     const validation = validateCheckInput(url, 'article_link');
     if (!retry && !validation.ok) { setError(validation.message); return; }
-    setError(null); setChecksByClaim({}); setSaved(null); setSelectedId(''); setChoosing(true); setArticleOpen(true);
+    setError(null); setChecksByClaim({}); setSaved(null); setSelectedId(''); setChoosing(true);
     try {
       let attempt = retry;
       if (!attempt) {
@@ -135,6 +158,7 @@ export function EvidenceCheck() {
 
   async function checkClaim(claim: SavedClaim) {
     if (!workflow || !saved || !pending || !mounted.current || checking.current) return;
+    const runId = checkRunId.current;
     checking.current = true;
     setBusy('evidence'); setError(null);
     setChecksByClaim(current => ({ ...current, [claim.id]: { status: 'running' } }));
@@ -144,7 +168,7 @@ export function EvidenceCheck() {
         claimId: claim.id,
         originUrl: pending.pastedUrl,
       });
-      if (!mounted.current) return;
+      if (!mounted.current || runId !== checkRunId.current) return;
       if (checked.status === 'ok') {
         setChecksByClaim(current => ({ ...current, [claim.id]: { status: 'done', data: checked } }));
       } else {
@@ -157,7 +181,7 @@ export function EvidenceCheck() {
         }));
       }
     } catch (err) {
-      if (mounted.current) {
+      if (mounted.current && runId === checkRunId.current) {
         setChecksByClaim(current => ({
           ...current,
           [claim.id]: {
@@ -167,210 +191,277 @@ export function EvidenceCheck() {
         }));
       }
     }
-    finally { checking.current = false; if (mounted.current) { setBusy(null); } }
+    finally {
+      if (runId === checkRunId.current) {
+        checking.current = false;
+        if (mounted.current) { setBusy(null); }
+      }
+    }
   }
 
   if (!workflow) return <p role="alert">Source finding is unavailable.</p>;
 
-  const articleForm = (
-    <form noValidate onSubmit={event => { event.preventDefault(); void extract(); }}>
-      <ContentKindSelector value="article_link" onChange={() => {}} lockedKinds={LIVE_LOCKED_KINDS} />
-      <label htmlFor="evidence-article" className="mb-2 block text-sm font-semibold text-ink">Article URL</label>
-      <div className="flex flex-col gap-2.5 sm:flex-row">
-        <input id="evidence-article" type="url" value={url} disabled={busy !== null}
-          placeholder="https://publisher.com/article" aria-describedby="evidence-article-help" className={`${control} sm:flex-1`}
-          onChange={event => { userTyped.current = true; setUrl(event.target.value); setPending(null); setSaved(null); setSelectedId(''); setChoosing(true); setArticleOpen(true); setChecksByClaim({}); setError(null); }} />
-        <button type="submit" disabled={busy !== null} className={`${button} shrink-0 whitespace-nowrap`}>Extract article and Claims</button>
-      </div>
-      {!saved && (busy === 'article' || busy === 'claims') && (
-        <p role="status" className="mt-2.5 text-sm font-medium text-primary">
-          {busy === 'article' ? 'Reading article...' : 'Extracting and saving Claims...'}
-        </p>
-      )}
-      {!saved && (error || (pending && !busy)) && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-3">
-          {error && (
-            <p role="alert" className="flex items-center gap-1.5 text-sm font-medium text-ink">
-              <CircleAlert size={ICON_SIZE_SM} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
-              <span>{error}</span>
-            </p>
-          )}
-          {pending && !busy && (
-            <button type="button" className={button} onClick={() => void extract(pending)}>
-              Retry Claims
-            </button>
-          )}
-        </div>
-      )}
-      <p id="evidence-article-help" className="mt-2.5 text-xs text-ink-secondary">{LIVE_ARTICLE_LINK_HELP}</p>
-
-      <div className="mt-5 flex items-center justify-between gap-4 border-t border-hairline pt-4">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span id="live-author-switch-label" className="text-sm font-medium text-ink">I wrote this</span>
-          <span className="inline-flex items-center gap-1 text-xs text-ink-secondary">
-            <Lock size={ICON_SIZE_SM} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
-            <span>{COMING_SOON}</span>
-          </span>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked="false"
-          aria-disabled="true"
-          aria-labelledby="live-author-switch-label"
-          onClick={event => event.preventDefault()}
-          className="relative inline-flex h-6 w-11 shrink-0 cursor-not-allowed rounded-pill border-2 border-transparent bg-ink-mute transition-colors duration-200 ease-in-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          <span
-            aria-hidden="true"
-            className="pointer-events-none inline-block h-5 w-5 translate-x-0 transform rounded-pill bg-canvas shadow ring-0 transition duration-200 ease-in-out motion-reduce:transition-none"
-          />
-        </button>
-      </div>
-
-      <p className="mt-5 text-xs text-ink-secondary">Evidence comes from public web pages. Sources that are on our preferred list are shown first.</p>
-    </form>
-  );
-
-  const extractedArticlePreview = pending ? (
-    <details className="mt-4 text-sm text-ink-secondary">
-      <summary className="cursor-pointer rounded-sm hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">Read extracted Article Text ({pending.article.wordCount} words)</summary>
-      <p className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap leading-relaxed">{pending.article.text}</p>
-    </details>
-  ) : null;
+  const host = articleHost(pending?.article.finalUrl || pending?.pastedUrl);
 
   return (
-    <div className={saved ? 'min-h-[calc(100vh-64px)] bg-canvas-soft' : 'min-h-[calc(100vh-64px)] bg-canvas'}>
+    <div className="min-h-[calc(100vh-64px)] bg-canvas">
       <Suspense fallback={null}>
         <UrlPrefill onUrl={handlePrefillUrl} />
       </Suspense>
-      <div className={saved ? 'mesh px-4 py-12 sm:px-6' : 'mesh px-4 py-10 sm:px-6 lg:py-16'}>
-        <div className={saved ? 'mx-auto max-w-2xl' : 'mx-auto grid max-w-[1160px] grid-cols-1 items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16'}>
-          <div>
-            <header className={saved ? 'text-center' : undefined}>
-              <h1 className={saved ? 'text-4xl font-light tracking-tight text-ink sm:text-5xl' : 'text-[40px] font-light leading-[1.05] tracking-[-0.03em] text-ink sm:text-[56px]'}>What do the sources say?</h1>
-              <p className={saved ? 'mt-3 text-lg font-light text-ink-secondary' : 'mt-4 text-base font-normal text-ink-secondary sm:text-lg'}>Choose one claim. We will find sources and check what they say about it.</p>
-            </header>
-            <div className={saved ? 'mt-8 rounded-xl border border-hairline bg-canvas p-6 shadow-float sm:p-8' : 'contents'}>
-              {saved ? (
-                <h2 id="article-heading" className="text-xl">
-                  <button
-                    type="button"
-                    aria-expanded={articleOpen}
-                    onClick={() => setArticleOpen(open => !open)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm text-left text-ink hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
-                  >
-                    <span>{selected && !choosing ? 'Article and extracted text' : 'Add an article'}</span>
-                    <ChevronDown size={18} strokeWidth={ICON_STROKE} aria-hidden="true" className={`shrink-0 transition-transform motion-reduce:transition-none ${articleOpen ? '' : '-rotate-90'}`} />
-                  </button>
-                </h2>
-              ) : null}
-              <div hidden={Boolean(saved && !articleOpen)} className={saved ? 'mt-6' : 'mt-8'}>
-                {articleForm}
-                {extractedArticlePreview}
+      {!saved && (
+        <div className="mesh px-4 py-10 sm:px-6 lg:py-16">
+          <div className="mx-auto grid max-w-[1160px] grid-cols-1 items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+            <div>
+              <header>
+                <h1 className="text-[40px] font-light leading-[1.05] tracking-[-0.03em] text-ink sm:text-[56px]">What do the sources say?</h1>
+                <p className="mt-4 text-base font-normal text-ink-secondary sm:text-lg">Choose one claim. We will find sources and check what they say about it.</p>
+              </header>
+              <div className="mt-8">
+                <form noValidate onSubmit={event => { event.preventDefault(); void extract(); }}>
+                  <ContentKindSelector value="article_link" onChange={() => {}} lockedKinds={LIVE_LOCKED_KINDS} />
+                  <label htmlFor="evidence-article" className="mb-2 block text-sm font-semibold text-ink">Article URL</label>
+                  <div className="flex flex-col gap-2.5 sm:flex-row">
+                    <input id="evidence-article" type="url" value={url} disabled={busy !== null}
+                      placeholder="https://publisher.com/article" aria-describedby="evidence-article-help" className={`${control} sm:flex-1`}
+                      onChange={event => { userTyped.current = true; setUrl(event.target.value); setPending(null); setSaved(null); setSelectedId(''); setChoosing(true); setChecksByClaim({}); setError(null); }} />
+                    <button type="submit" disabled={busy !== null} className={`${button} shrink-0 whitespace-nowrap`}>Extract article and Claims</button>
+                  </div>
+                  {(busy === 'article' || busy === 'claims') && (
+                    <p role="status" className="mt-2.5 text-sm font-medium text-primary">
+                      {busy === 'article' ? 'Reading article...' : 'Extracting and saving Claims...'}
+                    </p>
+                  )}
+                  {(error || (pending && !busy)) && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                      {error && (
+                        <p role="alert" className="flex items-center gap-1.5 text-sm font-medium text-ink">
+                          <CircleAlert size={ICON_SIZE_SM} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
+                          <span>{error}</span>
+                        </p>
+                      )}
+                      {pending && !busy && (
+                        <button type="button" className={button} onClick={() => void extract(pending)}>
+                          Retry Claims
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  <p id="evidence-article-help" className="mt-2.5 text-xs text-ink-secondary">{LIVE_ARTICLE_LINK_HELP}</p>
+
+                  <div className="mt-5 flex items-center justify-between gap-4 border-t border-hairline pt-4">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span id="live-author-switch-label" className="text-sm font-medium text-ink">I wrote this</span>
+                      <span className="inline-flex items-center gap-1 text-xs text-ink-secondary">
+                        <Lock size={ICON_SIZE_SM} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
+                        <span>{COMING_SOON}</span>
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked="false"
+                      aria-disabled="true"
+                      aria-labelledby="live-author-switch-label"
+                      onClick={event => event.preventDefault()}
+                      className="relative inline-flex h-6 w-11 shrink-0 cursor-not-allowed rounded-pill border-2 border-transparent bg-ink-mute transition-colors duration-200 ease-in-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none inline-block h-5 w-5 translate-x-0 transform rounded-pill bg-canvas shadow ring-0 transition duration-200 ease-in-out motion-reduce:transition-none"
+                      />
+                    </button>
+                  </div>
+
+                  <p className="mt-5 text-xs text-ink-secondary">Evidence comes from public web pages. Sources that are on our preferred list are shown first.</p>
+                </form>
+                {pending && (
+                  <details className="mt-4 text-sm text-ink-secondary">
+                    <summary className="cursor-pointer rounded-sm hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">Read extracted Article Text ({pending.article.wordCount} words)</summary>
+                    <p className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap leading-relaxed">{pending.article.text}</p>
+                  </details>
+                )}
               </div>
+            </div>
+            {!error && <ExampleResult />}
+          </div>
+        </div>
+      )}
+      {saved && (
+        <div className="min-h-[calc(100vh-64px)] flex flex-col lg:grid lg:grid-cols-[400px_1fr]">
+          <div className={`order-2 lg:order-none lg:col-start-1 lg:row-start-1 bg-canvas-soft border-y lg:border-y-0 lg:border-r border-hairline px-4 py-6 sm:px-6 lg:py-8 ${selected && !choosing ? 'hidden lg:block' : ''}`}>
+            <div className="space-y-4">
+              <div>
+                {pending && (
+                  <p className="text-sm font-semibold text-ink">
+                    {host ? `${host} · ` : ''}{pending.article.wordCount} words
+                  </p>
+                )}
+                <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-ink-secondary">
+                  <span role={!selected ? 'status' : undefined}>{saved.claims.length} {saved.claims.length === 1 ? 'Claim' : 'Claims'} saved.</span>
+                  {saved.removedClaimsCount > 0 && (
+                    <span>{saved.removedClaimsCount} {saved.removedClaimsCount === 1 ? 'Claim' : 'Claims'} removed</span>
+                  )}
+                  {saved.skippedCount > 0 && (
+                    <span>{saved.skippedCount} {saved.skippedCount === 1 ? 'statement' : 'statements'} skipped</span>
+                  )}
+                </div>
+              </div>
+
+              {saved.claims.length === 0 ? (
+                <p className="text-sm text-ink">No checkable Claims were found. Try another article.</p>
+              ) : (
+                <ul className="space-y-1.5" aria-label="Claims list">
+                  {saved.claims.map((claim, index) => {
+                    const isSelected = claim.id === selectedId;
+                    return (
+                      <li key={claim.id}>
+                        <button
+                          type="button"
+                          disabled={busy !== null}
+                          aria-current={isSelected ? 'true' : undefined}
+                          onClick={() => {
+                            setSelectedId(claim.id);
+                            setChoosing(false);
+                            setError(null);
+                            if (!checksByClaim[claim.id]) {
+                              void checkClaim(claim);
+                            }
+                          }}
+                          className={`grid w-full min-h-11 grid-cols-[20px_1fr] items-start gap-2 rounded-md border px-3 py-2.5 text-left text-[13px] leading-snug transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed ${
+                            isSelected
+                              ? 'border-hairline-input bg-canvas text-ink font-medium'
+                              : 'border-transparent text-ink enabled:hover:bg-canvas/70 disabled:text-ink-secondary'
+                          }`}
+                        >
+                          <span aria-hidden="true" className="text-ink-secondary tabular-nums">{index + 1}</span>
+                          <span className="min-w-0 whitespace-pre-wrap break-words">{claim.claimText}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              <button
+                type="button"
+                onClick={resetToFirstScreen}
+                className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium text-primary hover:text-primary-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <Link2 size={16} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
+                <span>Check another article</span>
+              </button>
             </div>
           </div>
-          {!saved && !error && <ExampleResult />}
-        </div>
-      </div>
 
-      <div className="px-4 pb-10 pt-6 sm:px-6">
-        <div className="mx-auto max-w-4xl space-y-6">
-          {saved && busy === 'evidence' && <p role="status" className="text-sm font-medium text-primary">Finding evidence for this claim...</p>}
-          {saved && error && <p role="alert" className="rounded-lg border border-hairline bg-canvas p-4 text-ink">{error}</p>}
-
-        {saved && <div className="space-y-6">
-          {choosing ? <section className={`${panel} min-w-0`} aria-labelledby="claims-heading">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="claims-heading" className="text-xl text-ink">Choose one claim</h2>
-              {selected && <button type="button" className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-deep focus-visible:outline-2 focus-visible:outline-primary" onClick={() => { setChoosing(false); setArticleOpen(false); }}>Back to sources</button>}
-            </div>
-            <p role="status" className="mt-2 text-sm text-ink-secondary">{saved.claims.length} {saved.claims.length === 1 ? 'Claim' : 'Claims'} saved.</p>
-            {(saved.removedClaimsCount > 0 || saved.skippedCount > 0) && (
-              <div className="mt-1 space-y-0.5 text-xs text-ink-secondary">
-                {saved.removedClaimsCount > 0 && (
-                  <p>{saved.removedClaimsCount} {saved.removedClaimsCount === 1 ? 'Claim' : 'Claims'} removed</p>
-                )}
-                {saved.skippedCount > 0 && (
-                  <p>{saved.skippedCount} {saved.skippedCount === 1 ? 'statement' : 'statements'} skipped</p>
-                )}
-              </div>
-            )}
-            {saved.claims.length === 0 && <p className="mt-4 text-ink">No checkable Claims were found. Try another article.</p>}
-            <fieldset disabled={busy !== null} className="mt-4 max-h-96 space-y-3 overflow-y-auto">
-              <legend className="sr-only">Select a saved Claim</legend>
-              {saved.claims.map((claim, index) => <label key={claim.id} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors hover:border-primary ${claim.id === selectedId ? 'border-primary bg-canvas-soft' : 'border-hairline-input'}`}>
-                <input type="radio" name="saved-claim" aria-label={claim.claimText} value={claim.id}
-                  ref={selectedId === claim.id ? selectedRadio : undefined} checked={selectedId === claim.id} className="mt-1 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-primary"
-                  onChange={() => {
-                    setSelectedId(claim.id);
-                    setChoosing(false);
-                    setArticleOpen(false);
-                    setError(null);
-                    if (!checksByClaim[claim.id]) {
-                      void checkClaim(claim);
-                    }
-                  }} />
-                <span className="min-w-0">
-                  <span className="block text-xs text-ink-secondary">Claim {index + 1}</span>
-                  <span className="mt-1 block whitespace-pre-wrap text-sm leading-relaxed text-ink">{claim.claimText}</span>
-                </span>
-              </label>)}
-            </fieldset>
-
-          </section> : selected && <section className={`${panel} min-w-0`} aria-labelledby="selected-heading">
-            <h2 ref={selectedHeading} tabIndex={-1} id="selected-heading" className="rounded-sm text-sm font-medium text-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">Selected claim</h2>
-            <p className="mt-4 max-w-3xl whitespace-pre-wrap break-words text-xl font-medium leading-relaxed text-ink sm:text-2xl">{selected.claimText}</p>
-            {selected && <details className="mt-5 border-t border-hairline pt-4 text-sm text-ink-secondary">
-              <summary className="cursor-pointer rounded-sm font-medium hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">Read the claim in context</summary>
-              <div className="mt-4 space-y-4">
-              {selected.previousSentence && <div><h3 className="font-medium text-ink">Preceding context</h3><p className="mt-1 whitespace-pre-wrap leading-relaxed">{selected.previousSentence}</p></div>}
-              <div><h3 className="font-medium text-ink">Source sentence</h3><p className="mt-1 whitespace-pre-wrap leading-relaxed">{selected.originalSentence}</p></div>
-              </div>
-            </details>}
-          </section>}
-
-          <section hidden={choosing && Boolean(selected)} className="min-w-0 py-2" aria-labelledby="evidence-heading">
-            <h2 id="evidence-heading" className="text-2xl text-ink">Evidence for this claim</h2>
-            {!selected && <p className="mt-3 text-sm text-ink-secondary">Choose one saved Claim to start finding sources.</p>}
-            {selected && currentCheck?.status === 'running' && (
-              <div className="mt-6 space-y-4">
-                <div data-loading-skeleton="" aria-hidden="true" className="animate-pulse motion-reduce:animate-none space-y-4">
-                  <div className="flex items-center gap-3">
-                    <div className="h-7 w-44 rounded-pill bg-hairline" />
-                    <div className="h-4 w-24 rounded bg-hairline" />
-                  </div>
-                  <div className="h-28 rounded-xl bg-hairline" />
-                  <div className="h-28 rounded-xl bg-hairline" />
+          <div className="contents lg:block lg:col-start-2 lg:row-start-1 lg:max-w-[920px] lg:w-full lg:px-14 lg:py-8">
+            {choosing || !selected ? (
+              <>
+                <div className="order-1 px-4 pt-6 pb-4 lg:p-0">
+                  <h2
+                    ref={claimsHeading}
+                    tabIndex={-1}
+                    id="claims-heading"
+                    className="rounded-sm text-[28px] font-light tracking-tight text-ink sm:text-[32px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                  >
+                    Choose one claim
+                  </h2>
+                  <p className="mt-2 text-sm text-ink-secondary">
+                    The check starts as soon as you pick. Each claim is checked on its own.
+                  </p>
                 </div>
-                <button type="button" disabled={busy !== null} onClick={() => setChoosing(true)} className="min-h-11 rounded-pill border border-primary px-5 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none">Change claim</button>
-              </div>
-            )}
 
-            {selected && currentCheck && currentCheck.status !== 'running' && <div className="mt-6 space-y-4" aria-live="polite">
-              {currentCheck.status === 'failed'
-                ? <div role="alert" className="space-y-4 rounded-xl border border-hairline bg-canvas p-5 shadow-card">
-                    <div>
-                      <h3 className="font-medium text-ink">We could not finish this check</h3>
-                      <p className="mt-1 text-sm text-ink-secondary">{currentCheck.message}</p>
+                {pending && (
+                  <div className="order-3 mx-4 mt-2 border-t-2 border-ink pt-5 pb-10 lg:mx-0 lg:mt-6 lg:pb-0">
+                    <h3 className="text-sm font-semibold text-ink">Article text we read</h3>
+                    <div className="mt-3 space-y-3 text-sm leading-relaxed text-ink">
+                      {pending.article.text
+                        .split(/\r?\n+/)
+                        .filter(paragraph => paragraph.trim().length > 0)
+                        .map((paragraph, index) => (
+                          <p key={index} className="whitespace-pre-wrap">
+                            {paragraph}
+                          </p>
+                        ))}
                     </div>
-                    <div className="flex flex-wrap gap-3">
-                      <button type="button" disabled={busy !== null} className={button} onClick={() => void checkClaim(selected)}>Try again</button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="order-3 space-y-6 px-4 py-6 sm:px-6 lg:p-0">
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => setChoosing(true)}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-md border border-hairline-input bg-canvas px-3.5 py-2 text-sm font-medium text-primary hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 lg:hidden"
+                >
+                  <ArrowLeft size={16} strokeWidth={ICON_STROKE} aria-hidden="true" />
+                  <span>All {saved.claims.length} {saved.claims.length === 1 ? 'claim' : 'claims'}</span>
+                </button>
+
+                {busy === 'evidence' && (
+                  <p role="status" className="text-sm font-medium text-primary">
+                    Finding evidence for this claim...
+                  </p>
+                )}
+                {error && (
+                  <p role="alert" className="rounded-lg border border-hairline bg-canvas p-4 text-ink">
+                    {error}
+                  </p>
+                )}
+
+                <section className={`${panel} min-w-0`} aria-labelledby="selected-heading">
+                  <h2 ref={selectedHeading} tabIndex={-1} id="selected-heading" className="rounded-sm text-sm font-medium text-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">Selected claim</h2>
+                  <p className="mt-4 max-w-3xl whitespace-pre-wrap break-words text-xl font-medium leading-relaxed text-ink sm:text-2xl">{selected.claimText}</p>
+                  <details className="mt-5 border-t border-hairline pt-4 text-sm text-ink-secondary">
+                    <summary className="cursor-pointer rounded-sm font-medium hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">Read the claim in context</summary>
+                    <div className="mt-4 space-y-4">
+                      {selected.previousSentence && <div><h3 className="font-medium text-ink">Preceding context</h3><p className="mt-1 whitespace-pre-wrap leading-relaxed">{selected.previousSentence}</p></div>}
+                      <div><h3 className="font-medium text-ink">Source sentence</h3><p className="mt-1 whitespace-pre-wrap leading-relaxed">{selected.originalSentence}</p></div>
+                    </div>
+                  </details>
+                </section>
+
+                <section className="min-w-0 py-2" aria-labelledby="evidence-heading">
+                  <h2 id="evidence-heading" className="text-2xl text-ink">Evidence for this claim</h2>
+                  {currentCheck?.status === 'running' && (
+                    <div className="mt-6 space-y-4">
+                      <div data-loading-skeleton="" aria-hidden="true" className="animate-pulse motion-reduce:animate-none space-y-4">
+                        <div className="flex items-center gap-3">
+                          <div className="h-7 w-44 rounded-pill bg-hairline" />
+                          <div className="h-4 w-24 rounded bg-hairline" />
+                        </div>
+                        <div className="h-28 rounded-xl bg-hairline" />
+                        <div className="h-28 rounded-xl bg-hairline" />
+                      </div>
                       <button type="button" disabled={busy !== null} onClick={() => setChoosing(true)} className="min-h-11 rounded-pill border border-primary px-5 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none">Change claim</button>
                     </div>
-                  </div>
-                : <LiveEvidenceResult
-                    data={currentCheck.data}
-                    busy={busy !== null}
-                    onCheckAgain={() => void checkClaim(selected)}
-                    onChangeClaim={() => setChoosing(true)}
-                  />}
-            </div>}
-          </section>
-        </div>}
+                  )}
+
+                  {currentCheck && currentCheck.status !== 'running' && <div className="mt-6 space-y-4" aria-live="polite">
+                    {currentCheck.status === 'failed'
+                      ? <div role="alert" className="space-y-4 rounded-xl border border-hairline bg-canvas p-5 shadow-card">
+                          <div>
+                            <h3 className="font-medium text-ink">We could not finish this check</h3>
+                            <p className="mt-1 text-sm text-ink-secondary">{currentCheck.message}</p>
+                          </div>
+                          <div className="flex flex-wrap gap-3">
+                            <button type="button" disabled={busy !== null} className={button} onClick={() => void checkClaim(selected)}>Try again</button>
+                            <button type="button" disabled={busy !== null} onClick={() => setChoosing(true)} className="min-h-11 rounded-pill border border-primary px-5 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none">Change claim</button>
+                          </div>
+                        </div>
+                      : <LiveEvidenceResult
+                          data={currentCheck.data}
+                          busy={busy !== null}
+                          onCheckAgain={() => void checkClaim(selected)}
+                          onChangeClaim={() => setChoosing(true)}
+                        />}
+                  </div>}
+                </section>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

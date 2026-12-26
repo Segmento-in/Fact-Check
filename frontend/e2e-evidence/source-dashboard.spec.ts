@@ -249,7 +249,7 @@ for (const width of [1280, 360]) {
     await page.getByRole('button', { name: 'Extract article and Claims' }).click();
 
     // 1. Supported (Very sure) + notes + caching
-    await page.getByRole('radio', { name: claimTexts[0], exact: true }).click();
+    await page.getByRole('button', { name: claimTexts[0], exact: true }).click();
     await expect(page.getByText('Verified with evidence')).toBeVisible();
     await expect(page.getByText('Very sure')).toBeVisible();
     await expect(page.getByText('The original article was excluded from these results.')).toBeVisible();
@@ -262,13 +262,13 @@ for (const width of [1280, 360]) {
 
     // 2. Refuted (Fairly sure)
     await page.getByRole('button', { name: 'Change claim' }).click();
-    await page.getByRole('radio', { name: claimTexts[1], exact: true }).click();
+    await page.getByRole('button', { name: claimTexts[1], exact: true }).click();
     await expect(page.getByText('Evidence says this is false')).toBeVisible();
     await expect(page.getByText('Fairly sure')).toBeVisible();
 
     // 3. Mixed (Not very sure) + Show full quote
     await page.getByRole('button', { name: 'Change claim' }).click();
-    await page.getByRole('radio', { name: claimTexts[2], exact: true }).click();
+    await page.getByRole('button', { name: claimTexts[2], exact: true }).click();
     await expect(page.getByText('Evidence shows only part of this is true')).toBeVisible();
     await expect(page.getByText('Not very sure')).toBeVisible();
     const expandBtn = page.getByRole('button', { name: 'Show full quote' });
@@ -278,13 +278,13 @@ for (const width of [1280, 360]) {
 
     // 4. Not enough evidence yet (checked says_nothing)
     await page.getByRole('button', { name: 'Change claim' }).click();
-    await page.getByRole('radio', { name: claimTexts[3], exact: true }).click();
+    await page.getByRole('button', { name: claimTexts[3], exact: true }).click();
     await expect(page.getByText('Not enough evidence yet')).toBeVisible();
     await expect(page.getByText('1 passage says nothing about this claim.')).toBeVisible();
 
     // 5. no_usable_evidence
     await page.getByRole('button', { name: 'Change claim' }).click();
-    await page.getByRole('radio', { name: claimTexts[4], exact: true }).click();
+    await page.getByRole('button', { name: claimTexts[4], exact: true }).click();
     await expect(page.getByText('We could not find usable passages for this claim in this search.')).toBeVisible();
     expect(
       (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations
@@ -293,7 +293,7 @@ for (const width of [1280, 360]) {
 
     // 6. could_not_finish + axe + keyboard Try again
     await page.getByRole('button', { name: 'Change claim' }).click();
-    await page.getByRole('radio', { name: claimTexts[5], exact: true }).click();
+    await page.getByRole('button', { name: claimTexts[5], exact: true }).click();
     const alert = page.getByRole('region', { name: 'Evidence for this claim' }).getByRole('alert');
     await expect(alert).toContainText('We could not finish this check');
     await expect(alert).toContainText('The search service is busy, or its free limit is used up. Try again later.');
@@ -309,7 +309,7 @@ for (const width of [1280, 360]) {
     // Returning to Claim 1 makes no new call (cached)
     const callsBeforeCachedSwitch = calls.length;
     await page.getByRole('button', { name: 'Change claim' }).click();
-    await page.getByRole('radio', { name: claimTexts[0], exact: true }).click();
+    await page.getByRole('button', { name: claimTexts[0], exact: true }).click();
     await expect(page.getByText('Verified with evidence')).toBeVisible();
     expect(calls).toHaveLength(callsBeforeCachedSwitch);
 

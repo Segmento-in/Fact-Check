@@ -40,6 +40,14 @@ test.describe('Look and Design Tokens', () => {
       const headerBox = await header.boundingBox();
       expect(headerBox).not.toBeNull();
       expect(Math.round(headerBox!.height)).toBe(64);
+      expect(Math.round(headerBox!.width)).toBe(1280);
+
+      const brandBox = await page.getByText('Fact Checker').boundingBox();
+      const feedLinkBox = await page.getByRole('link', { name: 'Live Feed' }).boundingBox();
+      expect(brandBox).not.toBeNull();
+      expect(feedLinkBox).not.toBeNull();
+      expect(brandBox!.x).toBeLessThanOrEqual(40);
+      expect(feedLinkBox!.x + feedLinkBox!.width).toBeGreaterThanOrEqual(1240);
 
       const headerStyles = await header.evaluate((el) => {
         const style = window.getComputedStyle(el);

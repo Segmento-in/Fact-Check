@@ -21,10 +21,13 @@ test.describe('App E2E', () => {
     await page.getByRole('button', { name: 'Extract article and Claims' }).click();
 
     await expect(page.getByRole('heading', { name: 'Choose one claim' })).toBeVisible();
-    const radios = page.locator('input[name="saved-claim"]');
-    await expect(radios).toHaveCount(2);
+    const claim1 = page.getByRole('button', { name: 'Riverford bridge opened in 2024.' });
+    const claim2 = page.getByRole('button', { name: 'Riverford ferry schedule remained unchanged.' });
+    await expect(claim1).toBeVisible();
+    await expect(claim2).toBeVisible();
 
-    await radios.nth(0).click();
+    await claim1.click();
+    await expect(claim1).toHaveAttribute('aria-current', 'true');
     await expect(page.getByText('Verified with evidence')).toBeVisible();
     await expect(page.getByText('Fairly sure')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Read source article' })).toBeVisible();
@@ -32,7 +35,7 @@ test.describe('App E2E', () => {
     await page.getByRole('button', { name: 'Change claim' }).click();
     await expect(page.getByRole('heading', { name: 'Choose one claim' })).toBeVisible();
 
-    await radios.nth(1).click();
+    await claim2.click();
     await expect(page.getByText('Evidence says this is false')).toBeVisible();
     await expect(page.getByText('Very sure')).toBeVisible();
   });
@@ -127,7 +130,54 @@ test.describe('App E2E', () => {
     await page.keyboard.press('Enter');
 
     await expect(page.getByRole('heading', { name: 'Choose one claim' })).toBeVisible();
-    await expect(page.locator('input[name="saved-claim"]')).toHaveCount(2);
+    const claim1 = page.getByRole('button', { name: 'Riverford bridge opened in 2024.' });
+    await expect(claim1).toBeVisible();
+
+    await claim1.focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('heading', { name: 'Selected claim' })).toHaveCount(0);
+
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Selected claim' })).toBeFocused();
+    await expect(page.getByText('Verified with evidence')).toBeVisible();
+  });
+
+  test('Mobile 390px Claim workspace: list before text, All N claims hides list and focuses headings, Check another article resets', async ({ page, baseURL }) => {
+    verifyBackend = await installBackendFake(page, { baseURL, allowEvidence: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+
+    await page.locator('#evidence-article').fill('https://example.org/riverford-story');
+    await page.getByRole('button', { name: 'Extract article and Claims' }).click();
+
+    const listHeading = page.getByRole('heading', { name: 'Choose one claim' });
+    const claim1 = page.getByRole('button', { name: 'Riverford bridge opened in 2024.' });
+    const articleHeading = page.getByRole('heading', { name: 'Article text we read' });
+    await expect(listHeading).toBeVisible();
+    await expect(claim1).toBeVisible();
+    await expect(articleHeading).toBeVisible();
+
+    const bHeading = await listHeading.boundingBox();
+    const bClaim1 = await claim1.boundingBox();
+    const bArticle = await articleHeading.boundingBox();
+    expect(bHeading!.y).toBeLessThan(bClaim1!.y);
+    expect(bClaim1!.y).toBeLessThan(bArticle!.y);
+
+    await claim1.click();
+    await expect(page.getByRole('heading', { name: 'Selected claim' })).toBeFocused();
+    await expect(page.getByRole('list', { name: 'Claims list' })).toBeHidden();
+
+    const allBtn = page.getByRole('button', { name: 'All 2 claims' });
+    await expect(allBtn).toBeVisible();
+    await allBtn.click();
+
+    await expect(listHeading).toBeFocused();
+    await expect(page.getByRole('list', { name: 'Claims list' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Check another article' }).click();
+    await expect(page.locator('#evidence-article')).toHaveValue('');
+    await expect(page.getByRole('region', { name: 'Example result' })).toBeVisible();
   });
 
   test('Phone 360x740 on /, /feed, and /report/unknown: no sideways scroll', async ({ page, baseURL }) => {
