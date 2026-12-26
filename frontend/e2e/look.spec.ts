@@ -84,7 +84,7 @@ test.describe('Look and Design Tokens', () => {
 
         // brand text and both links sit on one row (vertical centres differ by 2px or less)
         const brand = page.getByText('Fact Checker');
-        const checkLink = page.getByRole('link', { name: 'Check' });
+        const checkLink = header.getByRole('link', { name: 'Check', exact: true });
         const feedLink = page.getByRole('link', { name: 'Live Feed' });
 
         await expect(brand).toBeVisible();

@@ -1936,4 +1936,87 @@ describe('T3 claim workspace', () => {
     expect(within(btn2).queryByText('Checked')).not.toBeInTheDocument();
     expect(within(btn1).getByText('Checked')).toBeInTheDocument();
   });
+
+  it('moves keyboard focus to the claim title after Try again and Check again', async () => {
+    const baseFetch = vi.mocked(fetch).getMockImplementation()!;
+    let call = 0;
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).endsWith('/api/evidence/check')) {
+        call += 1;
+        requests.push({ url: String(input), init: init! });
+        if (call === 1) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ status: 'could_not_finish', reason: 'busy', message: 'Busy.' }),
+              { status: 503, headers: { 'Content-Type': 'application/json' } }
+            )
+          );
+        }
+        return Promise.resolve(new Response(JSON.stringify(found), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      }
+      return baseFetch(input, init);
+    });
+
+    await extractAndChoose();
+
+    const tryAgainBtn = await screen.findByRole('button', { name: 'Try again' });
+    tryAgainBtn.focus();
+    fireEvent.click(tryAgainBtn);
+
+    const claimHeading = within(screen.getByRole('region', { name: 'Selected claim' })).getByRole('heading', { level: 2, name: claim.claim_text });
+    expect(claimHeading).toHaveFocus();
+    expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
+    expect(claimHeading).toHaveFocus();
+
+    const checkAgainBtn = screen.getByRole('button', { name: 'Check again' });
+    checkAgainBtn.focus();
+    fireEvent.click(checkAgainBtn);
+    expect(claimHeading).toHaveFocus();
+    expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
+    expect(claimHeading).toHaveFocus();
+  });
+
+  it('keeps an aria-live="polite" region in the DOM before result or failure arrives', async () => {
+    const baseFetch = vi.mocked(fetch).getMockImplementation()!;
+    let resolveCall1!: (res: Response) => void;
+    let resolveCall2!: (res: Response) => void;
+    let call = 0;
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).endsWith('/api/evidence/check')) {
+        call += 1;
+        requests.push({ url: String(input), init: init! });
+        if (call === 1) return new Promise<Response>(resolve => { resolveCall1 = resolve; });
+        return new Promise<Response>(resolve => { resolveCall2 = resolve; });
+      }
+      return baseFetch(input, init);
+    });
+
+    await extractAndChoose();
+
+    const evidenceSection = screen.getByRole('region', { name: 'Evidence for this claim' });
+    const liveRegion = evidenceSection.querySelector('[aria-live="polite"]');
+    expect(liveRegion).not.toBeNull();
+    expect(liveRegion).toBeEmptyDOMElement();
+
+    await act(async () => {
+      resolveCall1(
+        new Response(
+          JSON.stringify({ status: 'could_not_finish', reason: 'busy', message: 'Busy.' }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+    expect(evidenceSection.querySelector('[aria-live="polite"]')).toBe(liveRegion);
+    expect(within(liveRegion as HTMLElement).getByRole('alert')).toHaveTextContent('We could not finish this check');
+
+    fireEvent.click(within(liveRegion as HTMLElement).getByRole('button', { name: 'Try again' }));
+    expect(evidenceSection.querySelector('[aria-live="polite"]')).toBe(liveRegion);
+    expect(liveRegion).toBeEmptyDOMElement();
+
+    await act(async () => {
+      resolveCall2(new Response(JSON.stringify(found), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    });
+    expect(evidenceSection.querySelector('[aria-live="polite"]')).toBe(liveRegion);
+    expect(within(liveRegion as HTMLElement).getByText('Verified with evidence')).toBeInTheDocument();
+  });
 });

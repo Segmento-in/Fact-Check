@@ -16,7 +16,7 @@ test.describe('Navigation and Accessibility', () => {
     const nav = page.locator('nav');
     await expect(nav).toBeVisible();
 
-    const checkLink = page.getByRole('link', { name: 'Check' });
+    const checkLink = page.getByRole('navigation', { name: 'Main Navigation' }).getByRole('link', { name: 'Check', exact: true });
     const feedLink = page.getByRole('link', { name: 'Live Feed' });
 
     await expect(checkLink).toBeVisible();
@@ -36,7 +36,7 @@ test.describe('Navigation and Accessibility', () => {
 
     await expect(page).toHaveURL(/\/feed$/);
     const feedLink = page.getByRole('link', { name: 'Live Feed' });
-    const checkLink = page.getByRole('link', { name: 'Check' });
+    const checkLink = page.getByRole('navigation', { name: 'Main Navigation' }).getByRole('link', { name: 'Check', exact: true });
 
     await expect(feedLink).toHaveAttribute('aria-current', 'page');
     await expect(checkLink).not.toHaveAttribute('aria-current');

@@ -79,16 +79,8 @@ export interface VerificationReport {
   checkedOn: string;
 }
 
-// ClaimTally: From UL term "Claim Tally" - On a Feed Card: how many Claims got each Verdict, shown as small Verdict Chips with counts. Never one Verdict for the whole Article.
-export type ClaimTally = Record<Verdict, number>;
-
-// FeedCardState: From UL term "Feed Card State" - What a Feed Card says about its check: Not checked yet, Checking, a Claim Tally, No checkable claims, or Could Not Finish.
-export type FeedCardState =
-  | { kind: "not_checked_yet" }
-  | { kind: "checking" }
-  | { kind: "checked"; reportId: string; tally: ClaimTally }
-  | { kind: "no_checkable_claims"; reportId: string }
-  | { kind: "could_not_finish"; reportId: string };
+// FeedCardState: From UL term "Feed Row State" - Live Feed Articles arrive Not checked yet.
+export type FeedCardState = { kind: "not_checked_yet" };
 
 // Article: From UL term "Article" - One item that arrives from a Feed. It is a kind of Content.
 // Feed names the stream; Publisher names the organisation. A Cover Image may be absent.

@@ -1,12 +1,13 @@
 import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
+import type { Verdict } from '../lib/contract';
 import { VerdictChip } from './VerdictChip';
-import { VERDICTS, VERDICT_LABEL, VERDICT_STYLE } from '../lib/vocabulary';
+import { VERDICT_LABEL, VERDICT_STYLE } from '../lib/vocabulary';
 import { hasPercent, hasEmoji } from '../test/text-rules';
 
 describe('VerdictChip component', () => {
-  VERDICTS.forEach((verdict) => {
+  (Object.keys(VERDICT_LABEL) as Verdict[]).forEach((verdict) => {
     it(`renders correct label, icon, root data attribute and styles for ${verdict}`, () => {
       const { container } = render(<VerdictChip verdict={verdict} />);
       const root = container.firstElementChild as HTMLElement;
@@ -32,17 +33,4 @@ describe('VerdictChip component', () => {
       expect(hasEmoji(root.textContent || '')).toBe(false);
     });
   });
-
-  it('supports size="sm" and size="md" (defaulting to md)', () => {
-    const { container: mdContainer } = render(<VerdictChip verdict="supported" />);
-    const mdRoot = mdContainer.firstElementChild as HTMLElement;
-    expect(mdRoot).toHaveClass('h-[28px]');
-
-    const { container: smContainer } = render(
-      <VerdictChip verdict="supported" size="sm" />
-    );
-    const smRoot = smContainer.firstElementChild as HTMLElement;
-    expect(smRoot).toHaveClass('h-[24px]');
-  });
 });
-

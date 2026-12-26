@@ -58,13 +58,11 @@ Status: **v3.8** (2026-12-22). Split from the single v1 file and updated to the 
 | **Content Kind Selector** | The group of four options above the Check Box: Article link is open, and Claim or text, Social post, and Headline are Locked Kinds ("Coming soon"). | Tabs, Tool picker |
 | **Check Page** | The `/` screen: a Content Kind Selector, the Article URL Check Box, the locked "I wrote this" Switch and one submit button, followed by the extracted Claims and on-screen Evidence Check results. | Home, chatbot, analyzer |
 | **Report Dashboard** | The planned `/report/[id]` screen for one saved Verification Report. Live reports remain pending; today `/report/[id]` shows only the Loading Skeleton and the not-found Empty State ("We could not find this report"). | Result page, results panel |
-| **Live Feed Page** | The `/feed` screen: Articles the platform checks by itself. The User only reads and cannot control it. | News page, ticker |
-| **Feed Card** | One Article on the Live Feed Page: a Cover Image or Cover Tile, a Feed Pill and date, a headline, a Feed Card State area pinned at the bottom, and a byline with Publisher and Feed Score when available. Cards in a row have equal height. | Article tile, news card |
+| **Live Feed Page** | The `/feed` screen: Articles from configured Feeds showing Not checked yet and a `Check this` link to the Check Page. | News page, ticker |
+| **Feed Row** | One Article row on the Live Feed Page: a 16:9 Cover Image or Cover Tile, Feed name and date, headline, byline with Publisher and Feed Score when available, Not checked yet label, and a Check this link. | Article tile, news card, Feed Card |
 | **Feed Score** | The Feed's own popularity number for an Article, shown only for a Feed that has one. It says nothing about truth. | Score (alone), truth score, rank |
-| **Cover Image** | The decorative image at the top of a Feed Card. Live image links use HTTPS only. It is never Evidence. | Thumbnail, proof image |
+| **Cover Image** | The decorative image in a Feed Row. Live image links use HTTPS only. It is never Evidence. | Thumbnail, proof image |
 | **Cover Tile** | The icon-only replacement for a missing or broken Cover Image. It has no text and is hidden from assistive technology. | Placeholder image |
-| **Feed Pill** | The pill on a Feed Card that shows the Feed name. It is not the Publisher and not a category. | Publisher badge, category tag |
-| **Claim Tally** | On a Feed Card: how many Claims got each Verdict, shown as small Verdict Chips with counts. Never one Verdict for the whole Article. | Article verdict, overall verdict, score |
 | **Check Box** | The one input on the Check Page. Today it takes an Article link; the other Content Kinds are Locked Kinds ("Coming soon"). | Chat box, textarea, search bar |
 | **"I wrote this" Switch** | Planned switch on the Check Page telling the app the User wrote the Content (for a Fix List). Shown locked ("Coming soon") today. | Author mode |
 | **Locked Kind** | A Content Kind shown in the Content Kind Selector but not usable yet: greyed, with a lock icon and the words "Coming soon". It never submits and never changes the Check Box. | Disabled tab, greyed option, hidden mode |
@@ -75,19 +73,19 @@ Status: **v3.8** (2026-12-22). Split from the single v1 file and updated to the 
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
 | **Claim List** | The list of extracted Claims on the Check Page, shown as selectable rows so the User can pick one to run an Evidence Check. | Claims table, fact check points |
-| **Selected Claim** | The Claim picked from the Claim List, shown with its Verdict Chip, Confidence Line and Proof Cards. | Active claim |
+| **Selected Claim** | The Claim picked from the Claim List, shown with its Verdict Chip, Confidence Line and Proof Rows. | Active claim |
 | **Verdict Chip** | The icon and words that show the Verdict. | Badge, tag |
 | **Confidence Line** | The Confidence in words beside the Verdict Chip. | Score line |
-| **Proof Card** | One Passage on screen: site name, exact quote, link, dates and Stance sentence. | Publisher Card, Source Card |
+| **Proof Row** | One Passage row on screen: site name, Stance sentence, exact quote in CSS curly quotes, link, and dates. | Publisher Card, Source Card, Proof Card |
 | **Proof Group** | Agrees, Agrees with only part, or Disagrees (empty group says "None found"); says-nothing Passages are only a count. | Publisher group |
 | **Older page** | Red note shown above the publication date when a page was published more than 12 months before today (UTC dates only; no note if no date). | Old article, stale source |
-| **Next Steps** | The "what to do next" text in a Report. | Recommendation |
+| **Next Steps** | Planned "what to do next" text in a Report (not shown on screen today). | Recommendation |
 | **How We Checked** | One line saying how the check was done. | Methodology, analysis |
 | **Checked by a Person** | A planned label shown after an Editor confirms or changes a Claim (not shown on screen today). | Verified by human, moderated |
 | **Skipped Claims** | Opinions, jokes and plans the filter dropped, shown only as a count. | Ignored, filtered out |
 | **Removed Count** | The plain line that says how many Claims, Passages or social posts were removed or skipped. | Error count |
 
-- On the live Check Page, each **Proof Card** shows the friendly site name (for the 13 preferred sites, such as `BBC` or `The Hindu`, or the host without `www.` for any other site), the exact quote (with "Show full quote" over 280 characters), a `Read source article` link (`rel="noopener noreferrer"`, no referrer), the page date or missing-date label, the retrieval date, and the Stance sentence.
+- On the live Check Page, each **Proof Row** shows the friendly site name (for the 13 preferred sites, such as `BBC` or `The Hindu`, or the host without `www.` for any other site), the Stance sentence, the exact quote in CSS curly quotes (with "Show full quote" over 280 characters), a `Read source article` link (`rel="noopener noreferrer"`, no referrer), the page date or missing-date label (with **Older page** above when published over 12 months earlier), and the retrieval date.
 
 ## Screen states
 
@@ -96,7 +94,7 @@ Status: **v3.8** (2026-12-22). Split from the single v1 file and updated to the 
 | **Loading Skeleton** | Grey shapes in the final layout's shape, shown while a check or the Feed loads. | Spinner |
 | **Empty State** | A screen with nothing yet, with a clear next action. | Blank page, no data |
 | **Could-Not-Finish Screen** | The screen for a Could Not Finish: a plain reason and a Try again button. | Error page |
-| **Feed Card State** | What a Feed Card says about its check: Not checked yet, Checking, a Claim Tally, No checkable claims, or Could Not Finish. A Feed Card State other than a Claim Tally uses a neutral label, never a Verdict Chip. | Status |
+| **Feed Row State** | What a Feed Row says about its check: Not checked yet (neutral label, never a Verdict Chip). | Status, Feed Card State |
 
 ## What the User sees for each Verdict
 
@@ -146,9 +144,8 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 - The Check Page today accepts an Article link and sends its URL for Content Extraction; the other Content Kinds are Locked Kinds.
 - Saved **Verification Reports** on the **Report Dashboard** (`/report/[id]`) remain pending; today `/report/[id]` shows the not-found screen.
 - A **Verification Report** lists one **Verdict** per **Claim**, never one per Article.
-- On the Check Page, a checked **Claim** shows one **Verdict Chip**, one **Confidence Line** and zero or more **Proof Cards**, in three **Proof Groups** (Agrees, Agrees with only part, Disagrees).
-- Live **Feed Cards** arrive with **Feed Card State** Not checked yet and do not open a **Report Dashboard** today.
-- A checked **Feed Card** shows a **Claim Tally**, never one **Verdict** for the **Article** (live Feed Cards stay Not checked yet until background checking is connected).
+- On the Check Page, a checked **Claim** shows one **Verdict Chip**, one **Confidence Line** and zero or more **Proof Rows**, in three **Proof Groups** (Agrees, Agrees with only part, Disagrees).
+- Live **Feed Rows** arrive with **Feed Row State** Not checked yet and link to the Check Page with `Check this` rather than opening a **Report Dashboard** today.
 - **Warning Signs** never change a **Verdict** (Warning Signs UI is not shown on screen today).
 - **Triage** is never shown to the User.
 - A **Content** has one **Article Text** (at most the **Article Cap**), zero or more **Claim Records**, and counts of **Removed Claims** and **Skipped Statements**.
@@ -169,7 +166,7 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 
 ## Flagged ambiguities
 
-- **Feed Pill** is the Feed name, not the Publisher and not a category.
+- **Feed name** is the Feed name, not the Publisher and not a category.
 - **Locked Kind vs "disabled tab"**: say **Locked Kind**, never "disabled tab".
 - **Content Kind Selector vs tabs**: the old "five tabs" idea is replaced by the Content Kind Selector with four kinds; AI Text Detector and Compare Stories stay dropped (opinions without Evidence).
 - **"Article link" vs Article**: "Article link" is a Content Kind label for a link to a news page. The Content is not an Article (an Article is a Feed item).
@@ -178,11 +175,11 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 - **"sureness" / "highly sure"** (old prototype): use **Confidence** with Very sure / Fairly sure / Not very sure.
 - **Metrics from the TruthLens inspiration** (percent confidence, manipulation 1/10, virality risk, severity, bias indicators, motive, target audience, logical fallacies, alternative perspectives): dropped. They are LLM opinions with no Evidence. **Warning Signs** found by code replace the useful part.
 - **"fake"**: say "false". "Fake" claims someone lied on purpose; we only know a Claim is wrong.
-- **"proof"**: allowed in words the User reads (Proof Card, Proof Group, "show the proof"). In code and prose say **Evidence** for the Passage and **Stance** for its relation to the Claim.
+- **"proof"**: allowed in words the User reads (Proof Row, Proof Group, "show the proof"). In code and prose say **Evidence** for the Passage and **Stance** for its relation to the Claim.
 - **Feed vs Live Feed Page**: **Feed** is the stream (backend). **Live Feed Page** is the screen.
 - **Judge**: in v1 this meant Claude's role. Now **Judge** is the Groq model step. Claude's role is **Captain**.
-- **Verdict on a Feed Card**: decided 2026-11-20. A Verdict belongs to a Claim, so a Feed Card shows a **Claim Tally**.
-- **Claim Record** and **Content ID**: live Evidence Check (**Verdict**, **Confidence**, **Proof Cards**) is connected on the Check Page, while full **Verification Reports** (live `/report/[id]`) remain pending.
+- **Verdict on a Feed Row**: decided 2026-11-20. A Verdict belongs to a Claim, so live Feed Rows show Not checked yet and never one Verdict for the Article.
+- **Claim Record** and **Content ID**: live Evidence Check (**Verdict**, **Confidence**, **Proof Rows**) is connected on the Check Page, while full **Verification Reports** (live `/report/[id]`) remain pending.
 - **Icon library** *(decided: `lucide-react`)*: one family only.
 - **"Trusted Source List" vs Preferred Source List**: "Trusted Source List" is now **Preferred Source List**. It ranks; it does not exclude. Never say "trusted" in code or on screen.
 - **Source vs Passage**: **Source** means a web site that supplies a Passage. Do not use it for the **Passage** itself.
@@ -203,20 +200,20 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
   - **Discovery Acknowledgement** -> retired (no review gate)
   - **Source Comparison**, **Automatic Check**, **Focused Results View** -> **Evidence Check**
   - **Review Flag** and all flag names (`needs_review`, `unsupported_normalisation`, `unresolved_reference`, `partial_sentence_context`, `context_restored`, `unclassified_text`, `negation_or_condition_omitted`, `subject_or_object_omitted`) -> retired for schema 3 (old schema 1 and 2 records retain historical flags unread by checks)
-  - **Publisher Card** -> **Proof Card**
+  - **Publisher Card**, **Proof Card** -> **Proof Row**
   - **Comparison Label** -> **Stance** sentence on a **Proof Card**
   - **Advanced Options** -> retired (removed from the Check Page)
-  - **Chunk** -> retired (Claim Extraction reads the whole Article Text in one call)
+  - **Feed Card**, **Feed Pill**, **Claim Tally** -> retired (Feed Rows show Feed name, Not checked yet, and Check this)
 
 ## Live Feed quantity
 
 - The Live Feed Page requests up to 60 Articles with `source=all` and `extract_text=false`, so all configured Feeds are requested even when the backend default selects one.
-- Feed Cards retain the current Cover Image or Cover Tile, Feed Pill, Publisher, date, Feed Score and Feed Card State. An Article awaiting verification stays Not checked yet.
+- Feed Rows retain the current Cover Image or Cover Tile, Feed name, Publisher, date, Feed Score and Not checked yet status. An Article awaiting verification stays Not checked yet.
 - The request timeout is 30 seconds.
 
 ## Additional Feeds
 
-- Google News, NewsData.io and NewsAPI use the same Feed Cards as Hacker News and Medium. `source` remains the Feed name; optional `publisher` holds the Publisher label. The frontend prefers that label and retains its existing domain fallback.
+- Google News, NewsData.io and NewsAPI use the same Feed Rows as Hacker News and Medium. `source` remains the Feed name; optional `publisher` holds the Publisher label. The frontend prefers that label and retains its existing domain fallback.
 - Only Hacker News has a Feed Score. Publisher popularity, provider rankings, sentiment and API-generated summaries never become Verdicts, Confidence or Evidence.
 - The frontend environment file contains only the public backend API URL setting (`NEXT_PUBLIC_API_BASE_URL`). Provider credentials belong only in the backend environment file.
 

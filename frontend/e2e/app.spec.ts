@@ -418,6 +418,7 @@ test.describe('App E2E', () => {
 
     const viewports = [
       { width: 1280, height: 800 },
+      { width: 390, height: 844 },
       { width: 360, height: 740 },
     ];
 
@@ -440,7 +441,50 @@ test.describe('App E2E', () => {
           axeResults.violations,
           `Accessibility violations on ${route} at ${vp.width}x${vp.height}: ${JSON.stringify(axeResults.violations, null, 2)}`
         ).toEqual([]);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+          `Sideways scroll detected on ${route} at ${vp.width}x${vp.height}`
+        ).toBe(true);
       }
+    }
+  });
+
+  test('Claim result and report not-found pass axe, keyboard checks, and have no sideways scroll at 1280px and 390px', async ({ page, baseURL }) => {
+    verifyBackend = await installBackendFake(page, { baseURL, allowEvidence: true });
+
+    for (const vp of [
+      { width: 1280, height: 800 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto('/report/unknown');
+      const checkSomething = page.getByRole('link', { name: 'Check something' });
+      await expect(checkSomething).toBeVisible();
+      await checkSomething.focus();
+      await expect(checkSomething).toBeFocused();
+      await checkSomething.press('Enter');
+      await expect(page).toHaveURL(/\/$/);
+
+      await page.locator('#evidence-article').fill('https://example.org/riverford-story');
+      await page.getByRole('button', { name: 'Extract article and Claims' }).click();
+      await page.getByRole('button', { name: 'Riverford bridge opened in 2024.' }).click();
+      await expect(page.getByText('Verified with evidence')).toBeVisible();
+
+      const axeResult = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+        .analyze();
+      expect(axeResult.violations).toEqual([]);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        `Sideways scroll detected on claim result at ${vp.width}px`
+      ).toBe(true);
+
+      const checkAgain = page.getByRole('button', { name: 'Check again' });
+      await checkAgain.focus();
+      await checkAgain.press('Enter');
+      await expect(
+        page.getByRole('region', { name: 'Selected claim' }).getByRole('heading', { level: 2, name: 'Riverford bridge opened in 2024.' })
+      ).toBeFocused();
     }
   });
 
@@ -485,8 +529,8 @@ test.describe('App E2E', () => {
   });
 });
 
-test.describe('Feed Card', () => {
-  test('shows eight cards, three loaded Cover Images and five Cover Tiles', async ({ page, baseURL }) => {
+test.describe('Feed Row', () => {
+  test('shows eight rows, three loaded Cover Images and five Cover Tiles', async ({ page, baseURL }) => {
     verifyBackend = await installBackendFake(page, {
       baseURL,
       allowCovers: true,
@@ -494,12 +538,12 @@ test.describe('Feed Card', () => {
     });
 
     await page.goto('/feed');
-    const cards = page.locator('article');
-    await expect(cards).toHaveCount(8);
+    const rows = page.locator('article');
+    await expect(rows).toHaveCount(8);
 
-    const images = cards.locator('img');
+    const images = rows.locator('img');
     await expect(images).toHaveCount(3);
-    await expect(cards.locator('[data-cover-tile]')).toHaveCount(5);
+    await expect(rows.locator('[data-cover-tile]')).toHaveCount(5);
     await expect.poll(() =>
       images.evaluateAll((nodes) =>
         nodes.every((node) => {
@@ -510,7 +554,7 @@ test.describe('Feed Card', () => {
     ).toBe(true);
   });
 
-  test('keeps every card in each desktop row the same height', async ({ page, baseURL }) => {
+  test('Check this link has visible focus ring and navigates to /?url= without starting a check', async ({ page, baseURL }) => {
     verifyBackend = await installBackendFake(page, {
       baseURL,
       allowCovers: true,
@@ -519,31 +563,67 @@ test.describe('Feed Card', () => {
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/feed');
-    const cards = page.locator('article');
-    await expect(cards).toHaveCount(8);
-    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const rows = page.locator('article');
+    await expect(rows).toHaveCount(8);
 
-    const boxes = await cards.evaluateAll((nodes) =>
-      nodes.map((node) => {
-        const box = node.getBoundingClientRect();
-        return { top: box.top, height: box.height };
-      })
-    );
-    const rows: Array<typeof boxes> = [];
-    for (const box of boxes) {
-      const row = rows.find((items) => Math.abs(items[0].top - box.top) <= 1);
-      if (row) row.push(box);
-      else rows.push([box]);
+    // Rows stack 1 per row vertically on desktop
+    const tops = await rows.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)));
+    for (let i = 1; i < tops.length; i++) {
+      expect(tops[i]).toBeGreaterThan(tops[i - 1]);
     }
-    expect(rows.map((row) => row.length)).toEqual([3, 3, 2]);
-    for (const row of rows) {
-      const heights = row.map((box) => box.height);
-      expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+
+    const firstCheckLink = page.getByRole('link', {
+      name: 'Check this: Highland community council considers updated solar canopy ordinance',
+    });
+    await firstCheckLink.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(firstCheckLink).toBeFocused();
+    const outlineStyle = await firstCheckLink.evaluate((el) => window.getComputedStyle(el).outlineStyle);
+    expect(outlineStyle).not.toBe('none');
+
+    await firstCheckLink.click();
+    await expect(page).toHaveURL(/\/\?url=https%3A%2F%2Fexample\.org%2Fstory%2Fsolar-canopy-ordinance$/);
+    await expect(page.locator('#evidence-article')).toHaveValue('https://example.org/story/solar-canopy-ordinance');
+    await expect(page.getByRole('region', { name: 'Example result' })).toBeVisible();
+  });
+
+  test('no sideways scroll at 360px and 390px with a very long unbroken headline and byline', async ({ page, baseURL }) => {
+    const longHeadline = 'UnbrokenFeedHeadline'.repeat(5);
+    const longPublisher = 'VeryLongUnbrokenPublisherNameWithoutSpaces'.repeat(2);
+    verifyBackend = await installBackendFake(page, {
+      baseURL,
+      allowCovers: true,
+      onFeedArticles: () => [
+        {
+          article: {
+            id: 'long_1',
+            hn_id: 99,
+            title: longHeadline,
+            url: 'https://example.org/story/long-item',
+            source: 'Hacker News',
+            publisher: longPublisher,
+            published_at: '2026-11-01T10:00:00Z',
+            hn_score: 412,
+            image_url: null,
+          },
+        },
+      ],
+    });
+
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/feed');
+      await expect(page.getByText(longHeadline)).toBeVisible();
+      const scrollFits = await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      );
+      expect(scrollFits, `Sideways scroll detected on /feed at ${width}px`).toBe(true);
     }
   });
 
-  for (const width of [1280, 360]) {
-    test(`passes axe with loaded Feed Cards at width ${width}`, async ({ page, baseURL }) => {
+  for (const width of [1280, 390]) {
+    test(`passes axe with loaded Feed Rows at width ${width}`, async ({ page, baseURL }) => {
       verifyBackend = await installBackendFake(page, {
         baseURL,
         allowCovers: true,

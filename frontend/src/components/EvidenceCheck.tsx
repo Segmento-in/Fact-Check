@@ -162,6 +162,7 @@ export function EvidenceCheck() {
     checking.current = true;
     setBusy('evidence'); setError(null);
     setChecksByClaim(current => ({ ...current, [claim.id]: { status: 'running' } }));
+    selectedHeading.current?.focus();
     try {
       const checked = await workflow.checkEvidence({
         contentId: saved.contentId,
@@ -451,28 +452,32 @@ export function EvidenceCheck() {
                     </div>
                   )}
 
-                  {currentCheck && currentCheck.status !== 'running' && <div className="mt-6 space-y-4" aria-live="polite">
-                    {currentCheck.status === 'failed'
-                      ? <div role="alert" className="space-y-4 rounded-xl border border-hairline bg-canvas p-6 shadow-float">
-                          <div>
-                            <h3 className="flex items-start gap-2.5 text-[26px] font-medium leading-[1.3] tracking-[-0.015em] text-ink">
-                              <CircleAlert size={ICON_SIZE_SM} strokeWidth={ICON_STROKE} aria-hidden="true" className="mt-2.5 shrink-0" />
-                              <span>We could not finish this check</span>
-                            </h3>
-                            <p className="mt-2 text-sm text-ink">{currentCheck.message}</p>
-                          </div>
-                          <div className="flex flex-wrap gap-3">
-                            <button type="button" disabled={busy !== null} className={button} onClick={() => void checkClaim(selected)}>Try again</button>
-                            <button type="button" disabled={busy !== null} onClick={() => setChoosing(true)} className={secondaryButton}>Change claim</button>
-                          </div>
-                        </div>
-                      : <LiveEvidenceResult
-                          data={currentCheck.data}
-                          busy={busy !== null}
-                          onCheckAgain={() => void checkClaim(selected)}
-                          onChangeClaim={() => setChoosing(true)}
-                        />}
-                  </div>}
+                  <div aria-live="polite">
+                    {currentCheck && currentCheck.status !== 'running' && (
+                      <div className="mt-6 space-y-4">
+                        {currentCheck.status === 'failed'
+                          ? <div role="alert" className="space-y-4 rounded-xl border border-hairline bg-canvas p-6 shadow-float">
+                              <div>
+                                <h3 className="flex items-start gap-2.5 text-[26px] font-medium leading-[1.3] tracking-[-0.015em] text-ink">
+                                  <CircleAlert size={ICON_SIZE_SM} strokeWidth={ICON_STROKE} aria-hidden="true" className="mt-2.5 shrink-0" />
+                                  <span>We could not finish this check</span>
+                                </h3>
+                                <p className="mt-2 text-sm text-ink">{currentCheck.message}</p>
+                              </div>
+                              <div className="flex flex-wrap gap-3">
+                                <button type="button" disabled={busy !== null} className={button} onClick={() => void checkClaim(selected)}>Try again</button>
+                                <button type="button" disabled={busy !== null} onClick={() => setChoosing(true)} className={secondaryButton}>Change claim</button>
+                              </div>
+                            </div>
+                          : <LiveEvidenceResult
+                              data={currentCheck.data}
+                              busy={busy !== null}
+                              onCheckAgain={() => void checkClaim(selected)}
+                              onChangeClaim={() => setChoosing(true)}
+                            />}
+                      </div>
+                    )}
+                  </div>
                 </section>
               </div>
             )}

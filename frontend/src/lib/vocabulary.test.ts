@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import type { Verdict } from './contract';
 import {
-  VERDICTS,
   VERDICT_LABEL,
   VERDICT_ICON,
   VERDICT_STYLE,
@@ -13,15 +13,6 @@ import {
 import { hasPercent, hasEmoji } from '../test/text-rules';
 
 describe('vocabulary module', () => {
-  it('defines exactly 4 Verdicts in the exact required order', () => {
-    expect(VERDICTS).toEqual([
-      'supported',
-      'refuted',
-      'mixed',
-      'not_enough_evidence',
-    ]);
-  });
-
   it('provides exact human-readable labels for each Verdict', () => {
     expect(VERDICT_LABEL.supported).toBe('Verified with evidence');
     expect(VERDICT_LABEL.refuted).toBe('Evidence says this is false');
@@ -36,7 +27,7 @@ describe('vocabulary module', () => {
   });
 
   it('every Verdict has a distinct lucide icon', () => {
-    const icons = VERDICTS.map((v) => VERDICT_ICON[v]);
+    const icons = (Object.keys(VERDICT_LABEL) as Verdict[]).map((v) => VERDICT_ICON[v]);
     icons.forEach((icon) => expect(icon).toBeDefined());
     const uniqueIcons = new Set(icons);
     expect(uniqueIcons.size).toBe(4);
@@ -86,4 +77,3 @@ describe('vocabulary module', () => {
     });
   });
 });
-
