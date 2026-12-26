@@ -312,6 +312,83 @@ test.describe('App E2E', () => {
     expect(quotes.after).toContain('\u201D');
   });
 
+  test('Desktop 1280px Published date line stays on one line without wrapping', async ({ page, baseURL }) => {
+    verifyBackend = await installBackendFake(page, {
+      baseURL,
+      allowEvidence: true,
+      onEvidenceCheck: (claimId) => ({
+        status: 200,
+        body: {
+          status: 'ok',
+          schema_version: 1,
+          outcome: 'checked',
+          message: 'Done.',
+          claim_id: claimId,
+          verdict: 'supported',
+          confidence: 'fairly_sure',
+          proofs: [
+            {
+              tag: 'E1',
+              stance: 'supports',
+              quote: 'The Riverford bridge opened in 2024.',
+              url: 'https://www.reuters.com/world/riverford-bridge',
+              host: 'reuters.com',
+              site_name: 'Reuters',
+              title: 'Riverford report',
+              published_date: '2026-12-26',
+              fetched_at: '2026-12-26T09:41:07Z',
+              provider: 'tavily',
+              preferred: true,
+              copy_group_id: 'G1',
+            },
+          ],
+          counts: {
+            supports: 1,
+            supports_only_part: 0,
+            opposes: 0,
+            says_nothing: 0,
+            sites: { supports: 1, supports_only_part: 0, opposes: 0 },
+          },
+          passages_removed: 0,
+          search_notes: {
+            queries_run: 3,
+            queries_failed: 0,
+            results_skipped: 0,
+            low_relevance_dropped: 0,
+            social_skipped: 0,
+            origin_excluded: 0,
+            duplicates_merged: 0,
+            passages_judged: 1,
+            passages_trimmed: 0,
+            fallback_used: false,
+            fallback_issue: null,
+            tavily_issue: null,
+          },
+        },
+      }),
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+
+    await page.locator('#evidence-article').fill('https://example.org/riverford-story');
+    await page.getByRole('button', { name: 'Extract article and Claims' }).click();
+    await page.getByRole('button', { name: 'Riverford bridge opened in 2024.' }).click();
+
+    const published = page.getByText('Published: 26 Dec 2026');
+    await expect(published).toBeVisible();
+    const layout = await published.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const lines = new Set(Array.from(range.getClientRects()).map(rect => Math.round(rect.top)));
+      return {
+        lines: lines.size,
+        whiteSpace: window.getComputedStyle(el).whiteSpace,
+      };
+    });
+    expect(layout.lines).toBe(1);
+    expect(layout.whiteSpace).toBe('nowrap');
+  });
+
   test('Phone 360x740 on /, /feed, and /report/unknown: no sideways scroll', async ({ page, baseURL }) => {
     verifyBackend = await installBackendFake(page, {
       baseURL,

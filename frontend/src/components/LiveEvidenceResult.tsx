@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import { ExternalLink, RotateCw } from 'lucide-react';
 import type { Stance } from '@/lib/contract';
 import type { EvidenceCheckOk, EvidenceCheckProof } from '@/lib/evidence-contract';
-import { formatDate } from '@/lib/format';
+import { formatDate, isOlderPage } from '@/lib/format';
 import { ICON_SIZE, ICON_SIZE_SM, ICON_STROKE, TALLY_BAR_CLASS } from '@/lib/vocabulary';
 import { VerdictChip } from './VerdictChip';
 import { ConfidenceLine } from './ConfidenceLine';
@@ -61,8 +61,10 @@ function QuoteText({ text }: { text: string }) {
 }
 
 function ProofRow({ proof }: { proof: EvidenceCheckProof }) {
+  const older = isOlderPage(proof.publishedDate);
+
   return (
-    <article className="grid grid-cols-1 gap-2 py-3.5 @2xl:grid-cols-[150px_minmax(0,1fr)_130px] @2xl:gap-5">
+    <article className="grid grid-cols-1 gap-2 py-3.5 @2xl:grid-cols-[150px_minmax(0,1fr)_150px] @2xl:gap-5">
       <div className="min-w-0">
         <h4 className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{proof.siteName}</h4>
         <p className="mt-0.5 text-xs text-ink-secondary">{STANCE_SENTENCE[proof.stance]}</p>
@@ -83,12 +85,17 @@ function ProofRow({ proof }: { proof: EvidenceCheckProof }) {
       </div>
 
       <div className="flex flex-col gap-0.5 text-xs text-ink-secondary @2xl:text-right">
-        <span>
-          {proof.publishedDate
-            ? `Published: ${formatDate(proof.publishedDate)}`
-            : 'Publication date not supplied'}
-        </span>
-        <span>
+        {older && (
+          <span className="font-semibold text-older">Older page</span>
+        )}
+        {proof.publishedDate ? (
+          <span className={`whitespace-nowrap ${older ? 'font-semibold text-older' : ''}`}>
+            Published: {formatDate(proof.publishedDate)}
+          </span>
+        ) : (
+          <span>Publication date not supplied</span>
+        )}
+        <span className="whitespace-nowrap">
           Fetched: <time dateTime={proof.fetchedAt}>{formatDate(proof.fetchedAt)}</time>
         </span>
       </div>

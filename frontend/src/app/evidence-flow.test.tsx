@@ -1238,6 +1238,77 @@ describe('T5 live evidence check', () => {
     expect(await screen.findByText('4 passages: 2 agree, 2 disagree')).toBeInTheDocument();
   });
 
+  it('renders Older page above Published only when published more than 12 months before frozen today', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-26T12:00:00Z'));
+
+    checkReply = () =>
+      makeCheckOk({
+        proofs: [
+          {
+            ...validProof,
+            tag: 'E1',
+            published_date: '2025-12-25',
+            host: 'bbc.com',
+            site_name: 'BBC',
+            copy_group_id: 'G1',
+          },
+          {
+            ...validProof,
+            tag: 'E2',
+            published_date: '2025-12-26',
+            url: 'https://apnews.com/2',
+            host: 'apnews.com',
+            site_name: 'Associated Press',
+            copy_group_id: 'G2',
+          },
+          {
+            ...validProof,
+            tag: 'E3',
+            published_date: null,
+            url: 'https://thehindu.com/3',
+            host: 'thehindu.com',
+            site_name: 'The Hindu',
+            copy_group_id: 'G3',
+          },
+        ],
+        counts: {
+          supports: 3,
+          supports_only_part: 0,
+          opposes: 0,
+          says_nothing: 0,
+          sites: { supports: 3, supports_only_part: 0, opposes: 0 },
+        },
+        search_notes: {
+          queries_run: 3,
+          queries_failed: 0,
+          results_skipped: 0,
+          low_relevance_dropped: 0,
+          social_skipped: 0,
+          origin_excluded: 0,
+          duplicates_merged: 0,
+          passages_judged: 3,
+          passages_trimmed: 0,
+          fallback_used: false,
+          fallback_issue: null,
+          tavily_issue: null,
+        },
+      });
+
+    await extractAndChoose();
+
+    const olderNotes = await screen.findAllByText('Older page');
+    expect(olderNotes).toHaveLength(1);
+    const oldPublished = screen.getByText('Published: 25 Dec 2025');
+    expect(olderNotes[0]).toHaveClass('font-semibold', 'text-older');
+    expect(oldPublished).toHaveClass('font-semibold', 'text-older');
+    expect(olderNotes[0].compareDocumentPosition(oldPublished) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const exactPublished = screen.getByText('Published: 26 Dec 2025');
+    expect(exactPublished).not.toHaveClass('text-older');
+    expect(screen.getByText('Publication date not supplied')).not.toHaveClass('text-older');
+  });
+
   it('F7 & FA4: shows notes only when counts are above 0 and uses plural wording above 1', async () => {
     // All 0 -> no notes
     await extractAndChoose();

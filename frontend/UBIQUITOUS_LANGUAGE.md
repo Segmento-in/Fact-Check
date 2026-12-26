@@ -80,6 +80,7 @@ Status: **v3.8** (2026-12-22). Split from the single v1 file and updated to the 
 | **Confidence Line** | The Confidence in words beside the Verdict Chip. | Score line |
 | **Proof Card** | One Passage on screen: site name, exact quote, link, dates and Stance sentence. | Publisher Card, Source Card |
 | **Proof Group** | Agrees, Agrees with only part, or Disagrees (empty group says "None found"); says-nothing Passages are only a count. | Publisher group |
+| **Older page** | Red note shown above the publication date when a page was published more than 12 months before today (UTC dates only; no note if no date). | Old article, stale source |
 | **Next Steps** | The "what to do next" text in a Report. | Recommendation |
 | **How We Checked** | One line saying how the check was done. | Methodology, analysis |
 | **Checked by a Person** | A planned label shown after an Editor confirms or changes a Claim (not shown on screen today). | Verified by human, moderated |

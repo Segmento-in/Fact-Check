@@ -28,3 +28,27 @@ export function formatDate(isoString: string | null | undefined): string {
   return `${day} ${month} ${year}`;
 }
 
+const OLDER_PAGE_MONTHS = 12;
+
+/**
+ * True only when publishedDate is strictly more than 12 calendar months before today (UTC dates only).
+ */
+export function isOlderPage(
+  publishedDate: string | null | undefined,
+  today: Date | string = new Date()
+): boolean {
+  if (!publishedDate) return false;
+  const pub = new Date(publishedDate);
+  const ref = typeof today === 'string' ? new Date(today) : today;
+  if (Number.isNaN(pub.getTime()) || Number.isNaN(ref.getTime())) return false;
+
+  const pubUtcDay = Date.UTC(pub.getUTCFullYear(), pub.getUTCMonth(), pub.getUTCDate());
+  const totalMonths = ref.getUTCFullYear() * 12 + ref.getUTCMonth() - OLDER_PAGE_MONTHS;
+  const cutoffYear = Math.floor(totalMonths / 12);
+  const cutoffMonth = ((totalMonths % 12) + 12) % 12;
+  const maxDay = new Date(Date.UTC(cutoffYear, cutoffMonth + 1, 0)).getUTCDate();
+  const cutoffUtcDay = Date.UTC(cutoffYear, cutoffMonth, Math.min(ref.getUTCDate(), maxDay));
+
+  return pubUtcDay < cutoffUtcDay;
+}
+
