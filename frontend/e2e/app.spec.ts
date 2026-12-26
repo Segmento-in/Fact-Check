@@ -180,6 +180,41 @@ test.describe('App E2E', () => {
     await expect(page.getByRole('region', { name: 'Example result' })).toBeVisible();
   });
 
+  test('Mobile 390px failed check: shows Could Not Finish card, Try again, Change claim, and no sideways scroll', async ({ page, baseURL }) => {
+    verifyBackend = await installBackendFake(page, {
+      baseURL,
+      allowEvidence: true,
+      onEvidenceCheck: () => ({
+        status: 429,
+        body: {
+          status: 'could_not_finish',
+          reason: 'daily_limit_reached',
+          message: 'The free daily limit is used up. Please try again tomorrow.',
+        },
+      }),
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+
+    await page.locator('#evidence-article').fill('https://example.org/riverford-story');
+    await page.getByRole('button', { name: 'Extract article and Claims' }).click();
+    await page.getByRole('button', { name: 'Riverford bridge opened in 2024.' }).click();
+
+    const evidenceRegion = page.getByRole('region', { name: 'Evidence for this claim' });
+    const alert = evidenceRegion.getByRole('alert');
+    await expect(alert).toBeVisible();
+    await expect(alert.getByRole('heading', { level: 3, name: 'We could not finish this check' })).toBeVisible();
+    await expect(alert).toContainText('The free daily limit is used up. Please try again tomorrow.');
+    await expect(alert.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(alert.getByRole('button', { name: 'Change claim' })).toBeVisible();
+    expect(await page.locator('[data-verdict]').count()).toBe(0);
+
+    const scrollFits = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    );
+    expect(scrollFits, 'Sideways scroll detected on failed check at 390px').toBe(true);
+  });
+
   test('Phone 360x740 on /, /feed, and /report/unknown: no sideways scroll', async ({ page, baseURL }) => {
     verifyBackend = await installBackendFake(page, {
       baseURL,

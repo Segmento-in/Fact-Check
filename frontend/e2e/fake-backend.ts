@@ -115,6 +115,7 @@ export interface BackendFakeOptions {
   onFeedArticles?: () => typeof FEED_FIXTURE_ARTICLES;
   allowCovers?: boolean;
   allowEvidence?: boolean;
+  onEvidenceCheck?: (claimId?: string) => { status: number; body: Record<string, unknown> } | undefined;
 }
 
 export async function installBackendFake(page: Page, options: BackendFakeOptions = {}) {
@@ -218,6 +219,15 @@ export async function installBackendFake(page: Page, options: BackendFakeOptions
 
       if (url.pathname === '/api/evidence/check') {
         const body = request.postDataJSON() as { claim_id?: string };
+        const override = options.onEvidenceCheck?.(body.claim_id);
+        if (override) {
+          return route.fulfill({
+            status: override.status,
+            headers,
+            contentType: 'application/json',
+            body: JSON.stringify(override.body),
+          });
+        }
         const isFirst = body.claim_id === claims[0].id;
         return route.fulfill({
           status: 200,

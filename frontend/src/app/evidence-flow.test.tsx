@@ -822,7 +822,13 @@ describe('T5 live evidence check', () => {
     const status = await screen.findByRole('status');
     expect(status).toHaveTextContent('Finding evidence for this claim...');
     expect(status.textContent).not.toMatch(/Checking source \d+ of \d+/);
-    expect(document.querySelector('[data-loading-skeleton]')).not.toBeNull();
+    const skeleton = document.querySelector('[data-loading-skeleton]') as HTMLElement | null;
+    expect(skeleton).not.toBeNull();
+    const evidenceSection = screen.getByRole('region', { name: 'Evidence for this claim' });
+    const selectedClaimText = within(screen.getByRole('region', { name: 'Selected claim' })).getAllByText(claim.claim_text)[0];
+    expect(evidenceSection.contains(status)).toBe(true);
+    expect(selectedClaimText.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(status.compareDocumentPosition(skeleton!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector('.animate-spin')).toBeNull();
     expect(screen.getByRole('button', { name: 'Change claim' })).toBeDisabled();
 
@@ -1188,8 +1194,12 @@ describe('T5 live evidence check', () => {
       await extractAndChoose();
 
       const alert = await screen.findByRole('alert');
-      expect(alert).toHaveTextContent('We could not finish this check');
+      expect(within(alert).getByRole('heading', { level: 3, name: 'We could not finish this check' })).toBeInTheDocument();
       expect(alert).toHaveTextContent(expectedText);
+      expect(within(alert).getByRole('button', { name: 'Try again' })).toBeEnabled();
+      expect(within(alert).getByRole('button', { name: 'Change claim' })).toBeEnabled();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(document.querySelector('[data-loading-skeleton]')).toBeNull();
       expect(document.querySelector('[data-verdict]')).toBeNull();
       expect(document.body.textContent).not.toContain('reply_truncated');
       if (reason !== 'busy') expect(document.body.textContent).not.toContain(reason);
@@ -1198,7 +1208,7 @@ describe('T5 live evidence check', () => {
 
       checkStatus = 200;
       checkReply = () => makeCheckOk();
-      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
 
       expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
       expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(2);

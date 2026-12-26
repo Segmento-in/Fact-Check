@@ -78,6 +78,7 @@ function articleHost(rawUrl: string | undefined): string {
 }
 
 const button = 'min-h-11 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-deep active:bg-primary-press transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed';
+const secondaryButton = 'min-h-11 rounded-md border border-primary px-5 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none';
 const control = 'min-h-11 w-full rounded-md border border-hairline-input bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-mute focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60';
 const panel = 'rounded-xl border border-hairline bg-canvas p-5 sm:p-6 shadow-card';
 
@@ -398,17 +399,6 @@ export function EvidenceCheck() {
                   <span>All {saved.claims.length} {saved.claims.length === 1 ? 'claim' : 'claims'}</span>
                 </button>
 
-                {busy === 'evidence' && (
-                  <p role="status" className="text-sm font-medium text-primary">
-                    Finding evidence for this claim...
-                  </p>
-                )}
-                {error && (
-                  <p role="alert" className="rounded-lg border border-hairline bg-canvas p-4 text-ink">
-                    {error}
-                  </p>
-                )}
-
                 <section className={`${panel} min-w-0`} aria-labelledby="selected-heading">
                   <h2 ref={selectedHeading} tabIndex={-1} id="selected-heading" className="rounded-sm text-sm font-medium text-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">Selected claim</h2>
                   <p className="mt-4 max-w-3xl whitespace-pre-wrap break-words text-xl font-medium leading-relaxed text-ink sm:text-2xl">{selected.claimText}</p>
@@ -424,29 +414,39 @@ export function EvidenceCheck() {
                 <section className="min-w-0 py-2" aria-labelledby="evidence-heading">
                   <h2 id="evidence-heading" className="text-2xl text-ink">Evidence for this claim</h2>
                   {currentCheck?.status === 'running' && (
-                    <div className="mt-6 space-y-4">
-                      <div data-loading-skeleton="" aria-hidden="true" className="animate-pulse motion-reduce:animate-none space-y-4">
-                        <div className="flex items-center gap-3">
-                          <div className="h-7 w-44 rounded-pill bg-hairline" />
-                          <div className="h-4 w-24 rounded bg-hairline" />
+                    <div className="mt-6 space-y-5">
+                      <p role="status" className="text-sm font-medium text-primary">
+                        Finding evidence for this claim...
+                      </p>
+                      <div data-loading-skeleton="" aria-hidden="true" className="animate-pulse motion-reduce:animate-none">
+                        <div className="h-[35px] w-full max-w-[309px] rounded-md bg-hairline" />
+                        <div className="mt-6 border-t-2 border-ink pt-5">
+                          <div className="space-y-3">
+                            {[0, 1, 2].flatMap(group =>
+                              ['w-1/4', 'w-full', 'w-[70%]'].map((width, index) => (
+                                <div key={`${group}-${index}`} className={`h-[14px] ${width} rounded-sm bg-hairline`} />
+                              ))
+                            )}
+                          </div>
                         </div>
-                        <div className="h-28 rounded-xl bg-hairline" />
-                        <div className="h-28 rounded-xl bg-hairline" />
                       </div>
-                      <button type="button" disabled={busy !== null} onClick={() => setChoosing(true)} className="min-h-11 rounded-pill border border-primary px-5 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none">Change claim</button>
+                      <button type="button" disabled={busy !== null} onClick={() => setChoosing(true)} className={secondaryButton}>Change claim</button>
                     </div>
                   )}
 
                   {currentCheck && currentCheck.status !== 'running' && <div className="mt-6 space-y-4" aria-live="polite">
                     {currentCheck.status === 'failed'
-                      ? <div role="alert" className="space-y-4 rounded-xl border border-hairline bg-canvas p-5 shadow-card">
+                      ? <div role="alert" className="space-y-4 rounded-xl border border-hairline bg-canvas p-6 shadow-float">
                           <div>
-                            <h3 className="font-medium text-ink">We could not finish this check</h3>
-                            <p className="mt-1 text-sm text-ink-secondary">{currentCheck.message}</p>
+                            <h3 className="flex items-start gap-2.5 text-[26px] font-medium leading-[1.3] tracking-[-0.015em] text-ink">
+                              <CircleAlert size={ICON_SIZE_SM} strokeWidth={ICON_STROKE} aria-hidden="true" className="mt-2.5 shrink-0" />
+                              <span>We could not finish this check</span>
+                            </h3>
+                            <p className="mt-2 text-sm text-ink">{currentCheck.message}</p>
                           </div>
                           <div className="flex flex-wrap gap-3">
                             <button type="button" disabled={busy !== null} className={button} onClick={() => void checkClaim(selected)}>Try again</button>
-                            <button type="button" disabled={busy !== null} onClick={() => setChoosing(true)} className="min-h-11 rounded-pill border border-primary px-5 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-canvas-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none">Change claim</button>
+                            <button type="button" disabled={busy !== null} onClick={() => setChoosing(true)} className={secondaryButton}>Change claim</button>
                           </div>
                         </div>
                       : <LiveEvidenceResult
