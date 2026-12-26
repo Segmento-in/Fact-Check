@@ -1,9 +1,11 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { ExternalLink, RotateCw } from 'lucide-react';
 import type { Stance } from '@/lib/contract';
 import type { EvidenceCheckOk, EvidenceCheckProof } from '@/lib/evidence-contract';
 import { formatDate } from '@/lib/format';
+import { ICON_SIZE, ICON_SIZE_SM, ICON_STROKE, TALLY_BAR_CLASS } from '@/lib/vocabulary';
 import { VerdictChip } from './VerdictChip';
 import { ConfidenceLine } from './ConfidenceLine';
 
@@ -15,9 +17,18 @@ export const STANCE_SENTENCE: Record<Stance, string> = {
 };
 
 const primaryButton =
-  'min-h-11 rounded-pill bg-primary px-5 py-2.5 text-sm font-medium text-on-primary hover:bg-primary-deep active:bg-primary-press transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed';
+  'inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-deep active:bg-primary-press transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed';
 const secondaryButton =
-  'min-h-11 rounded-pill border border-primary px-5 py-2.5 text-sm font-medium text-primary hover:bg-canvas-soft transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed';
+  'inline-flex min-h-11 items-center gap-2 rounded-md border border-primary px-5 py-2.5 text-sm font-medium text-primary hover:bg-canvas-soft transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed';
+
+function formatTallyText(agrees: number, part: number, disagrees: number): string {
+  const total = agrees + part + disagrees;
+  const parts: string[] = [];
+  if (agrees > 0) parts.push(`${agrees} ${agrees === 1 ? 'agrees' : 'agree'}`);
+  if (part > 0) parts.push(`${part} ${part === 1 ? 'agrees with only part' : 'agree with only part'}`);
+  if (disagrees > 0) parts.push(`${disagrees} ${disagrees === 1 ? 'disagrees' : 'disagree'}`);
+  return `${total} ${total === 1 ? 'passage' : 'passages'}: ${parts.join(', ')}`;
+}
 
 function QuoteText({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
@@ -28,7 +39,7 @@ function QuoteText({ text }: { text: string }) {
     <div>
       <blockquote
         id={id}
-        className={`max-w-prose whitespace-pre-wrap break-words text-base leading-relaxed text-ink ${
+        className={`max-w-prose whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed text-ink before:content-['“'] after:content-['”'] ${
           long && !expanded ? 'line-clamp-4' : ''
         }`}
       >
@@ -40,7 +51,7 @@ function QuoteText({ text }: { text: string }) {
           aria-expanded={expanded}
           aria-controls={id}
           onClick={() => setExpanded(current => !current)}
-          className="mt-2 inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-deep focus-visible:outline-2 focus-visible:outline-primary"
+          className="mt-1 inline-flex min-h-11 items-center rounded-sm text-xs font-medium text-primary underline underline-offset-4 hover:text-primary-deep focus-visible:outline-2 focus-visible:outline-primary"
         >
           {expanded ? 'Show less' : 'Show full quote'}
         </button>
@@ -49,38 +60,37 @@ function QuoteText({ text }: { text: string }) {
   );
 }
 
-function LiveProofCard({ proof }: { proof: EvidenceCheckProof }) {
+function ProofRow({ proof }: { proof: EvidenceCheckProof }) {
   return (
-    <article className="space-y-3 rounded-xl border border-hairline bg-canvas p-5 shadow-card">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 className="text-base font-medium text-ink">{proof.siteName}</h4>
-        <p className="rounded-md bg-canvas-soft px-3 py-1 text-sm font-medium text-ink">
-          {STANCE_SENTENCE[proof.stance]}
-        </p>
+    <article className="grid grid-cols-1 gap-2 py-3.5 @2xl:grid-cols-[150px_minmax(0,1fr)_130px] @2xl:gap-5">
+      <div className="min-w-0">
+        <h4 className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{proof.siteName}</h4>
+        <p className="mt-0.5 text-xs text-ink-secondary">{STANCE_SENTENCE[proof.stance]}</p>
       </div>
 
-      <QuoteText text={proof.quote} />
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3 text-sm text-ink-secondary">
+      <div className="min-w-0">
+        <QuoteText text={proof.quote} />
         <a
           href={proof.url}
           target="_blank"
           rel="noopener noreferrer"
           referrerPolicy="no-referrer"
-          className="inline-flex min-h-11 items-center rounded-sm font-medium text-primary underline underline-offset-4 hover:text-primary-deep focus-visible:outline-2 focus-visible:outline-primary"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-sm text-xs font-medium text-primary hover:text-primary-deep focus-visible:outline-2 focus-visible:outline-primary"
         >
-          Read source article
+          <span>Read source article</span>
+          <ExternalLink size={ICON_SIZE_SM} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
         </a>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
-          <span>
-            {proof.publishedDate
-              ? `Published: ${formatDate(proof.publishedDate)}`
-              : 'Publication date not supplied'}
-          </span>
-          <span>
-            Fetched: <time dateTime={proof.fetchedAt}>{formatDate(proof.fetchedAt)}</time>
-          </span>
-        </div>
+      </div>
+
+      <div className="flex flex-col gap-0.5 text-xs text-ink-secondary @2xl:text-right">
+        <span>
+          {proof.publishedDate
+            ? `Published: ${formatDate(proof.publishedDate)}`
+            : 'Publication date not supplied'}
+        </span>
+        <span>
+          Fetched: <time dateTime={proof.fetchedAt}>{formatDate(proof.fetchedAt)}</time>
+        </span>
       </div>
     </article>
   );
@@ -97,17 +107,49 @@ export function LiveEvidenceResult({
   onCheckAgain: () => void;
   onChangeClaim: () => void;
 }) {
-  const supports = data.proofs.filter(
-    proof => proof.stance === 'supports' || proof.stance === 'supports_only_part'
-  );
-  const challenges = data.proofs.filter(proof => proof.stance === 'opposes');
+  const agrees = data.proofs.filter(proof => proof.stance === 'supports');
+  const agreesWithPart = data.proofs.filter(proof => proof.stance === 'supports_only_part');
+  const disagrees = data.proofs.filter(proof => proof.stance === 'opposes');
+
+  const barGroups = [
+    { key: 'supports', count: agrees.length, barClass: TALLY_BAR_CLASS.supports },
+    { key: 'supports_only_part', count: agreesWithPart.length, barClass: TALLY_BAR_CLASS.supports_only_part },
+    { key: 'opposes', count: disagrees.length, barClass: TALLY_BAR_CLASS.opposes },
+  ].filter(group => group.count > 0);
+  const tallyTotal = agrees.length + agreesWithPart.length + disagrees.length;
+
+  const groups = [
+    { title: `Agrees (${agrees.length})`, items: agrees },
+    { title: `Agrees with only part (${agreesWithPart.length})`, items: agreesWithPart },
+    { title: `Disagrees (${disagrees.length})`, items: disagrees },
+  ];
 
   return (
-    <div className="mt-6 space-y-6">
+    <div className="@container mt-6 space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <VerdictChip verdict={data.verdict} />
         <ConfidenceLine confidence={data.confidence} />
       </div>
+
+      {tallyTotal > 0 && (
+        <div className="space-y-1.5">
+          <div aria-hidden="true" className="flex gap-1">
+            {barGroups.flatMap((group, groupIndex) =>
+              Array.from({ length: group.count }, (_, index) => (
+                <span
+                  key={`${group.key}-${index}`}
+                  className={`h-2 flex-1 max-w-[44px] rounded-[2px] ${group.barClass}${
+                    groupIndex > 0 && index === 0 ? ' ml-2' : ''
+                  }`}
+                />
+              ))
+            )}
+          </div>
+          <p className="text-xs text-ink-secondary">
+            {formatTallyText(agrees.length, agreesWithPart.length, disagrees.length)}
+          </p>
+        </div>
+      )}
 
       {data.outcome === 'no_usable_evidence' && (
         <p className="text-sm leading-relaxed text-ink-secondary">
@@ -115,21 +157,16 @@ export function LiveEvidenceResult({
         </p>
       )}
 
-      <div className="space-y-5">
-        {[
-          { title: 'Supports', items: supports },
-          { title: 'Challenges', items: challenges },
-        ].map(({ title, items }) => (
-          <div key={title} className="space-y-3">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-ink-secondary">
-              {title}
-            </h3>
+      <div className="space-y-7">
+        {groups.map(({ title, items }) => (
+          <div key={title} className="border-t-2 border-ink pt-2">
+            <h3 className="text-sm font-semibold text-ink">{title}</h3>
             {items.length === 0 ? (
-              <p className="text-sm text-ink-secondary">None found</p>
+              <p className="mt-2 text-sm text-ink-secondary">None found</p>
             ) : (
-              <div className="space-y-3">
+              <div className="mt-1 divide-y divide-hairline border-b border-hairline">
                 {items.map(proof => (
-                  <LiveProofCard key={proof.tag} proof={proof} />
+                  <ProofRow key={proof.tag} proof={proof} />
                 ))}
               </div>
             )}
@@ -176,7 +213,8 @@ export function LiveEvidenceResult({
 
       <div className="flex flex-wrap gap-3">
         <button type="button" disabled={busy} className={primaryButton} onClick={onCheckAgain}>
-          Check again
+          <RotateCw size={ICON_SIZE} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
+          <span>Check again</span>
         </button>
         <button type="button" disabled={busy} className={secondaryButton} onClick={onChangeClaim}>
           Change claim
@@ -185,4 +223,3 @@ export function LiveEvidenceResult({
     </div>
   );
 }
-

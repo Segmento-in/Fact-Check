@@ -215,6 +215,103 @@ test.describe('App E2E', () => {
     expect(scrollFits, 'Sideways scroll detected on failed check at 390px').toBe(true);
   });
 
+  test('Result with long site name and unbroken quote has no sideways scroll at 390px and 1024px', async ({ page, baseURL }) => {
+    const longSite = 'verylongunbrokenpublishersubdomainregionalnewsnetwork.example.org';
+    const longUnbrokenQuote = `${'UnbrokenVerificationToken'.repeat(6)} https://example.org/${'x'.repeat(120)}`;
+    verifyBackend = await installBackendFake(page, {
+      baseURL,
+      allowEvidence: true,
+      onEvidenceCheck: (claimId) => ({
+        status: 200,
+        body: {
+          status: 'ok',
+          schema_version: 1,
+          outcome: 'checked',
+          message: 'Done.',
+          claim_id: claimId,
+          verdict: 'supported',
+          confidence: 'fairly_sure',
+          proofs: [
+            {
+              tag: 'E1',
+              stance: 'supports',
+              quote: longUnbrokenQuote,
+              url: 'https://www.reuters.com/world/riverford-bridge',
+              host: longSite,
+              site_name: longSite,
+              title: 'Riverford report',
+              published_date: '2026-11-30',
+              fetched_at: '2026-12-17T09:41:07Z',
+              provider: 'tavily',
+              preferred: true,
+              copy_group_id: 'G1',
+            },
+          ],
+          counts: {
+            supports: 1,
+            supports_only_part: 0,
+            opposes: 0,
+            says_nothing: 0,
+            sites: { supports: 1, supports_only_part: 0, opposes: 0 },
+          },
+          passages_removed: 0,
+          search_notes: {
+            queries_run: 3,
+            queries_failed: 0,
+            results_skipped: 0,
+            low_relevance_dropped: 0,
+            social_skipped: 0,
+            origin_excluded: 0,
+            duplicates_merged: 0,
+            passages_judged: 1,
+            passages_trimmed: 0,
+            fallback_used: false,
+            fallback_issue: null,
+            tavily_issue: null,
+          },
+        },
+      }),
+    });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.locator('#evidence-article').fill('https://example.org/riverford-story');
+    await page.getByRole('button', { name: 'Extract article and Claims' }).click();
+    await page.getByRole('button', { name: 'Riverford bridge opened in 2024.' }).click();
+    await expect(page.getByText('Verified with evidence')).toBeVisible();
+    await expect(page.getByText(longSite)).toBeVisible();
+
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      'Sideways scroll detected on result at 390px'
+    ).toBe(true);
+
+    await page.setViewportSize({ width: 1024, height: 800 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      'Sideways scroll detected on result at 1024px'
+    ).toBe(true);
+  });
+
+  test('Result quote renders CSS curly quotes via ::before and ::after without changing DOM text', async ({ page, baseURL }) => {
+    verifyBackend = await installBackendFake(page, { baseURL, allowEvidence: true });
+    await page.goto('/');
+
+    await page.locator('#evidence-article').fill('https://example.org/riverford-story');
+    await page.getByRole('button', { name: 'Extract article and Claims' }).click();
+    await page.getByRole('button', { name: 'Riverford bridge opened in 2024.' }).click();
+    await expect(page.getByText('Verified with evidence')).toBeVisible();
+
+    const quoteEl = page.getByRole('region', { name: 'Evidence for this claim' }).locator('blockquote');
+    await expect(quoteEl).toHaveText('The Riverford bridge opened in 2024.');
+    const quotes = await quoteEl.evaluate(el => ({
+      before: window.getComputedStyle(el, '::before').content,
+      after: window.getComputedStyle(el, '::after').content,
+    }));
+    expect(quotes.before).toContain('\u201C');
+    expect(quotes.after).toContain('\u201D');
+  });
+
   test('Phone 360x740 on /, /feed, and /report/unknown: no sideways scroll', async ({ page, baseURL }) => {
     verifyBackend = await installBackendFake(page, {
       baseURL,

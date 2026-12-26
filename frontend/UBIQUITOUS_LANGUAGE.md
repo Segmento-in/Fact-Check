@@ -79,7 +79,7 @@ Status: **v3.8** (2026-12-22). Split from the single v1 file and updated to the 
 | **Verdict Chip** | The icon and words that show the Verdict. | Badge, tag |
 | **Confidence Line** | The Confidence in words beside the Verdict Chip. | Score line |
 | **Proof Card** | One Passage on screen: site name, exact quote, link, dates and Stance sentence. | Publisher Card, Source Card |
-| **Proof Group** | Supports or Challenges; says-nothing Passages are only a count. | Publisher group |
+| **Proof Group** | Agrees, Agrees with only part, or Disagrees (empty group says "None found"); says-nothing Passages are only a count. | Publisher group |
 | **Next Steps** | The "what to do next" text in a Report. | Recommendation |
 | **How We Checked** | One line saying how the check was done. | Methodology, analysis |
 | **Checked by a Person** | A planned label shown after an Editor confirms or changes a Claim (not shown on screen today). | Verified by human, moderated |
@@ -145,7 +145,7 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 - The Check Page today accepts an Article link and sends its URL for Content Extraction; the other Content Kinds are Locked Kinds.
 - Saved **Verification Reports** on the **Report Dashboard** (`/report/[id]`) remain pending; today `/report/[id]` shows the not-found screen.
 - A **Verification Report** lists one **Verdict** per **Claim**, never one per Article.
-- On the Check Page, a checked **Claim** shows one **Verdict Chip**, one **Confidence Line** and zero or more **Proof Cards**, in two **Proof Groups**.
+- On the Check Page, a checked **Claim** shows one **Verdict Chip**, one **Confidence Line** and zero or more **Proof Cards**, in three **Proof Groups** (Agrees, Agrees with only part, Disagrees).
 - Live **Feed Cards** arrive with **Feed Card State** Not checked yet and do not open a **Report Dashboard** today.
 - A checked **Feed Card** shows a **Claim Tally**, never one **Verdict** for the **Article** (live Feed Cards stay Not checked yet until background checking is connected).
 - **Warning Signs** never change a **Verdict** (Warning Signs UI is not shown on screen today).

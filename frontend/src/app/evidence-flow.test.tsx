@@ -946,8 +946,14 @@ describe('T5 live evidence check', () => {
 
     const chip = await screen.findByText('Evidence shows only part of this is true');
     const confidence = screen.getByText('Not very sure');
-    const supportsHeading = screen.getByRole('heading', { name: 'Supports' });
-    const challengesHeading = screen.getByRole('heading', { name: 'Challenges' });
+    const evidenceSection = screen.getByRole('region', { name: 'Evidence for this claim' });
+    const tallyBar = evidenceSection.querySelector('div[aria-hidden="true"]');
+    expect(tallyBar).not.toBeNull();
+    expect(tallyBar!.querySelectorAll('span')).toHaveLength(3);
+    const tallyText = screen.getByText('3 passages: 1 agrees, 1 agrees with only part, 1 disagrees');
+    const agreesHeading = screen.getByRole('heading', { name: 'Agrees (1)' });
+    const partHeading = screen.getByRole('heading', { name: 'Agrees with only part (1)' });
+    const disagreesHeading = screen.getByRole('heading', { name: 'Disagrees (1)' });
     const saysNothingLine = screen.getByText('1 passage says nothing about this claim.');
     const originNote = screen.getByText('The original article was excluded from these results.');
     const removedNote = screen.getByText('1 passage removed because the quote did not match the text.');
@@ -960,8 +966,10 @@ describe('T5 live evidence check', () => {
     const ordered = [
       chip,
       confidence,
-      supportsHeading,
-      challengesHeading,
+      tallyText,
+      agreesHeading,
+      partHeading,
+      disagreesHeading,
       saysNothingLine,
       originNote,
       removedNote,
@@ -976,7 +984,12 @@ describe('T5 live evidence check', () => {
       ).toBeTruthy();
     }
 
-    // Proof card details: site names, stance sentences, missing-date & date, links, no says_nothing card
+    expect(agreesHeading.parentElement).toHaveTextContent('Hindustan Times');
+    expect(agreesHeading.parentElement).not.toHaveTextContent('BBC');
+    expect(partHeading.parentElement).toHaveTextContent('BBC');
+    expect(disagreesHeading.parentElement).toHaveTextContent('Associated Press');
+
+    // Proof row details: site names, stance sentences, missing-date & date, links, no says_nothing row
     expect(screen.getByText('Hindustan Times')).toBeInTheDocument();
     expect(screen.getByText('BBC')).toBeInTheDocument();
     expect(screen.getByText('Associated Press')).toBeInTheDocument();
@@ -987,7 +1000,11 @@ describe('T5 live evidence check', () => {
     expect(screen.getByText('This agrees with only part of the claim.')).toBeInTheDocument();
     expect(screen.getByText('This disagrees with the claim.')).toBeInTheDocument();
     expect(screen.getByText('Publication date not supplied')).toBeInTheDocument();
-    expect(screen.getByText(/10 Dec 2026/)).toBeInTheDocument();
+    expect(screen.getByText('Published: 10 Dec 2026')).toBeInTheDocument();
+    expect(screen.getByText('Published: 11 Dec 2026')).toBeInTheDocument();
+    expect(screen.getAllByText((_, el) => el?.tagName === 'SPAN' && el.textContent === 'Fetched: 17 Dec 2026')).toHaveLength(3);
+    expect(checkAgainBtn).toBeEnabled();
+    expect(changeClaimBtn).toBeEnabled();
 
     const links = screen.getAllByRole('link', { name: 'Read source article' });
     expect(links).toHaveLength(3);
@@ -1052,11 +1069,32 @@ describe('T5 live evidence check', () => {
       expect(svg).toHaveAttribute('aria-hidden', 'true');
       expect(screen.getByText(confidenceLabel)).toBeInTheDocument();
 
+      const evidenceSection = screen.getByRole('region', { name: 'Evidence for this claim' });
       if (verdict === 'supported') {
-        // Challenges empty -> "None found"
-        expect(screen.getByText('None found')).toBeInTheDocument();
-      } else if (verdict === 'not_enough_evidence') {
+        expect(screen.getByText('1 passage: 1 agrees')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Agrees (1)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Agrees with only part (0)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Disagrees (0)' })).toBeInTheDocument();
         expect(screen.getAllByText('None found')).toHaveLength(2);
+      } else if (verdict === 'refuted') {
+        expect(screen.getByText('1 passage: 1 disagrees')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Agrees (0)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Agrees with only part (0)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Disagrees (1)' })).toBeInTheDocument();
+        expect(screen.getAllByText('None found')).toHaveLength(2);
+      } else if (verdict === 'mixed') {
+        expect(screen.getByText('1 passage: 1 agrees with only part')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Agrees (0)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Agrees with only part (1)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Disagrees (0)' })).toBeInTheDocument();
+        expect(screen.getAllByText('None found')).toHaveLength(2);
+      } else if (verdict === 'not_enough_evidence') {
+        expect(screen.queryByText(/\d+ passages?:/)).not.toBeInTheDocument();
+        expect(evidenceSection.querySelector('div[aria-hidden="true"]')).toBeNull();
+        expect(screen.getByRole('heading', { name: 'Agrees (0)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Agrees with only part (0)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Disagrees (0)' })).toBeInTheDocument();
+        expect(screen.getAllByText('None found')).toHaveLength(3);
       }
     }
   );
@@ -1099,9 +1137,105 @@ describe('T5 live evidence check', () => {
     const emptySentence = screen.getByText('We could not find usable passages for this claim in this search.');
     expect(chip.compareDocumentPosition(emptySentence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(confidence.compareDocumentPosition(emptySentence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getAllByText('None found')).toHaveLength(2);
+    expect(screen.queryByText(/\d+ passages?:/)).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Evidence for this claim' }).querySelector('div[aria-hidden="true"]')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Agrees (0)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Agrees with only part (0)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Disagrees (0)' })).toBeInTheDocument();
+    expect(screen.getAllByText('None found')).toHaveLength(3);
     expect(screen.queryByText(/say nothing|says nothing/i)).not.toBeInTheDocument();
     expect(screen.getByText('We searched the web with 3 short searches and read 0 passages.')).toBeInTheDocument();
+  });
+
+  it('renders plural tally text and omits zero stance parts', async () => {
+    checkReply = () =>
+      makeCheckOk({
+        verdict: 'mixed',
+        confidence: 'not_very_sure',
+        proofs: [
+          ...Array.from({ length: 5 }, (_, i) => ({
+            ...validProof,
+            tag: `E${i + 1}`,
+            stance: 'supports_only_part',
+            url: `https://example.org/p${i + 1}`,
+            host: `s${i + 1}.example.org`,
+            site_name: `Site ${i + 1}`,
+            copy_group_id: `G${i + 1}`,
+          })),
+          {
+            ...validProof,
+            tag: 'E6',
+            stance: 'opposes',
+            url: 'https://bbc.com/disagrees',
+            host: 'bbc.com',
+            site_name: 'BBC',
+            copy_group_id: 'G6',
+          },
+        ],
+        counts: {
+          supports: 0,
+          supports_only_part: 5,
+          opposes: 1,
+          says_nothing: 0,
+          sites: { supports: 0, supports_only_part: 5, opposes: 1 },
+        },
+        search_notes: {
+          queries_run: 3,
+          queries_failed: 0,
+          results_skipped: 0,
+          low_relevance_dropped: 0,
+          social_skipped: 0,
+          origin_excluded: 0,
+          duplicates_merged: 0,
+          passages_judged: 6,
+          passages_trimmed: 0,
+          fallback_used: false,
+          fallback_issue: null,
+          tavily_issue: null,
+        },
+      });
+
+    await extractAndChoose();
+
+    expect(await screen.findByText('6 passages: 5 agree with only part, 1 disagrees')).toBeInTheDocument();
+    const evidenceSection = screen.getByRole('region', { name: 'Evidence for this claim' });
+    expect(evidenceSection.querySelector('div[aria-hidden="true"]')?.querySelectorAll('span')).toHaveLength(6);
+
+    checkReply = () =>
+      makeCheckOk({
+        verdict: 'mixed',
+        confidence: 'not_very_sure',
+        proofs: [
+          { ...validProof, tag: 'E1', stance: 'supports', host: 'bbc.com', site_name: 'BBC', copy_group_id: 'G1' },
+          { ...validProof, tag: 'E2', stance: 'supports', url: 'https://apnews.com/2', host: 'apnews.com', site_name: 'AP', copy_group_id: 'G2' },
+          { ...validProof, tag: 'E3', stance: 'opposes', url: 'https://thehindu.com/3', host: 'thehindu.com', site_name: 'The Hindu', copy_group_id: 'G3' },
+          { ...validProof, tag: 'E4', stance: 'opposes', url: 'https://reuters.com/4', host: 'reuters.com', site_name: 'Reuters', copy_group_id: 'G4' },
+        ],
+        counts: {
+          supports: 2,
+          supports_only_part: 0,
+          opposes: 2,
+          says_nothing: 0,
+          sites: { supports: 2, supports_only_part: 0, opposes: 2 },
+        },
+        search_notes: {
+          queries_run: 3,
+          queries_failed: 0,
+          results_skipped: 0,
+          low_relevance_dropped: 0,
+          social_skipped: 0,
+          origin_excluded: 0,
+          duplicates_merged: 0,
+          passages_judged: 4,
+          passages_trimmed: 0,
+          fallback_used: false,
+          fallback_issue: null,
+          tavily_issue: null,
+        },
+      });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText('4 passages: 2 agree, 2 disagree')).toBeInTheDocument();
   });
 
   it('F7 & FA4: shows notes only when counts are above 0 and uses plural wording above 1', async () => {

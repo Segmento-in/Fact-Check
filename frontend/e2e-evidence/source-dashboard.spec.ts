@@ -254,7 +254,7 @@ for (const width of [1280, 360]) {
     await expect(page.getByText('Very sure')).toBeVisible();
     await expect(page.getByText('The original article was excluded from these results.')).toBeVisible();
     await expect(page.getByText('1 social-media post skipped.')).toBeVisible();
-    await expect(page.getByText('None found')).toBeVisible();
+    await expect(page.getByText('None found')).toHaveCount(2);
     expect(
       (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations
     ).toEqual([]);
