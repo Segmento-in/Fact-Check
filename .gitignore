@@ -9,3 +9,10 @@ node_modules/
 graphify-out/
 architecture/.agents/
 reference/
+skills/
+ui-audit/
+backend/_diag/
+backend/.deepeval/
+ui-audit/
+backend/_diag/
+backend/.deepeval/
