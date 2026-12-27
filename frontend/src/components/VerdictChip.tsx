@@ -4,29 +4,24 @@ import {
   VERDICT_ICON,
   VERDICT_STYLE,
   ICON_SIZE,
-  ICON_SIZE_SM,
   ICON_STROKE,
 } from '@/lib/vocabulary';
 
 interface VerdictChipProps {
   verdict: Verdict;
-  size?: 'sm' | 'md';
 }
 
-export function VerdictChip({ verdict, size = 'md' }: VerdictChipProps) {
+export function VerdictChip({ verdict }: VerdictChipProps) {
   const Icon = VERDICT_ICON[verdict];
   const style = VERDICT_STYLE[verdict];
-  const heightClass =
-    size === 'sm' ? 'h-[24px] px-2 text-xs' : 'h-[28px] px-2.5 text-sm';
-  const iconSize = size === 'sm' ? ICON_SIZE_SM : ICON_SIZE;
 
   return (
     <span
       data-verdict={verdict}
-      className={`inline-flex items-center gap-1.5 rounded-pill border border-hairline font-medium leading-none ${style.tint} ${heightClass}`}
+      className={`inline-flex h-[28px] items-center gap-1.5 rounded-pill border border-hairline px-2.5 text-sm font-medium leading-none ${style.tint}`}
     >
       <Icon
-        size={iconSize}
+        size={ICON_SIZE}
         strokeWidth={ICON_STROKE}
         aria-hidden="true"
         className={`shrink-0 ${style.icon}`}
@@ -35,4 +30,3 @@ export function VerdictChip({ verdict, size = 'md' }: VerdictChipProps) {
     </span>
   );
 }
-

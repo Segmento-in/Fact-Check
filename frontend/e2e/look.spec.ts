@@ -1,10 +1,20 @@
 import { test, expect } from '@playwright/test';
+import { FEED_FIXTURE_ARTICLES, installBackendFake } from './fake-backend';
+
+let verifyBackend: (() => void) | undefined;
+
+test.afterEach(() => {
+  const verify = verifyBackend;
+  verifyBackend = undefined;
+  verify?.();
+});
 
 test.describe('Look and Design Tokens', () => {
   test.describe('Desktop 1280x800, route /', () => {
     test.use({ viewport: { width: 1280, height: 800 } });
 
-    test('verifies body background, color, font-family and header dimensions', async ({ page }) => {
+    test('verifies body background, color, font-family and header dimensions', async ({ page, baseURL }) => {
+      verifyBackend = await installBackendFake(page, { baseURL });
       await page.goto('/');
 
       // body computed background-color is rgb(246, 249, 252) and color is rgb(13, 37, 61)
@@ -24,12 +34,20 @@ test.describe('Look and Design Tokens', () => {
       expect(bodyStyles.fontFamily.toLowerCase()).toContain('geist');
 
       // header is 64px tall and its bottom border colour is rgb(227, 232, 238)
-      const header = page.locator('header');
+      const header = page.getByRole('banner');
       await expect(header).toBeVisible();
 
       const headerBox = await header.boundingBox();
       expect(headerBox).not.toBeNull();
       expect(Math.round(headerBox!.height)).toBe(64);
+      expect(Math.round(headerBox!.width)).toBe(1280);
+
+      const brandBox = await page.getByText('Fact Checker').boundingBox();
+      const feedLinkBox = await page.getByRole('link', { name: 'Live Feed' }).boundingBox();
+      expect(brandBox).not.toBeNull();
+      expect(feedLinkBox).not.toBeNull();
+      expect(brandBox!.x).toBeLessThanOrEqual(40);
+      expect(feedLinkBox!.x + feedLinkBox!.width).toBeGreaterThanOrEqual(1240);
 
       const headerStyles = await header.evaluate((el) => {
         const style = window.getComputedStyle(el);
@@ -47,11 +65,17 @@ test.describe('Look and Design Tokens', () => {
     const routes = ['/', '/feed'];
 
     for (const route of routes) {
-      test(`verifies brand text and links sit on one row inside 64px header and no sideways scroll on ${route}`, async ({ page }) => {
+      test(`verifies brand text and links sit on one row inside 64px header and no sideways scroll on ${route}`, async ({ page, baseURL }) => {
+        verifyBackend = await installBackendFake(
+          page,
+          route === '/feed'
+            ? { baseURL, allowCovers: true, onFeedArticles: () => FEED_FIXTURE_ARTICLES }
+            : { baseURL }
+        );
         await page.goto(route);
 
         // inside a 64px header
-        const header = page.locator('header');
+        const header = page.getByRole('banner');
         await expect(header).toBeVisible();
 
         const headerBox = await header.boundingBox();
@@ -60,7 +84,7 @@ test.describe('Look and Design Tokens', () => {
 
         // brand text and both links sit on one row (vertical centres differ by 2px or less)
         const brand = page.getByText('Fact Checker');
-        const checkLink = page.getByRole('link', { name: 'Check' });
+        const checkLink = header.getByRole('link', { name: 'Check', exact: true });
         const feedLink = page.getByRole('link', { name: 'Live Feed' });
 
         await expect(brand).toBeVisible();

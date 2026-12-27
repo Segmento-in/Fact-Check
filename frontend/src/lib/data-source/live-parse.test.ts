@@ -40,7 +40,6 @@ describe('live-parse: parseArticlesResponse', () => {
 
     const art = articles[0];
     expect(art.id).toBe('hn_12345');
-    expect(art.isSample).toBe(false);
     expect(art.headline).toBe('Breakthrough in Distributed Systems');
     expect(art.publisher).toBe('example.com');
     expect(art.feedScore).toBe(182);
@@ -239,7 +238,6 @@ describe('Ticket 6: Feed Card article fields', () => {
     expect(article.feed).toBe('Medium');
     expect(article.feedScore).toBeNull();
     expect(article.state).toEqual({ kind: 'not_checked_yet' });
-    expect(article.isSample).toBe(false);
   });
 });
 

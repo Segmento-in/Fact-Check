@@ -86,7 +86,6 @@ export function parseArticlesResponse(raw: unknown): Article[] {
 
     return {
       id,
-      isSample: false,
       headline: artRaw.title.trim(),
       publisher,
       feed,

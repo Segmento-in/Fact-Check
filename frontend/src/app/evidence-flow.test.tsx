@@ -12,7 +12,11 @@ import { CONTENT_KIND_LABEL, CONTENT_KIND_ORDER, LIVE_ARTICLE_LINK_HELP } from '
 import { hasEmoji, hasPercent } from '@/test/text-rules';
 import { getContrastBetweenTokens } from '@/lib/contrast';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+let searchParams = new URLSearchParams();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => searchParams,
+}));
 
 // Synthetic external HTTP fixtures, never runtime Evidence or saved report seeds.
 const articleUrl = 'https://timesofindia.indiatimes.com/city/riverford/original';
@@ -25,8 +29,10 @@ const claim = {
   review_reasons: ['context_restored'],
   proposal_spans: [{ quote: 'Riverford bridge', start: 0, end: 16, kind: 'claim', sensitive_domain: 'safety' }],
 };
-const saved = { status: 'ok', reason: null, message: 'Saved.', content_id: contentId,
-  schema_version: 2, claims: [claim], skipped_statements: [] };
+const saved = {
+  status: 'ok', reason: null, message: 'Saved.', content_id: contentId,
+  schema_version: 2, claims: [claim], skipped_statements: []
+};
 const quote = 'The Riverford bridge opened in 2024.';
 const found = {
   status: 'ok',
@@ -80,7 +86,7 @@ let evidenceReply: () => unknown;
 let evidenceStatus: number;
 
 beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_DATA_SOURCE', 'live');
+  searchParams = new URLSearchParams();
   vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', 'http://localhost:8000');
   requests.length = 0;
   claimsReply = () => structuredClone(saved);
@@ -91,8 +97,8 @@ beforeEach(() => {
     const data = input.endsWith('/api/content/extract')
       ? { status: 'ok', text: claim.claim_text, word_count: 5, final_url: articleUrl, message: 'Extracted.' }
       : input.endsWith('/api/claims/extract') ? claimsReply()
-      : input.endsWith('/api/evidence/check') ? evidenceReply()
-      : (() => { throw new Error('Unexpected external HTTP request'); })();
+        : input.endsWith('/api/evidence/check') ? evidenceReply()
+          : (() => { throw new Error('Unexpected external HTTP request'); })();
     return new Response(JSON.stringify(data), { status: input.endsWith('/api/evidence/check') ? evidenceStatus : 200, headers: { 'Content-Type': 'application/json' } });
   }));
 });
@@ -106,7 +112,7 @@ function startArticle() {
 }
 async function extractAndChoose() {
   startArticle();
-  fireEvent.click(await screen.findByRole('radio', { name: claim.claim_text }));
+  fireEvent.click(await screen.findByRole('button', { name: claim.claim_text }));
 }
 
 it('sends UUID v4 Idempotency-Key on extraction and renders no report link in live mode', async () => {
@@ -127,14 +133,16 @@ it('retries an uncertain Claim save with the identical key/text and a new intend
   claimsReply = () => { if (fail) { fail = false; throw new TypeError('connection lost'); } return structuredClone(saved); };
   startArticle();
   fireEvent.click(await screen.findByRole('button', { name: 'Retry Claims' }));
-  await screen.findByRole('radio', { name: claim.claim_text });
+  await screen.findByRole('button', { name: claim.claim_text });
   expect(requests).toHaveLength(3);
   expect(requests[1].url).toBe(requests[2].url);
   expect(requests[1].init.body).toBe(requests[2].init.body);
   const key = new Headers(requests[1].init.headers).get('Idempotency-Key');
   expect(new Headers(requests[2].init.headers).get('Idempotency-Key')).toBe(key);
+  fireEvent.click(screen.getByRole('button', { name: 'Check another article' }));
+  fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: articleUrl } });
   fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
-  await screen.findByRole('radio', { name: claim.claim_text });
+  await screen.findByRole('button', { name: claim.claim_text });
   expect(requests).toHaveLength(5);
   expect(new Headers(requests[4].init.headers).get('Idempotency-Key')).not.toBe(key);
 });
@@ -144,7 +152,7 @@ it('shows expandable original sentence and preceding context', async () => {
   claimsReply = () => ({ ...saved, claims: [claim, second] });
   evidenceReply = () => ({ ...found, claim_id: second.id });
   startArticle();
-  fireEvent.click(await screen.findByRole('radio', { name: second.claim_text }));
+  fireEvent.click(await screen.findByRole('button', { name: second.claim_text }));
   await screen.findByRole('button', { name: 'Check again' });
   fireEvent.click(screen.getByText('Read the claim in context'));
   expect(screen.getByText('Preceding context')).toBeVisible();
@@ -154,8 +162,10 @@ it('shows expandable original sentence and preceding context', async () => {
 it('keeps unsaved extraction from becoming searchable', async () => {
   claimsReply = () => ({ ...saved, content_id: null });
   startArticle();
-  expect(await screen.findByRole('alert')).toHaveTextContent('Claims were not saved');
-  expect(screen.queryByRole('radio', { name: claim.claim_text })).not.toBeInTheDocument();
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('Claims were not saved. Please try again in a moment.');
+  expect(alert.textContent).not.toMatch(/backend/i);
+  expect(screen.queryByRole('button', { name: claim.claim_text })).not.toBeInTheDocument();
   expect(requests).toHaveLength(2);
 });
 
@@ -163,30 +173,21 @@ it('shows no checkable Claims without a report or an evidence call', async () =>
   claimsReply = () => ({ ...saved, claims: [] });
   startArticle();
   expect(await screen.findByText('No checkable Claims were found. Try another article.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Check another article' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
   expect(requests).toHaveLength(2);
 });
 
-it('clears old Claims and results when the Article URL changes', async () => {
-  await extractAndChoose();
-  await screen.findByText(quote);
-  fireEvent.click(screen.getByText('Article and extracted text'));
-  fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: 'https://apnews.com/article/another' } });
-  expect(screen.queryByText(quote)).not.toBeInTheDocument();
-  expect(screen.queryByRole('radio', { name: claim.claim_text })).not.toBeInTheDocument();
-  expect(requests).toHaveLength(3);
-});
-
 it('bounds a stalled request and leaves retry explicit', async () => {
   startArticle();
-  const radio = await screen.findByRole('radio', { name: claim.claim_text });
+  const claimBtn = await screen.findByRole('button', { name: claim.claim_text });
   vi.useFakeTimers();
   vi.mocked(fetch).mockImplementationOnce((input, init) => {
     requests.push({ url: String(input), init: init! });
     return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))));
   });
-  fireEvent.click(radio);
-  expect(screen.getByLabelText('Article URL')).toBeDisabled();
+  fireEvent.click(claimBtn);
+  expect(screen.getByRole('button', { name: claim.claim_text })).toBeDisabled();
   await act(async () => { await vi.advanceTimersByTimeAsync(70_000); });
   expect(screen.getByRole('alert')).toHaveTextContent('took too long');
   expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
@@ -216,7 +217,7 @@ it('allows slower Claim extraction, bounds a stall and retries the same text and
   stalled = false;
   fireEvent.click(screen.getByRole('button', { name: 'Retry Claims' }));
   await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-  expect(screen.getByRole('radio', { name: claim.claim_text })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: claim.claim_text })).toBeInTheDocument();
   expect(requests).toHaveLength(3);
   expect(requests[2].init.body).toBe(requests[1].init.body);
   expect(new Headers(requests[2].init.headers).get('Idempotency-Key')).toBe(new Headers(requests[1].init.headers).get('Idempotency-Key'));
@@ -274,7 +275,7 @@ it('renders the "I wrote this" Switch as locked and non-interactive', () => {
   expect(requests).toHaveLength(0);
 });
 
-it('shows live help and footer copy with no percent sign or emoji in the top block', () => {
+it('shows live help and footer copy with no percent sign or emoji on the whole page', () => {
   const { container } = render(<CheckPage />);
   expect(document.getElementById('evidence-article-help')).toHaveTextContent(LIVE_ARTICLE_LINK_HELP);
   expect(screen.getByText('Evidence comes from public web pages. Sources that are on our preferred list are shown first.')).toBeInTheDocument();
@@ -282,6 +283,36 @@ it('shows live help and footer copy with no percent sign or emoji in the top blo
   const topText = mesh?.textContent ?? '';
   expect(hasPercent(topText)).toBe(false);
   expect(hasEmoji(topText)).toBe(false);
+  const fullText = container.textContent ?? '';
+  expect(hasPercent(fullText)).toBe(false);
+  expect(hasEmoji(fullText)).toBe(false);
+});
+
+it('Article link plus text shows its message and calls fetch 0 times', () => {
+  render(<CheckPage />);
+  fireEvent.change(screen.getByLabelText('Article URL'), {
+    target: { value: 'Not a link at all, just plain text here.' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Paste a link that starts with http:// or https://.'
+  );
+  expect(requests).toHaveLength(0);
+});
+
+it('renders the live Check Page when NEXT_PUBLIC_DATA_SOURCE is unset', () => {
+  const prev = process.env.NEXT_PUBLIC_DATA_SOURCE;
+  delete process.env.NEXT_PUBLIC_DATA_SOURCE;
+  try {
+    render(<CheckPage />);
+    expect(screen.getByRole('heading', { level: 1, name: 'What do the sources say?' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Article URL')).toBeInTheDocument();
+  } finally {
+    if (prev !== undefined) {
+      process.env.NEXT_PUBLIC_DATA_SOURCE = prev;
+    }
+  }
 });
 
 it('applies the Mesh only to the top band and excludes the Claims list', async () => {
@@ -312,7 +343,7 @@ it.each([
   startArticle();
 
   expect(await screen.findByRole('alert')).toHaveTextContent('unexpected response');
-  expect(screen.queryByRole('radio', { name: invalidClaim.claim_text })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: invalidClaim.claim_text })).not.toBeInTheDocument();
   expect(requests).toHaveLength(2);
 });
 
@@ -321,7 +352,7 @@ it('F1: renders schema 3 Claim list with no flag text, no checkbox, and singular
   claimsReply = () => structuredClone(g20Fixture);
   startArticle();
 
-  expect(await screen.findByRole('radio', { name: g20Fixture.claims[0].claim_text })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: g20Fixture.claims[0].claim_text })).toBeInTheDocument();
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   expect(screen.queryByText(/Review notes/i)).not.toBeInTheDocument();
   expect(screen.queryByText('Waiting for claim review')).not.toBeInTheDocument();
@@ -341,8 +372,10 @@ it('F1: shows plural count lines when above 1 and hides both at zero', async () 
   expect(screen.getByText('2 statements skipped')).toBeInTheDocument();
 
   claimsReply = () => structuredClone(bbcFixture);
+  fireEvent.click(screen.getByRole('button', { name: 'Check another article' }));
+  fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: articleUrl } });
   fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
-  expect(await screen.findByRole('radio', { name: bbcFixture.claims[0].claim_text })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: bbcFixture.claims[0].claim_text })).toBeInTheDocument();
   expect(screen.queryByText(/removed/i)).not.toBeInTheDocument();
   expect(screen.queryByText(/skipped/i)).not.toBeInTheDocument();
 });
@@ -414,7 +447,7 @@ it('FA2: article of exactly 8,500 code points (with UTF-16 length > 8,500 due to
 
   startArticle();
 
-  expect(await screen.findByRole('radio', { name: bbcFixture.claims[0].claim_text })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: bbcFixture.claims[0].claim_text })).toBeInTheDocument();
   expect(requests).toHaveLength(2);
 });
 
@@ -455,7 +488,7 @@ it.each([
   startArticle();
 
   const firstClaim = fixture.claims[0];
-  expect(await screen.findByRole('radio', { name: firstClaim.claim_text })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: firstClaim.claim_text })).toBeInTheDocument();
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   expect(screen.queryByText(/Review notes/i)).not.toBeInTheDocument();
   expect(screen.queryByText(firstClaim.search_queries[0])).not.toBeInTheDocument();
@@ -510,7 +543,7 @@ it.each([
   startArticle();
 
   expect(await screen.findByRole('alert')).toHaveTextContent('unexpected response');
-  expect(screen.queryByRole('radio', { name: bbcFixture.claims[0].claim_text })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: bbcFixture.claims[0].claim_text })).not.toBeInTheDocument();
 });
 
 // T5 Slice 1 (Red): checkEvidence contract, origin_url rule, and strict parser (F3, F10, FA5)
@@ -610,7 +643,7 @@ describe('T5 live evidence check', () => {
     render(<CheckPage />);
     fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: httpPastedUrl } });
     fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
-    fireEvent.click(await screen.findByRole('radio', { name: claim.claim_text }));
+    fireEvent.click(await screen.findByRole('button', { name: claim.claim_text }));
 
     await screen.findByText('Verified with evidence');
     const checkCalls = requests.filter(r => r.url.endsWith('/api/evidence/check'));
@@ -746,7 +779,7 @@ describe('T5 live evidence check', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
 
     // Select Claim A -> 1 call
-    fireEvent.click(await screen.findByRole('radio', { name: claim.claim_text }));
+    fireEvent.click(await screen.findByRole('button', { name: claim.claim_text }));
     expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
     expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(1);
 
@@ -755,13 +788,13 @@ describe('T5 live evidence check', () => {
     expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(1);
 
     // Select Claim B -> 1 call
-    fireEvent.click(screen.getByRole('radio', { name: claimB.claim_text }));
+    fireEvent.click(screen.getByRole('button', { name: claimB.claim_text }));
     expect(await screen.findByText('Evidence says this is false')).toBeInTheDocument();
     expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(2);
 
     // Change claim -> no call, select Claim A again -> cached, no call!
     fireEvent.click(screen.getByRole('button', { name: 'Change claim' }));
-    fireEvent.click(screen.getByRole('radio', { name: claim.claim_text }));
+    fireEvent.click(screen.getByRole('button', { name: `${claim.claim_text} Checked` }));
     expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
     expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(2);
 
@@ -791,7 +824,13 @@ describe('T5 live evidence check', () => {
     const status = await screen.findByRole('status');
     expect(status).toHaveTextContent('Finding evidence for this claim...');
     expect(status.textContent).not.toMatch(/Checking source \d+ of \d+/);
-    expect(document.querySelector('[data-loading-skeleton]')).not.toBeNull();
+    const skeleton = document.querySelector('[data-loading-skeleton]') as HTMLElement | null;
+    expect(skeleton).not.toBeNull();
+    const evidenceSection = screen.getByRole('region', { name: 'Evidence for this claim' });
+    const selectedClaimText = within(screen.getByRole('region', { name: 'Selected claim' })).getAllByText(claim.claim_text)[0];
+    expect(evidenceSection.contains(status)).toBe(true);
+    expect(selectedClaimText.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(status.compareDocumentPosition(skeleton!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector('.animate-spin')).toBeNull();
     expect(screen.getByRole('button', { name: 'Change claim' })).toBeDisabled();
 
@@ -909,8 +948,14 @@ describe('T5 live evidence check', () => {
 
     const chip = await screen.findByText('Evidence shows only part of this is true');
     const confidence = screen.getByText('Not very sure');
-    const supportsHeading = screen.getByRole('heading', { name: 'Supports' });
-    const challengesHeading = screen.getByRole('heading', { name: 'Challenges' });
+    const evidenceSection = screen.getByRole('region', { name: 'Evidence for this claim' });
+    const tallyBar = evidenceSection.querySelector('div[aria-hidden="true"]');
+    expect(tallyBar).not.toBeNull();
+    expect(tallyBar!.querySelectorAll('span')).toHaveLength(3);
+    const tallyText = screen.getByText('3 passages: 1 agrees, 1 agrees with only part, 1 disagrees');
+    const agreesHeading = screen.getByRole('heading', { name: 'Agrees (1)' });
+    const partHeading = screen.getByRole('heading', { name: 'Agrees with only part (1)' });
+    const disagreesHeading = screen.getByRole('heading', { name: 'Disagrees (1)' });
     const saysNothingLine = screen.getByText('1 passage says nothing about this claim.');
     const originNote = screen.getByText('The original article was excluded from these results.');
     const removedNote = screen.getByText('1 passage removed because the quote did not match the text.');
@@ -923,8 +968,10 @@ describe('T5 live evidence check', () => {
     const ordered = [
       chip,
       confidence,
-      supportsHeading,
-      challengesHeading,
+      tallyText,
+      agreesHeading,
+      partHeading,
+      disagreesHeading,
       saysNothingLine,
       originNote,
       removedNote,
@@ -939,7 +986,12 @@ describe('T5 live evidence check', () => {
       ).toBeTruthy();
     }
 
-    // Proof card details: site names, stance sentences, missing-date & date, links, no says_nothing card
+    expect(agreesHeading.parentElement).toHaveTextContent('Hindustan Times');
+    expect(agreesHeading.parentElement).not.toHaveTextContent('BBC');
+    expect(partHeading.parentElement).toHaveTextContent('BBC');
+    expect(disagreesHeading.parentElement).toHaveTextContent('Associated Press');
+
+    // Proof row details: site names, stance sentences, missing-date & date, links, no says_nothing row
     expect(screen.getByText('Hindustan Times')).toBeInTheDocument();
     expect(screen.getByText('BBC')).toBeInTheDocument();
     expect(screen.getByText('Associated Press')).toBeInTheDocument();
@@ -950,7 +1002,11 @@ describe('T5 live evidence check', () => {
     expect(screen.getByText('This agrees with only part of the claim.')).toBeInTheDocument();
     expect(screen.getByText('This disagrees with the claim.')).toBeInTheDocument();
     expect(screen.getByText('Publication date not supplied')).toBeInTheDocument();
-    expect(screen.getByText(/10 Dec 2026/)).toBeInTheDocument();
+    expect(screen.getByText('Published: 10 Dec 2026')).toBeInTheDocument();
+    expect(screen.getByText('Published: 11 Dec 2026')).toBeInTheDocument();
+    expect(screen.getAllByText((_, el) => el?.tagName === 'SPAN' && el.textContent === 'Fetched: 17 Dec 2026')).toHaveLength(3);
+    expect(checkAgainBtn).toBeEnabled();
+    expect(changeClaimBtn).toBeEnabled();
 
     const links = screen.getAllByRole('link', { name: 'Read source article' });
     expect(links).toHaveLength(3);
@@ -982,10 +1038,10 @@ describe('T5 live evidence check', () => {
         verdict === 'refuted'
           ? 'opposes'
           : verdict === 'mixed'
-          ? 'supports_only_part'
-          : verdict === 'not_enough_evidence'
-          ? 'says_nothing'
-          : 'supports';
+            ? 'supports_only_part'
+            : verdict === 'not_enough_evidence'
+              ? 'says_nothing'
+              : 'supports';
       checkReply = () =>
         makeCheckOk({
           verdict,
@@ -1015,11 +1071,32 @@ describe('T5 live evidence check', () => {
       expect(svg).toHaveAttribute('aria-hidden', 'true');
       expect(screen.getByText(confidenceLabel)).toBeInTheDocument();
 
+      const evidenceSection = screen.getByRole('region', { name: 'Evidence for this claim' });
       if (verdict === 'supported') {
-        // Challenges empty -> "None found"
-        expect(screen.getByText('None found')).toBeInTheDocument();
-      } else if (verdict === 'not_enough_evidence') {
+        expect(screen.getByText('1 passage: 1 agrees')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Agrees (1)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Agrees with only part (0)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Disagrees (0)' })).toBeInTheDocument();
         expect(screen.getAllByText('None found')).toHaveLength(2);
+      } else if (verdict === 'refuted') {
+        expect(screen.getByText('1 passage: 1 disagrees')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Agrees (0)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Agrees with only part (0)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Disagrees (1)' })).toBeInTheDocument();
+        expect(screen.getAllByText('None found')).toHaveLength(2);
+      } else if (verdict === 'mixed') {
+        expect(screen.getByText('1 passage: 1 agrees with only part')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Agrees (0)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Agrees with only part (1)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Disagrees (0)' })).toBeInTheDocument();
+        expect(screen.getAllByText('None found')).toHaveLength(2);
+      } else if (verdict === 'not_enough_evidence') {
+        expect(screen.queryByText(/\d+ passages?:/)).not.toBeInTheDocument();
+        expect(evidenceSection.querySelector('div[aria-hidden="true"]')).toBeNull();
+        expect(screen.getByRole('heading', { name: 'Agrees (0)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Agrees with only part (0)' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Disagrees (0)' })).toBeInTheDocument();
+        expect(screen.getAllByText('None found')).toHaveLength(3);
       }
     }
   );
@@ -1062,9 +1139,176 @@ describe('T5 live evidence check', () => {
     const emptySentence = screen.getByText('We could not find usable passages for this claim in this search.');
     expect(chip.compareDocumentPosition(emptySentence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(confidence.compareDocumentPosition(emptySentence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getAllByText('None found')).toHaveLength(2);
+    expect(screen.queryByText(/\d+ passages?:/)).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Evidence for this claim' }).querySelector('div[aria-hidden="true"]')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Agrees (0)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Agrees with only part (0)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Disagrees (0)' })).toBeInTheDocument();
+    expect(screen.getAllByText('None found')).toHaveLength(3);
     expect(screen.queryByText(/say nothing|says nothing/i)).not.toBeInTheDocument();
     expect(screen.getByText('We searched the web with 3 short searches and read 0 passages.')).toBeInTheDocument();
+  });
+
+  it('renders plural tally text and omits zero stance parts', async () => {
+    checkReply = () =>
+      makeCheckOk({
+        verdict: 'mixed',
+        confidence: 'not_very_sure',
+        proofs: [
+          ...Array.from({ length: 5 }, (_, i) => ({
+            ...validProof,
+            tag: `E${i + 1}`,
+            stance: 'supports_only_part',
+            url: `https://example.org/p${i + 1}`,
+            host: `s${i + 1}.example.org`,
+            site_name: `Site ${i + 1}`,
+            copy_group_id: `G${i + 1}`,
+          })),
+          {
+            ...validProof,
+            tag: 'E6',
+            stance: 'opposes',
+            url: 'https://bbc.com/disagrees',
+            host: 'bbc.com',
+            site_name: 'BBC',
+            copy_group_id: 'G6',
+          },
+        ],
+        counts: {
+          supports: 0,
+          supports_only_part: 5,
+          opposes: 1,
+          says_nothing: 0,
+          sites: { supports: 0, supports_only_part: 5, opposes: 1 },
+        },
+        search_notes: {
+          queries_run: 3,
+          queries_failed: 0,
+          results_skipped: 0,
+          low_relevance_dropped: 0,
+          social_skipped: 0,
+          origin_excluded: 0,
+          duplicates_merged: 0,
+          passages_judged: 6,
+          passages_trimmed: 0,
+          fallback_used: false,
+          fallback_issue: null,
+          tavily_issue: null,
+        },
+      });
+
+    await extractAndChoose();
+
+    expect(await screen.findByText('6 passages: 5 agree with only part, 1 disagrees')).toBeInTheDocument();
+    const evidenceSection = screen.getByRole('region', { name: 'Evidence for this claim' });
+    expect(evidenceSection.querySelector('div[aria-hidden="true"]')?.querySelectorAll('span')).toHaveLength(6);
+
+    checkReply = () =>
+      makeCheckOk({
+        verdict: 'mixed',
+        confidence: 'not_very_sure',
+        proofs: [
+          { ...validProof, tag: 'E1', stance: 'supports', host: 'bbc.com', site_name: 'BBC', copy_group_id: 'G1' },
+          { ...validProof, tag: 'E2', stance: 'supports', url: 'https://apnews.com/2', host: 'apnews.com', site_name: 'AP', copy_group_id: 'G2' },
+          { ...validProof, tag: 'E3', stance: 'opposes', url: 'https://thehindu.com/3', host: 'thehindu.com', site_name: 'The Hindu', copy_group_id: 'G3' },
+          { ...validProof, tag: 'E4', stance: 'opposes', url: 'https://reuters.com/4', host: 'reuters.com', site_name: 'Reuters', copy_group_id: 'G4' },
+        ],
+        counts: {
+          supports: 2,
+          supports_only_part: 0,
+          opposes: 2,
+          says_nothing: 0,
+          sites: { supports: 2, supports_only_part: 0, opposes: 2 },
+        },
+        search_notes: {
+          queries_run: 3,
+          queries_failed: 0,
+          results_skipped: 0,
+          low_relevance_dropped: 0,
+          social_skipped: 0,
+          origin_excluded: 0,
+          duplicates_merged: 0,
+          passages_judged: 4,
+          passages_trimmed: 0,
+          fallback_used: false,
+          fallback_issue: null,
+          tavily_issue: null,
+        },
+      });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText('4 passages: 2 agree, 2 disagree')).toBeInTheDocument();
+  });
+
+  it('renders Older page above Published only when published more than 12 months before frozen today', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-26T12:00:00Z'));
+
+    checkReply = () =>
+      makeCheckOk({
+        proofs: [
+          {
+            ...validProof,
+            tag: 'E1',
+            published_date: '2025-12-25',
+            host: 'bbc.com',
+            site_name: 'BBC',
+            copy_group_id: 'G1',
+          },
+          {
+            ...validProof,
+            tag: 'E2',
+            published_date: '2025-12-26',
+            url: 'https://apnews.com/2',
+            host: 'apnews.com',
+            site_name: 'Associated Press',
+            copy_group_id: 'G2',
+          },
+          {
+            ...validProof,
+            tag: 'E3',
+            published_date: null,
+            url: 'https://thehindu.com/3',
+            host: 'thehindu.com',
+            site_name: 'The Hindu',
+            copy_group_id: 'G3',
+          },
+        ],
+        counts: {
+          supports: 3,
+          supports_only_part: 0,
+          opposes: 0,
+          says_nothing: 0,
+          sites: { supports: 3, supports_only_part: 0, opposes: 0 },
+        },
+        search_notes: {
+          queries_run: 3,
+          queries_failed: 0,
+          results_skipped: 0,
+          low_relevance_dropped: 0,
+          social_skipped: 0,
+          origin_excluded: 0,
+          duplicates_merged: 0,
+          passages_judged: 3,
+          passages_trimmed: 0,
+          fallback_used: false,
+          fallback_issue: null,
+          tavily_issue: null,
+        },
+      });
+
+    await extractAndChoose();
+
+    const olderNotes = await screen.findAllByText('Older page');
+    expect(olderNotes).toHaveLength(1);
+    const oldPublished = screen.getByText('Published: 25 Dec 2025');
+    expect(olderNotes[0]).toHaveClass('font-semibold', 'text-older');
+    expect(oldPublished).toHaveClass('font-semibold', 'text-older');
+    expect(olderNotes[0].compareDocumentPosition(oldPublished) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const exactPublished = screen.getByText('Published: 26 Dec 2025');
+    expect(exactPublished).not.toHaveClass('text-older');
+    expect(screen.getByText('Publication date not supplied')).not.toHaveClass('text-older');
   });
 
   it('F7 & FA4: shows notes only when counts are above 0 and uses plural wording above 1', async () => {
@@ -1157,8 +1401,12 @@ describe('T5 live evidence check', () => {
       await extractAndChoose();
 
       const alert = await screen.findByRole('alert');
-      expect(alert).toHaveTextContent('We could not finish this check');
+      expect(within(alert).getByRole('heading', { level: 3, name: 'We could not finish this check' })).toBeInTheDocument();
       expect(alert).toHaveTextContent(expectedText);
+      expect(within(alert).getByRole('button', { name: 'Try again' })).toBeEnabled();
+      expect(within(alert).getByRole('button', { name: 'Change claim' })).toBeEnabled();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(document.querySelector('[data-loading-skeleton]')).toBeNull();
       expect(document.querySelector('[data-verdict]')).toBeNull();
       expect(document.body.textContent).not.toContain('reply_truncated');
       if (reason !== 'busy') expect(document.body.textContent).not.toContain(reason);
@@ -1167,7 +1415,7 @@ describe('T5 live evidence check', () => {
 
       checkStatus = 200;
       checkReply = () => makeCheckOk();
-      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
 
       expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
       expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(2);
@@ -1189,7 +1437,8 @@ describe('T5 live evidence check', () => {
     await extractAndChoose();
     let alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('We could not finish this check');
-    expect(alert).toHaveTextContent('Could not reach the backend. Check that it is running, then try again.');
+    expect(alert).toHaveTextContent('We could not connect. Please try again in a moment.');
+    expect(alert.textContent).not.toMatch(/backend/i);
     expect(document.querySelector('[data-verdict]')).toBeNull();
 
     // Client timeout (70,000 ms)
@@ -1215,20 +1464,21 @@ describe('T5 live evidence check', () => {
     expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(2);
   });
 
-  it('keeps says_nothing stance sentence in map, omits Show full quote at <=280 chars, and preserves StrictMode and Back to sources behaviour', async () => {
+  it('keeps says_nothing stance sentence in map, omits Show full quote at <=280 chars, and preserves StrictMode and Change claim behaviour', async () => {
     expect(STANCE_SENTENCE.says_nothing).toBe('This doesn’t tell us whether the claim is right.');
 
     render(<StrictMode><CheckPage /></StrictMode>);
     fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: articleUrl } });
     fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
-    fireEvent.click(await screen.findByRole('radio', { name: claim.claim_text }));
+    fireEvent.click(await screen.findByRole('button', { name: claim.claim_text }));
 
     expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Show full quote' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Back to sources' })).not.toBeInTheDocument();
     expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Change claim' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back to sources' }));
+    fireEvent.click(screen.getByRole('button', { name: `${claim.claim_text} Checked` }));
     expect(screen.getByText('Verified with evidence')).toBeInTheDocument();
     expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(1);
   });
@@ -1290,4 +1540,483 @@ describe('T5 live evidence check', () => {
       expect(screen.queryByText(/Verified with evidence|Evidence says this is false|Evidence shows only part of this is true|Not enough evidence yet/)).not.toBeInTheDocument();
     }
   );
+});
+
+describe('T2 first screen ExampleResult card', () => {
+  it('shows the static Example result card on the first screen without calling fetch', () => {
+    render(<CheckPage />);
+
+    const card = screen.getByRole('region', { name: 'Example result' });
+    expect(card).toBeInTheDocument();
+    expect(within(card).getByText('Example result (made up)')).toBeInTheDocument();
+    expect(within(card).getByText('The city added 12 new bus routes in March.')).toBeInTheDocument();
+    expect(within(card).getByText('Evidence shows only part of this is true')).toBeInTheDocument();
+    expect(within(card).getByText('Not very sure')).toBeInTheDocument();
+
+    const tallyBar = card.querySelector('div[aria-hidden="true"]');
+    expect(tallyBar).not.toBeNull();
+    expect(tallyBar!.querySelectorAll('span')).toHaveLength(6);
+    expect(within(card).getByText('6 passages: 5 agree with only part, 1 disagrees')).toBeInTheDocument();
+    expect(requests).toHaveLength(0);
+  });
+
+  it('hides the Example result card when an error message shows', () => {
+    render(<CheckPage />);
+    expect(screen.getByRole('region', { name: 'Example result' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Paste a link first.');
+    expect(screen.queryByRole('region', { name: 'Example result' })).not.toBeInTheDocument();
+  });
+
+  it('removes the Example result card after Claims load', async () => {
+    render(<CheckPage />);
+    expect(screen.getByRole('region', { name: 'Example result' })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: articleUrl } });
+    fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+
+    await screen.findByRole('heading', { level: 2, name: 'Choose one claim' });
+    expect(screen.queryByRole('region', { name: 'Example result' })).not.toBeInTheDocument();
+  });
+});
+
+describe('T2 url query prefill', () => {
+  it('fills Article URL once from a valid ?url= query parameter with zero fetch calls', () => {
+    searchParams = new URLSearchParams({ url: articleUrl });
+    render(<CheckPage />);
+
+    expect(screen.getByLabelText('Article URL')).toHaveValue(articleUrl);
+    expect(requests).toHaveLength(0);
+  });
+
+  it.each(['javascript:alert(1)', 'ftp://example.org/story'])('ignores invalid ?url= value: %s', invalidUrl => {
+    searchParams = new URLSearchParams({ url: invalidUrl });
+    render(<CheckPage />);
+
+    expect(screen.getByLabelText('Article URL')).toHaveValue('');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(requests).toHaveLength(0);
+  });
+
+  it('keeps user typing when ?url= prefilled the input', () => {
+    searchParams = new URLSearchParams({ url: articleUrl });
+    const { rerender } = render(<CheckPage />);
+
+    const input = screen.getByLabelText('Article URL');
+    expect(input).toHaveValue(articleUrl);
+
+    const typed = 'https://apnews.com/article/typed-by-user';
+    fireEvent.change(input, { target: { value: typed } });
+    rerender(<CheckPage />);
+
+    expect(screen.getByLabelText('Article URL')).toHaveValue(typed);
+    expect(requests).toHaveLength(0);
+  });
+});
+
+describe('T2 first screen status and error placement', () => {
+  it('renders reading and extracting status inside the form area before Claims load', async () => {
+    let releaseArticle!: () => void;
+    let releaseClaims!: () => void;
+    const normalFetch = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).endsWith('/api/content/extract')) {
+        requests.push({ url: String(input), init: init! });
+        return new Promise<Response>(resolve => {
+          releaseArticle = () => resolve(new Response(
+            JSON.stringify({ status: 'ok', text: claim.claim_text, word_count: 5, final_url: articleUrl, message: 'Extracted.' }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          ));
+        });
+      }
+      if (String(input).endsWith('/api/claims/extract')) {
+        requests.push({ url: String(input), init: init! });
+        return new Promise<Response>(resolve => {
+          releaseClaims = () => resolve(new Response(JSON.stringify(saved), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        });
+      }
+      return normalFetch(input, init);
+    });
+
+    startArticle();
+
+    const form = screen.getByLabelText('Article URL').closest('form');
+    expect(form).not.toBeNull();
+    const readingStatus = screen.getByRole('status');
+    expect(readingStatus).toHaveTextContent('Reading article...');
+    expect(form!.contains(readingStatus)).toBe(true);
+
+    await act(async () => { releaseArticle(); });
+
+    const extractingStatus = screen.getByRole('status');
+    expect(extractingStatus).toHaveTextContent('Extracting and saving Claims...');
+    expect(form!.contains(extractingStatus)).toBe(true);
+
+    await act(async () => { releaseClaims(); });
+    await screen.findByRole('heading', { level: 2, name: 'Choose one claim' });
+  });
+
+  it('renders error alert and Retry Claims inside the form area before Claims load', async () => {
+    let fail = true;
+    claimsReply = () => { if (fail) { fail = false; throw new TypeError('connection lost'); } return structuredClone(saved); };
+
+    startArticle();
+
+    const alert = await screen.findByRole('alert');
+    const retryBtn = screen.getByRole('button', { name: 'Retry Claims' });
+    const form = screen.getByLabelText('Article URL').closest('form');
+    expect(form).not.toBeNull();
+    expect(form!.contains(alert)).toBe(true);
+    expect(form!.contains(retryBtn)).toBe(true);
+    expect(alert.parentElement!.contains(retryBtn)).toBe(true);
+
+    fireEvent.click(retryBtn);
+    await screen.findByRole('heading', { level: 2, name: 'Choose one claim' });
+  });
+});
+
+describe('T3 claim workspace', () => {
+  it('arrow keys on Claim buttons start no check, while picking a Claim starts one check and marks aria-current', async () => {
+    const claimB = { ...claim, id: 'c'.repeat(32), claim_text: 'The bridge opened in May.' };
+    claimsReply = () => ({ ...saved, claims: [claim, claimB] });
+    startArticle();
+
+    const btn1 = await screen.findByRole('button', { name: claim.claim_text });
+    const btn2 = screen.getByRole('button', { name: claimB.claim_text });
+    expect(document.querySelectorAll('input[type="radio"][name="saved-claim"]')).toHaveLength(0);
+    expect(screen.getByText('timesofindia.indiatimes.com · 5 words')).toBeInTheDocument();
+    expect(screen.getByText('Article text we read')).toBeInTheDocument();
+
+    btn1.focus();
+    fireEvent.keyDown(btn1, { key: 'ArrowDown' });
+    fireEvent.keyDown(btn1, { key: 'ArrowRight' });
+    expect(btn1).not.toHaveAttribute('aria-current');
+    expect(btn2).not.toHaveAttribute('aria-current');
+    expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(0);
+
+    fireEvent.click(btn1);
+    expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `${claim.claim_text} Checked` })).toHaveAttribute('aria-current', 'true');
+    expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(1);
+  });
+
+  it('Check another article resets to an empty first screen', async () => {
+    searchParams = new URLSearchParams({ url: articleUrl });
+    render(<CheckPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+    const btn1 = await screen.findByRole('button', { name: claim.claim_text });
+    fireEvent.click(btn1);
+    await screen.findByText('Verified with evidence');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check another article' }));
+
+    expect(screen.getByRole('region', { name: 'Example result' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Article URL')).toHaveValue('');
+    expect(screen.queryByRole('heading', { level: 2, name: 'Choose one claim' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Verified with evidence')).not.toBeInTheDocument();
+  });
+
+  it('renders All N claims back button and moves focus between Selected claim and Choose one claim headings', async () => {
+    const claimB = { ...claim, id: 'c'.repeat(32), claim_text: 'The bridge opened in May.' };
+    claimsReply = () => ({ ...saved, claims: [claim, claimB] });
+    startArticle();
+
+    const btn1 = await screen.findByRole('button', { name: claim.claim_text });
+    fireEvent.click(btn1);
+
+    const selectedRegion = screen.getByRole('region', { name: 'Selected claim' });
+    const selectedHeading = await within(selectedRegion).findByRole('heading', { level: 2, name: claim.claim_text });
+    expect(selectedHeading).toHaveFocus();
+
+    const backBtn = screen.getByRole('button', { name: 'All 2 claims' });
+    fireEvent.click(backBtn);
+
+    const listHeading = screen.getByRole('heading', { level: 2, name: 'Choose one claim' });
+    expect(listHeading).toHaveFocus();
+    expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(1);
+  });
+
+  it('announces N Claims saved before picking a claim, renders paragraph gaps, and keeps disabled claims readable', async () => {
+    const claimB = { ...claim, id: 'c'.repeat(32), claim_text: 'The bridge opened in May.' };
+    const baseFetch = vi.mocked(fetch).getMockImplementation()!;
+    let resolveCheck!: (res: Response) => void;
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      const target = String(input);
+      if (target.endsWith('/api/content/extract')) {
+        requests.push({ url: target, init: init! });
+        return Promise.resolve(new Response(
+          JSON.stringify({
+            status: 'ok',
+            text: 'First paragraph.\n\nSecond paragraph.\nThird paragraph.',
+            word_count: 6,
+            final_url: articleUrl,
+            message: 'Extracted.',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        ));
+      }
+      if (target.endsWith('/api/evidence/check')) {
+        requests.push({ url: target, init: init! });
+        return new Promise<Response>(resolve => { resolveCheck = resolve; });
+      }
+      return baseFetch(input, init);
+    });
+    claimsReply = () => ({ ...saved, claims: [claim, claimB] });
+    startArticle();
+
+    const btn1 = await screen.findByRole('button', { name: claim.claim_text });
+    const btn2 = screen.getByRole('button', { name: claimB.claim_text });
+    expect(screen.getByRole('status')).toHaveTextContent('2 Claims saved.');
+
+    const p1 = screen.getByText('First paragraph.');
+    const p2 = screen.getByText('Second paragraph.');
+    const p3 = screen.getByText('Third paragraph.');
+    expect(p1.tagName).toBe('P');
+    expect(p2.tagName).toBe('P');
+    expect(p3.tagName).toBe('P');
+    expect(p1.parentElement).toBe(p2.parentElement);
+    expect(p1.parentElement).toHaveClass('space-y-3');
+
+    fireEvent.click(btn1);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Finding evidence for this claim...');
+    expect(btn1).toBeDisabled();
+    expect(btn2).toBeDisabled();
+    expect(btn1.className).not.toContain('opacity-50');
+    expect(btn2.className).not.toContain('opacity-50');
+    expect(btn1).toHaveClass('bg-canvas', 'text-ink');
+    expect(btn2).toHaveClass('disabled:text-ink-secondary');
+    expect(getContrastBetweenTokens('ink', 'canvas')).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastBetweenTokens('ink-secondary', 'canvas-soft')).toBeGreaterThanOrEqual(4.5);
+
+    await act(async () => {
+      resolveCheck(new Response(JSON.stringify(found), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    });
+    expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
+  });
+
+  it('ignores a late check answer after Check another article, both immediately and after a new extraction', async () => {
+    const baseFetch = vi.mocked(fetch).getMockImplementation()!;
+    let resolveCheck1!: (res: Response) => void;
+    let resolveCheck2!: (res: Response) => void;
+    let resolveClaims3!: (res: Response) => void;
+    let resolveCheck3!: (res: Response) => void;
+    let checkCall = 0;
+    let claimsCall = 0;
+
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      const target = String(input);
+      if (target.endsWith('/api/claims/extract')) {
+        claimsCall += 1;
+        requests.push({ url: target, init: init! });
+        if (claimsCall === 3) {
+          return new Promise<Response>(resolve => { resolveClaims3 = resolve; });
+        }
+        return Promise.resolve(new Response(JSON.stringify(saved), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      }
+      if (target.endsWith('/api/evidence/check')) {
+        checkCall += 1;
+        requests.push({ url: target, init: init! });
+        if (checkCall === 1) return new Promise<Response>(resolve => { resolveCheck1 = resolve; });
+        if (checkCall === 2) return new Promise<Response>(resolve => { resolveCheck2 = resolve; });
+        return new Promise<Response>(resolve => { resolveCheck3 = resolve; });
+      }
+      return baseFetch(input, init);
+    });
+
+    // 1) Start check 1 -> Check another article -> old check 1 answers on first screen -> extract article 2
+    startArticle();
+    fireEvent.click(await screen.findByRole('button', { name: claim.claim_text }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check another article' }));
+    expect(screen.getByRole('region', { name: 'Example result' })).toBeInTheDocument();
+
+    const staleProof1 = structuredClone(found);
+    staleProof1.proofs[0].quote = 'Stale check answer one.';
+    await act(async () => {
+      resolveCheck1(new Response(JSON.stringify(staleProof1), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    });
+    expect(screen.queryByText('Stale check answer one.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Verified with evidence')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: `${articleUrl}?second=1` } });
+    fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+    const btnArticle2 = await screen.findByRole('button', { name: claim.claim_text });
+    expect(screen.queryByText('Stale check answer one.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Verified with evidence')).not.toBeInTheDocument();
+
+    // 2) Start check 2 -> Check another article -> start extracting article 3 -> check 2 answers mid-extraction
+    fireEvent.click(btnArticle2);
+    fireEvent.click(screen.getByRole('button', { name: 'Check another article' }));
+    fireEvent.change(screen.getByLabelText('Article URL'), { target: { value: `${articleUrl}?third=1` } });
+    fireEvent.click(screen.getByRole('button', { name: 'Extract article and Claims' }));
+    await act(async () => { await Promise.resolve(); });
+
+    const staleProof2 = structuredClone(found);
+    staleProof2.proofs[0].quote = 'Stale check answer two.';
+    await act(async () => {
+      resolveCheck2(new Response(JSON.stringify(staleProof2), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    });
+    expect(screen.getByLabelText('Article URL')).toBeDisabled();
+    expect(screen.queryByText('Stale check answer two.')).not.toBeInTheDocument();
+
+    await act(async () => {
+      resolveClaims3(new Response(JSON.stringify(saved), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    });
+    const btnArticle3 = await screen.findByRole('button', { name: claim.claim_text });
+    fireEvent.click(btnArticle3);
+
+    expect(screen.queryByText('Stale check answer two.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Verified with evidence')).not.toBeInTheDocument();
+    expect(requests.filter(r => r.url.endsWith('/api/evidence/check'))).toHaveLength(3);
+
+    const freshProof3 = structuredClone(found);
+    freshProof3.proofs[0].quote = 'Fresh check answer three.';
+    await act(async () => {
+      resolveCheck3(new Response(JSON.stringify(freshProof3), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    });
+    expect(await screen.findByText('Fresh check answer three.')).toBeInTheDocument();
+  });
+
+  it('shows verdict icon and neutral Checked mark in the claim list only for finished checks', async () => {
+    const claimB = { ...claim, id: 'c'.repeat(32), claim_text: 'The bridge opened in May.' };
+    const baseFetch = vi.mocked(fetch).getMockImplementation()!;
+    let resolveCheck1!: (res: Response) => void;
+    let resolveCheck2!: (res: Response) => void;
+    let checkCall = 0;
+
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      const target = String(input);
+      if (target.endsWith('/api/evidence/check')) {
+        checkCall += 1;
+        requests.push({ url: target, init: init! });
+        if (checkCall === 1) {
+          return new Promise<Response>(resolve => { resolveCheck1 = resolve; });
+        }
+        return new Promise<Response>(resolve => { resolveCheck2 = resolve; });
+      }
+      return baseFetch(input, init);
+    });
+    claimsReply = () => ({ ...saved, claims: [claim, claimB] });
+    startArticle();
+
+    const list = await screen.findByRole('list', { name: 'Claims list' });
+    const btn1 = within(list).getByRole('button', { name: claim.claim_text });
+    const btn2 = within(list).getByRole('button', { name: claimB.claim_text });
+
+    // Running: no Checked mark yet
+    fireEvent.click(btn1);
+    expect(within(list).queryByText('Checked')).not.toBeInTheDocument();
+
+    // Finished: Claim 1 shows verdict icon + neutral Checked without data-verdict
+    await act(async () => {
+      resolveCheck1(new Response(JSON.stringify(found), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    });
+    expect(await within(btn1).findByText('Checked')).toBeInTheDocument();
+    const checkedMark = within(btn1).getByText('Checked').parentElement;
+    expect(checkedMark).not.toBeNull();
+    expect(checkedMark).toHaveClass('text-ink-secondary');
+    expect(checkedMark!.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(list.querySelector('[data-verdict]')).toBeNull();
+
+    // Failed: Claim 2 does not show Checked; Claim 1 keeps Checked
+    fireEvent.click(btn2);
+    expect(within(btn2).queryByText('Checked')).not.toBeInTheDocument();
+    await act(async () => {
+      resolveCheck2(
+        new Response(
+          JSON.stringify({ status: 'could_not_finish', reason: 'busy', message: 'Busy.' }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not finish this check');
+    expect(within(btn2).queryByText('Checked')).not.toBeInTheDocument();
+    expect(within(btn1).getByText('Checked')).toBeInTheDocument();
+  });
+
+  it('moves keyboard focus to the claim title after Try again and Check again', async () => {
+    const baseFetch = vi.mocked(fetch).getMockImplementation()!;
+    let call = 0;
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).endsWith('/api/evidence/check')) {
+        call += 1;
+        requests.push({ url: String(input), init: init! });
+        if (call === 1) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ status: 'could_not_finish', reason: 'busy', message: 'Busy.' }),
+              { status: 503, headers: { 'Content-Type': 'application/json' } }
+            )
+          );
+        }
+        return Promise.resolve(new Response(JSON.stringify(found), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      }
+      return baseFetch(input, init);
+    });
+
+    await extractAndChoose();
+
+    const tryAgainBtn = await screen.findByRole('button', { name: 'Try again' });
+    tryAgainBtn.focus();
+    fireEvent.click(tryAgainBtn);
+
+    const claimHeading = within(screen.getByRole('region', { name: 'Selected claim' })).getByRole('heading', { level: 2, name: claim.claim_text });
+    expect(claimHeading).toHaveFocus();
+    expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
+    expect(claimHeading).toHaveFocus();
+
+    const checkAgainBtn = screen.getByRole('button', { name: 'Check again' });
+    checkAgainBtn.focus();
+    fireEvent.click(checkAgainBtn);
+    expect(claimHeading).toHaveFocus();
+    expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
+    expect(claimHeading).toHaveFocus();
+  });
+
+  it('keeps an aria-live="polite" region in the DOM before result or failure arrives', async () => {
+    const baseFetch = vi.mocked(fetch).getMockImplementation()!;
+    let resolveCall1!: (res: Response) => void;
+    let resolveCall2!: (res: Response) => void;
+    let call = 0;
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).endsWith('/api/evidence/check')) {
+        call += 1;
+        requests.push({ url: String(input), init: init! });
+        if (call === 1) return new Promise<Response>(resolve => { resolveCall1 = resolve; });
+        return new Promise<Response>(resolve => { resolveCall2 = resolve; });
+      }
+      return baseFetch(input, init);
+    });
+
+    await extractAndChoose();
+
+    const evidenceSection = screen.getByRole('region', { name: 'Evidence for this claim' });
+    const liveRegion = evidenceSection.querySelector('[aria-live="polite"]');
+    expect(liveRegion).not.toBeNull();
+    expect(liveRegion).toBeEmptyDOMElement();
+
+    await act(async () => {
+      resolveCall1(
+        new Response(
+          JSON.stringify({ status: 'could_not_finish', reason: 'busy', message: 'Busy.' }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    });
+    expect(evidenceSection.querySelector('[aria-live="polite"]')).toBe(liveRegion);
+    expect(within(liveRegion as HTMLElement).getByRole('alert')).toHaveTextContent('We could not finish this check');
+
+    fireEvent.click(within(liveRegion as HTMLElement).getByRole('button', { name: 'Try again' }));
+    expect(evidenceSection.querySelector('[aria-live="polite"]')).toBe(liveRegion);
+    expect(liveRegion).toBeEmptyDOMElement();
+
+    await act(async () => {
+      resolveCall2(new Response(JSON.stringify(found), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    });
+    expect(evidenceSection.querySelector('[aria-live="polite"]')).toBe(liveRegion);
+    expect(within(liveRegion as HTMLElement).getByText('Verified with evidence')).toBeInTheDocument();
+  });
 });

@@ -12,7 +12,7 @@ Before live hosting, scope authenticated access/Claim ownership and shared quota
 then replace the local-only gate through a tested behavior Ticket. CORS is not
 authentication. Do not spoof Host/client headers, disable TLS/SSRF safeguards or
 remove the guard as a deployment workaround. No cloud environment change or deploy
-is part of the repository publication. Hosted sample mode remains illustrative.
+is part of the repository publication.
 
 ## Frontend (Vercel or another Next.js host)
 
@@ -21,7 +21,6 @@ For a standalone Node host, start with `npm start`.
 
 | Variable | Value | Meaning |
 | --- | --- | --- |
-| NEXT_PUBLIC_DATA_SOURCE | sample or live | sample works as an illustrative hosted preview; live needs the access prerequisite above. |
 | NEXT_PUBLIC_API_BASE_URL | https://YOUR-BACKEND.onrender.com | Backend origin, no trailing slash. Needed for live browser requests after access is implemented. |
 
 Set public variables BEFORE building. Rebuild/redeploy frontend after changing
@@ -104,3 +103,5 @@ scoped deployment; no deployed runtime is claimed verified by this guide.
 Active variable names/defaults and loopback behavior were checked against this
 repository's config, Data Source, Claim and evidence routes. No actual env file,
 secret value or cloud secret setting was read, copied or published.
+
+Appwrite schema_version max 10, project pauses when idle

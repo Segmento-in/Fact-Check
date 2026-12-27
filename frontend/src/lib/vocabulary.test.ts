@@ -1,30 +1,18 @@
 import { describe, it, expect } from 'vitest';
+import type { Verdict } from './contract';
 import {
-  VERDICTS,
   VERDICT_LABEL,
   VERDICT_ICON,
   VERDICT_STYLE,
+  TALLY_BAR_CLASS,
   CONFIDENCE_LABEL,
-  STANCE_LABEL,
-  WARNING_SIGN_LABEL,
   ICON_SIZE,
   ICON_SIZE_SM,
   ICON_STROKE,
-  tallyVerdicts,
 } from './vocabulary';
 import { hasPercent, hasEmoji } from '../test/text-rules';
-import type { Verdict } from './contract';
 
 describe('vocabulary module', () => {
-  it('defines exactly 4 Verdicts in the exact required order', () => {
-    expect(VERDICTS).toEqual([
-      'supported',
-      'refuted',
-      'mixed',
-      'not_enough_evidence',
-    ]);
-  });
-
   it('provides exact human-readable labels for each Verdict', () => {
     expect(VERDICT_LABEL.supported).toBe('Verified with evidence');
     expect(VERDICT_LABEL.refuted).toBe('Evidence says this is false');
@@ -39,7 +27,7 @@ describe('vocabulary module', () => {
   });
 
   it('every Verdict has a distinct lucide icon', () => {
-    const icons = VERDICTS.map((v) => VERDICT_ICON[v]);
+    const icons = (Object.keys(VERDICT_LABEL) as Verdict[]).map((v) => VERDICT_ICON[v]);
     icons.forEach((icon) => expect(icon).toBeDefined());
     const uniqueIcons = new Set(icons);
     expect(uniqueIcons.size).toBe(4);
@@ -62,28 +50,6 @@ describe('vocabulary module', () => {
     expect(ICON_STROKE).toBe(2);
   });
 
-  it('provides exact labels for Stances and Warning Signs with no percent or emoji', () => {
-    expect(STANCE_LABEL.supports).toBe('Supports');
-    expect(STANCE_LABEL.supports_only_part).toBe('Supports only part');
-    expect(STANCE_LABEL.opposes).toBe('Opposes');
-    expect(STANCE_LABEL.says_nothing).toBe('Says nothing');
-
-    expect(WARNING_SIGN_LABEL.urgency).toBe('Urgency');
-    expect(WARNING_SIGN_LABEL.shouting).toBe('SHOUTING');
-    expect(WARNING_SIGN_LABEL.unsourced_number).toBe('Number with no source');
-    expect(WARNING_SIGN_LABEL.clickbait).toBe('Clickbait');
-
-    Object.values(STANCE_LABEL).forEach((label) => {
-      expect(hasPercent(label)).toBe(false);
-      expect(hasEmoji(label)).toBe(false);
-    });
-
-    Object.values(WARNING_SIGN_LABEL).forEach((label) => {
-      expect(hasPercent(label)).toBe(false);
-      expect(hasEmoji(label)).toBe(false);
-    });
-  });
-
   it('VERDICT_STYLE provides full static tint and icon class names', () => {
     expect(VERDICT_STYLE.supported).toEqual({
       tint: 'bg-verified-tint',
@@ -103,32 +69,11 @@ describe('vocabulary module', () => {
     });
   });
 
-  describe('tallyVerdicts', () => {
-    it('returns zero for all 4 Verdicts when given an empty list', () => {
-      expect(tallyVerdicts([])).toEqual({
-        supported: 0,
-        refuted: 0,
-        mixed: 0,
-        not_enough_evidence: 0,
-      });
-    });
-
-    it('accurately counts verdicts for a mixed list of claims', () => {
-      const claims: Array<{ verdict: Verdict }> = [
-        { verdict: 'supported' },
-        { verdict: 'supported' },
-        { verdict: 'refuted' },
-        { verdict: 'mixed' },
-        { verdict: 'not_enough_evidence' },
-        { verdict: 'not_enough_evidence' },
-      ];
-      expect(tallyVerdicts(claims)).toEqual({
-        supported: 2,
-        refuted: 1,
-        mixed: 1,
-        not_enough_evidence: 2,
-      });
+  it('TALLY_BAR_CLASS maps supporting, part-supporting, and opposing stances to static verdict bar classes', () => {
+    expect(TALLY_BAR_CLASS).toEqual({
+      supports: 'bg-verified',
+      supports_only_part: 'bg-lemon',
+      opposes: 'bg-ruby',
     });
   });
 });
-

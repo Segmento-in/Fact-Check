@@ -31,14 +31,10 @@ export function ContentKindSelector({
   disabled = false,
   lockedKinds = [],
 }: ContentKindSelectorProps) {
-  const hasLocked = lockedKinds.length > 0;
-
   return (
-    <fieldset className="mb-6">
-      <legend className="text-xs font-medium text-ink-secondary mb-2 block">
-        What are you checking?
-      </legend>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+    <fieldset className="mb-5">
+      <legend className="sr-only">What are you checking?</legend>
+      <div className="grid grid-cols-2 sm:grid-cols-4 sm:border-b sm:border-hairline">
         {CONTENT_KIND_ORDER.map((kind) => {
           const Icon = KIND_ICONS[kind];
           const isSelected = value === kind;
@@ -64,64 +60,42 @@ export function ContentKindSelector({
               {isLocked ? (
                 <label
                   htmlFor={inputId}
-                  className="h-full flex flex-col justify-center gap-0.5 px-2.5 py-2 rounded-pill bg-canvas border border-dashed border-hairline-input text-ink-mute cursor-not-allowed select-none transition-colors motion-reduce:transition-none peer-focus-visible:ring-2 peer-focus-visible:ring-primary-soft peer-focus-visible:outline-none"
+                  className="flex min-h-11 h-full flex-col justify-start gap-0.5 border-b border-hairline sm:border-b-2 sm:border-transparent -mb-px px-2 py-2 text-ink-secondary cursor-not-allowed select-none transition-colors motion-reduce:transition-none peer-focus-visible:ring-2 peer-focus-visible:ring-primary-soft peer-focus-visible:outline-none rounded-t-xs"
                 >
-                  <span className="flex items-center gap-1.5 min-w-0">
-                    <span
-                      aria-hidden="true"
-                      className="w-3.5 h-3.5 rounded-pill border border-hairline-input flex items-center justify-center shrink-0"
-                    />
-                    <Icon
-                      size={ICON_SIZE}
-                      strokeWidth={ICON_STROKE}
-                      aria-hidden="true"
-                      className="shrink-0 text-ink-mute"
-                    />
-                    <span className="text-xs leading-tight break-words">
-                      {CONTENT_KIND_LABEL[kind]}
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-1 pl-5 text-[11px] leading-tight text-ink-mute">
+                  <span className="flex items-center gap-1.5 min-w-0 text-xs sm:text-[13px] leading-5">
                     <Lock
                       size={ICON_SIZE_SM}
                       strokeWidth={ICON_STROKE}
                       aria-hidden="true"
                       className="shrink-0"
                     />
-                    <span>{COMING_SOON}</span>
+                    <span className="truncate">{CONTENT_KIND_LABEL[kind]}</span>
+                  </span>
+                  <span className="pl-5 text-[11px] leading-tight text-ink-secondary">
+                    {COMING_SOON}
                   </span>
                 </label>
               ) : (
                 <label
                   htmlFor={inputId}
-                  className={`${
-                    hasLocked ? 'h-full flex items-center gap-1.5 px-2.5 py-2' : 'flex items-center gap-2 px-3 py-2'
-                  } rounded-pill bg-canvas cursor-pointer select-none transition-colors motion-reduce:transition-none peer-focus-visible:ring-2 peer-focus-visible:ring-primary-soft peer-focus-visible:outline-none ${
+                  className={`flex min-h-11 h-full flex-col justify-start gap-0.5 -mb-px px-2 py-2 cursor-pointer select-none transition-colors motion-reduce:transition-none peer-focus-visible:ring-2 peer-focus-visible:ring-primary-soft peer-focus-visible:outline-none rounded-t-xs ${
                     disabled ? 'cursor-not-allowed opacity-60' : ''
                   } ${
                     isSelected
-                      ? 'border-2 border-primary text-ink font-medium shadow-sm'
-                      : 'border border-hairline-input text-ink-secondary hover:text-ink hover:border-hairline-input'
+                      ? 'border-b-2 border-primary text-ink font-semibold'
+                      : 'border-b border-hairline sm:border-b-2 sm:border-transparent text-ink-secondary hover:text-ink'
                   }`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`w-3.5 h-3.5 rounded-pill border flex items-center justify-center shrink-0 ${
-                      isSelected ? 'border-primary' : 'border-hairline-input'
-                    }`}
-                  >
-                    {isSelected && (
-                      <span className="w-1.5 h-1.5 rounded-pill bg-primary" />
-                    )}
-                  </span>
-                  <Icon
-                    size={ICON_SIZE}
-                    strokeWidth={ICON_STROKE}
-                    aria-hidden="true"
-                    className={`shrink-0 ${isSelected ? 'text-primary' : 'text-ink-secondary'}`}
-                  />
-                  <span className={hasLocked ? 'text-xs leading-tight break-words' : 'text-xs sm:text-sm whitespace-nowrap truncate'}>
-                    {CONTENT_KIND_LABEL[kind]}
+                  <span className="flex items-center gap-1.5 min-w-0 text-xs sm:text-[13px] leading-5">
+                    <Icon
+                      size={ICON_SIZE}
+                      strokeWidth={ICON_STROKE}
+                      aria-hidden="true"
+                      className={`shrink-0 ${isSelected ? 'text-ink' : 'text-ink-secondary'}`}
+                    />
+                    <span className="whitespace-nowrap truncate">
+                      {CONTENT_KIND_LABEL[kind]}
+                    </span>
                   </span>
                 </label>
               )}

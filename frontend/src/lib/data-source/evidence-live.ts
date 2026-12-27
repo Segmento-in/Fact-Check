@@ -318,7 +318,7 @@ export function createEvidenceWorkflow(baseUrl: string): EvidenceWorkflow {
       return { raw, ok: response.ok };
     } catch (error) {
       if (controller.signal.aborted) throw new Error('This step took too long. You can retry when ready.');
-      if (error instanceof TypeError) throw new Error('Could not reach the backend. Check that it is running, then try again.');
+      if (error instanceof TypeError) throw new Error('We could not connect. Please try again in a moment.');
       throw error;
     } finally {
       clearTimeout(timer);
@@ -335,7 +335,7 @@ export function createEvidenceWorkflow(baseUrl: string): EvidenceWorkflow {
       const { raw } = await request('/api/claims/extract', { text: articleText }, 280_000, key);
       if (raw.status !== 'ok') throw new Error(text(raw.message));
       if (raw.content_id == null) {
-        throw new Error('Claims were not saved. Start the local backend with Claim storage enabled, then retry Claims.');
+        throw new Error('Claims were not saved. Please try again in a moment.');
       }
       const version = raw.schema_version === undefined ? 1 : raw.schema_version;
       if (version !== 1 && version !== 2 && version !== 3) return invalid();

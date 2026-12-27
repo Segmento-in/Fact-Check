@@ -132,11 +132,14 @@ for (const width of [1280, 360]) {
     await expect(page.getByText('1 Claim removed')).toBeVisible();
     await expect(page.getByRole('checkbox')).toHaveCount(0);
 
-    const firstRadio = page.getByRole('radio', { name: claimText });
-    await firstRadio.focus();
-    await firstRadio.press('Space');
+    const firstClaim = page.getByRole('button', { name: claimText });
+    await firstClaim.focus();
+    await firstClaim.press('ArrowDown');
+    await firstClaim.press('ArrowRight');
+    await expect(page.getByRole('region', { name: 'Selected claim' })).toHaveCount(0);
+    await firstClaim.press('Enter');
 
-    await expect(page.getByRole('heading', { name: 'Selected claim' })).toBeFocused();
+    await expect(page.getByRole('region', { name: 'Selected claim' }).getByRole('heading', { level: 2, name: claimText })).toBeFocused();
     await expect(page.getByText('Verified with evidence')).toBeVisible();
     await expect(page.getByText('Fairly sure')).toBeVisible();
     await expect(page.getByText(quote, { exact: true })).toBeVisible();
