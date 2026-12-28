@@ -1374,3 +1374,77 @@ async def test_google_fallback_passage_with_tavily_marker_stays_one_passage(fall
     assert [p["quote"] for p in data["proofs"]] == [expected]
 
 
+@pytest.mark.asyncio
+async def test_text_check_t2_typed_fallback_drops_non_english_and_keeps_matching_saved_text(fallback_http, monkeypatch):
+    import app.evidence_check as ec
+
+    # >= 100 words so Trafilatura keeps the page text; identical to saved typed text.
+    saved_text = " ".join(
+        f"Delhi opened twenty new public science laboratories across ward {i} on May 1, 2026."
+        for i in range(1, 10)
+    )
+    assert len(saved_text) <= 2000
+
+    fallback_http["database"].proposal = {"items": [{
+        "kind": "claim",
+        "source_sentence": "Delhi opened twenty new public science laboratories across ward 1 on May 1, 2026.",
+        "claim_text": "Delhi opened 20 public science laboratories on May 1, 2026.",
+        "sensitive_domain": None,
+        "search_queries": ["Delhi 20 public science labs"],
+    }]}
+    created = await post(saved_text, str(uuid4()), input_kind="typed")
+    assert created.status_code == 200
+    cid = created.json()["content_id"]
+    claim_id = created.json()["claims"][0]["id"]
+
+    async def fake_google_candidates(_client, _query, _config, query_index=0):
+        if query_index > 0:
+            return {}, {"social_skipped": 0, "discovery_pages_examined": 0}
+        return {
+            "https://hindi.example/reports/1": {
+                "url": "https://hindi.example/reports/1",
+                "title": "Hindi Report",
+                "source_domain": "hindi.example",
+                "query_indexes": [0],
+                "discovery_url": None,
+            },
+            "https://civic-journal.example/reports/2": {
+                "url": "https://civic-journal.example/reports/2",
+                "title": "English Report",
+                "source_domain": "civic-journal.example",
+                "query_indexes": [0],
+                "discovery_url": None,
+            },
+        }, {"social_skipped": 0, "discovery_pages_examined": 0}
+
+    monkeypatch.setattr(ec, "google_candidates", fake_google_candidates)
+    hindi_body = "News: " + " ".join(
+        "दिल्ली में मई में बीस नई सार्वजनिक विज्ञान प्रयोगशालाएं खोली गईं।" for _ in range(25)
+    )
+    hindi_html = BASE_HTML.replace(
+        b"</article>",
+        f"<p>{hindi_body}</p></article>".encode("utf-8"),
+    )
+    english_html = BASE_HTML.replace(
+        b"</article>",
+        f"<p>{saved_text}</p></article>".encode("utf-8"),
+    )
+    page_counter = {"n": 0}
+
+    def page_handler(_request):
+        page_counter["n"] += 1
+        body = hindi_html if page_counter["n"] == 1 else english_html
+        return httpx.Response(200, headers={"content-type": "text/html"}, content=body)
+
+    fallback_http["page_handler"] = page_handler
+    res = await post_check({"content_id": cid, "claim_id": claim_id})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["outcome"] == "checked"
+    assert data["search_notes"]["origin_excluded"] == 0
+    assert len(data["proofs"]) >= 1
+    assert {p["host"] for p in data["proofs"]} == {"civic-journal.example"}
+    assert any("Delhi opened twenty new public science laboratories" in p["quote"] for p in data["proofs"])
+
+
+

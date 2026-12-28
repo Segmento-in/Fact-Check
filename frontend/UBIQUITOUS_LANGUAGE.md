@@ -39,7 +39,7 @@ Status: **v3.8** (2026-12-22). Split from the single v1 file and updated to the 
 | **Stance** | A Passage's relation to the Claim: supports, opposes, supports only part, or says nothing. | Label, classification |
 | **Quote Check** | The one code check on a Judge answer: its quote must occur in its Passage. | Code Fence |
 | **Removed Passage** | A Passage whose Judge answer was missing, invalid, too short, or not found in the Passage; shown only as a count. | Dropped result |
-| **Verdict** | The final tag, decided by code from the Stances: Verified with evidence, Evidence says this is false, Evidence shows only part of this is true, Not enough evidence yet. | Score, classification |
+| **Verdict** | The final tag, decided by code from the Stances: Verified with evidence (for Text Check, needs two or more different Sources that support and none that oppose), Evidence says this is false (needs two or more different Sources that oppose), Evidence shows only part of this is true, Not enough evidence yet. | Score, classification |
 | **Confidence** | Very sure, Fairly sure or Not very sure, from site counts; never a number. | Percent, probability |
 | **Verification Report** | The result for one Content: its Claims, each with a Verdict, a Confidence and its proof. | Output, result page, analysis |
 | **Warning Sign** | A pattern found by code (urgency, SHOUTING, a big number with no source, clickbait). It is not a Verdict. | Red flag, risk score, manipulation score |

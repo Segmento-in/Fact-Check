@@ -102,7 +102,7 @@ def check_http(monkeypatch):
     return state
 
 
-async def create_v3_claim(state, text="Delhi opened 20 labs on 2026-05-01.", *, queries=None):
+async def create_v3_claim(state, text="Delhi opened 20 labs on 2026-05-01.", *, queries=None, input_kind=None):
     state["database"].proposal = {"items": [{
         "kind": "claim",
         "source_sentence": text,
@@ -114,7 +114,7 @@ async def create_v3_claim(state, text="Delhi opened 20 labs on 2026-05-01.", *, 
             "Delhi labs opening fact check",
         ],
     }]}
-    res = await post(text, str(uuid4()))
+    res = await post(text, str(uuid4()), input_kind=input_kind)
     assert res.status_code == 200
     data = res.json()
     return data["content_id"], data["claims"][0]
@@ -1822,5 +1822,138 @@ def test_tests_never_read_cwd_dot_env(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("GROQ_JUDGE_MODEL", raising=False)
     assert Settings().GROQ_JUDGE_MODEL is None
+
+
+# --- Text Check (v1) Ticket T2 TDD Red tests ---
+
+@pytest.mark.asyncio
+async def test_text_check_t2_typed_keeps_80_char_matching_passage_while_link_drops_it(check_http):
+    shared_text = "Delhi opened twenty new public science laboratories across all zones on May 1, 2026."
+    assert len(shared_text) >= 80
+    typed_cid, typed_claim = await create_v3_claim(check_http, text=shared_text, input_kind="typed")
+    link_cid, link_claim = await create_v3_claim(check_http, text=shared_text)
+
+    results = [_make_result("https://apnews.com/article/delhi-labs", shared_text, score=0.9)]
+    check_http["tavily_reply"] = lambda req: tavily_ok(
+        results if json.loads(req.content)["query"] == typed_claim["search_queries"][0] else []
+    )
+    check_http["judge_reply"] = lambda _req: judge_ok([
+        {"tag": "E1", "stance": "supports", "quote": shared_text},
+    ])
+
+    typed_res = await post_check({"content_id": typed_cid, "claim_id": typed_claim["id"]})
+    assert typed_res.status_code == 200
+    typed_data = typed_res.json()
+    assert typed_data["outcome"] == "checked"
+    assert typed_data["search_notes"]["origin_excluded"] == 0
+    assert [p["quote"] for p in typed_data["proofs"]] == [shared_text]
+
+    link_res = await post_check({"content_id": link_cid, "claim_id": link_claim["id"]})
+    assert link_res.status_code == 200
+    link_data = link_res.json()
+    assert link_data["outcome"] == "no_usable_evidence"
+    assert link_data["search_notes"]["origin_excluded"] == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("row_label,items,expected_verdict,expected_confidence", [
+    ("row1_supports_and_opposes", [("apnews.com", "supports"), ("bbc.com", "opposes")], "mixed", "not_very_sure"),
+    ("row2_no_supports_with_part_1_host", [("apnews.com", "supports_only_part")], "mixed", "not_very_sure"),
+    ("row2_no_supports_with_part_2_hosts", [("apnews.com", "supports_only_part"), ("bbc.com", "supports_only_part")], "mixed", "fairly_sure"),
+    ("row3_supports_2_hosts", [("apnews.com", "supports"), ("bbc.com", "supports")], "supported", "very_sure"),
+    ("row3_supports_2_hosts_plus_part", [("apnews.com", "supports"), ("bbc.com", "supports"), ("thehindu.com", "supports_only_part")], "supported", "very_sure"),
+    ("row4_supports_1_host_plus_part_diff_host", [("apnews.com", "supports"), ("bbc.com", "supports_only_part")], "mixed", "fairly_sure"),
+    ("row4_supports_1_host_plus_part_same_host", [("apnews.com", "supports"), ("apnews.com", "supports_only_part")], "mixed", "not_very_sure"),
+    ("row5_opposes_2_hosts", [("apnews.com", "opposes"), ("bbc.com", "opposes")], "refuted", "very_sure"),
+    ("row6_supports_1_host_only", [("apnews.com", "supports")], "not_enough_evidence", "not_very_sure"),
+    ("row6_supports_2_passages_same_host", [("apnews.com", "supports"), ("apnews.com", "supports")], "not_enough_evidence", "not_very_sure"),
+    ("row6_opposes_1_host_only", [("apnews.com", "opposes")], "not_enough_evidence", "not_very_sure"),
+    ("row6_says_nothing_only", [("apnews.com", "says_nothing"), ("bbc.com", "says_nothing")], "not_enough_evidence", "not_very_sure"),
+])
+async def test_text_check_t2_typed_verdict_table_all_six_rows(
+    check_http, row_label, items, expected_verdict, expected_confidence
+):
+    content_id, claim = await create_v3_claim(check_http, input_kind="typed")
+    results = []
+    classifications = []
+    for idx, (host, stance) in enumerate(items, start=1):
+        passage = f"Unique English passage number {idx} from {host} confirming Delhi laboratory details."
+        results.append(_make_result(f"https://{host}/p/{idx}", passage, score=0.9 - idx * 0.05))
+        classifications.append({"tag": f"E{idx}", "stance": stance, "quote": passage})
+
+    check_http["tavily_reply"] = lambda req: tavily_ok(
+        results if json.loads(req.content)["query"] == claim["search_queries"][0] else []
+    )
+    check_http["judge_reply"] = lambda _req: judge_ok(classifications)
+
+    res = await post_check({"content_id": content_id, "claim_id": claim["id"]})
+    assert res.status_code == 200, row_label
+    data = res.json()
+    assert data["verdict"] == expected_verdict, row_label
+    assert data["confidence"] == expected_confidence, row_label
+
+
+@pytest.mark.asyncio
+async def test_text_check_t2_link_single_support_host_remains_supported_and_request_forbids_input_kind(check_http):
+    link_cid, link_claim = await create_v3_claim(check_http)
+    p1 = "Associated Press reported Delhi opened twenty new laboratories in May 2026."
+    check_http["tavily_reply"] = lambda req: tavily_ok(
+        [_make_result("https://apnews.com/1", p1, score=0.9)]
+        if json.loads(req.content)["query"] == link_claim["search_queries"][0] else []
+    )
+    check_http["judge_reply"] = lambda _req: judge_ok([{"tag": "E1", "stance": "supports", "quote": p1}])
+
+    res = await post_check({"content_id": link_cid, "claim_id": link_claim["id"]})
+    assert res.status_code == 200
+    assert res.json()["verdict"] == "supported"
+    assert res.json()["confidence"] == "fairly_sure"
+
+    rejected = await post_check({"content_id": link_cid, "claim_id": link_claim["id"], "input_kind": "typed"})
+    assert rejected.status_code == 422
+    assert rejected.json()["reason"] == "invalid_request"
+
+
+@pytest.mark.asyncio
+async def test_text_check_t2_typed_drops_non_english_tavily_passages_while_link_keeps_them(check_http):
+    typed_cid, typed_claim = await create_v3_claim(check_http, input_kind="typed")
+    link_cid, link_claim = await create_v3_claim(check_http)
+
+    non_english = "News: रिझर्व्ह बँक ऑफ इंडियाने पाचशे रुपयांच्या नोटा बंद करण्याचा कोणताही निर्णय घेतलेला नाही."
+    english = "Reserve Bank of India has not issued any notice stopping 500 rupee notes."
+
+    results = [
+        _make_result("https://marathi.ndtv.com/1", non_english, score=0.95),
+        _make_result("https://apnews.com/2", english, score=0.8),
+    ]
+    check_http["tavily_reply"] = lambda req: tavily_ok(
+        results if json.loads(req.content)["query"] == typed_claim["search_queries"][0] else []
+    )
+    check_http["judge_reply"] = lambda req: judge_ok([
+        {"tag": p["tag"], "stance": "opposes", "quote": p["text"]}
+        for p in json.loads(json.loads(req.content)["messages"][-1]["content"])["passages"]
+    ])
+
+    typed_res = await post_check({"content_id": typed_cid, "claim_id": typed_claim["id"]})
+    assert typed_res.status_code == 200
+    typed_data = typed_res.json()
+    assert [p["host"] for p in typed_data["proofs"]] == ["apnews.com"]
+    assert typed_data["verdict"] == "not_enough_evidence"
+
+    # Only non-English Tavily passages -> Judge skipped, no_usable_evidence
+    check_http["judge_calls"].clear()
+    check_http["tavily_reply"] = lambda req: tavily_ok(
+        [_make_result("https://marathi.ndtv.com/1", non_english, score=0.95)]
+        if json.loads(req.content)["query"] == typed_claim["search_queries"][0] else []
+    )
+    empty_typed_res = await post_check({"content_id": typed_cid, "claim_id": typed_claim["id"]})
+    assert empty_typed_res.status_code == 200
+    assert empty_typed_res.json()["outcome"] == "no_usable_evidence"
+    assert check_http["judge_calls"] == []
+
+    # Link Content keeps non-English passages unchanged
+    link_res = await post_check({"content_id": link_cid, "claim_id": link_claim["id"]})
+    assert link_res.status_code == 200
+    assert [p["host"] for p in link_res.json()["proofs"]] == ["marathi.ndtv.com"]
+
 
 

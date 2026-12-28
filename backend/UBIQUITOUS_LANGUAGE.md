@@ -40,7 +40,7 @@ Status: **v3.5** (2026-12-22). Split from the single v1 file and updated to the 
 | **Stance** | A Passage's relation to the Claim: supports, opposes, supports only part, or says nothing. | Label, classification |
 | **Quote Check** | The one code check on a Judge answer: its quote must occur in its Passage. | Code Fence |
 | **Removed Passage** | A Passage whose Judge answer was missing, invalid, too short, or not found in the Passage; shown only as a count. | Dropped result |
-| **Verdict** | The final tag, decided by code from the Stances: Verified with evidence, Evidence says this is false, Evidence shows only part of this is true, Not enough evidence yet. | Score, classification |
+| **Verdict** | The final tag, decided by code from the Stances: Verified with evidence (for Text Check, needs two or more different Sources that support and none that oppose), Evidence says this is false (needs two or more different Sources that oppose), Evidence shows only part of this is true, Not enough evidence yet. | Score, classification |
 | **Confidence** | Very sure, Fairly sure or Not very sure, from site counts; never a number. | Percent, probability |
 | **Verification Report** | The result for one Content: its Claims, each with a Verdict, a Confidence and its proof. | Output, result page, analysis |
 | **Warning Sign** | A pattern found by code (urgency, SHOUTING, a big number with no source, clickbait). It is not a Verdict. | Red flag, risk score, manipulation score |
@@ -127,7 +127,7 @@ Status: **v3.5** (2026-12-22). Split from the single v1 file and updated to the 
 
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
-| **Verdict Rules** | Code that turns kept Stances into a Verdict (first match wins). **Mixed**: both `supports` and `opposes` appear, or `supports` is 0 and `supports_only_part` >= 1. **Supported**: `supports` >= 1 (with no `opposes`, even if `supports_only_part` >= 1). **Refuted**: two or more different Sources oppose and none supports (a single opposing Source gives Not Enough Evidence). **Not Enough Evidence**: otherwise (at most one opposing Source with no support/part-support, everyone says nothing, or no proof). | Scoring, LLM decision |
+| **Verdict Rules** | Code that turns kept Stances into a Verdict (first match wins). For Link Check: **Mixed** (`supports` >= 1 and `opposes` >= 1, or `supports` == 0 and `supports_only_part` >= 1); **Supported** (`supports` >= 1); **Refuted** (2 or more opposing Sources); **Not Enough Evidence** otherwise. For Text Check (`input_kind == "typed"`): **Mixed** (`supports` >= 1 and `opposes` >= 1, or `supports` == 0 and `supports_only_part` >= 1); **Supported** (`supports` from 2 or more different Sources); **Mixed** (`supports` from 1 Source and `supports_only_part` >= 1); **Refuted** (2 or more opposing Sources); **Not Enough Evidence** otherwise. | Scoring, LLM decision |
 | **Confidence Rules** | Code that sets Confidence from distinct kept hosts (copies count once). **Very sure**: `Supported` with 2 or more supporting hosts, or `Refuted` (always 2 or more opposing hosts). **Fairly sure**: `Supported` with 1 supporting host, or `Mixed` with no opposition and 2 or more supporting/part-supporting hosts. **Not very sure**: `Mixed` with 1 host or any opposition, or `Not Enough Evidence`. | Confidence score |
 | **Warning Signs finder** | Code that finds Warning Signs. Not an LLM. | Red flag detector |
 
@@ -287,3 +287,8 @@ The author's separate biography component is excluded from Article Text; it is d
 
 - `POST /api/claims/extract` accepts optional `input_kind`: `"link"` (default) or `"typed"`.
 - For `typed` only, after the saved-replay check and before quota or Groq calls, code enforces the 2,000-code-point cap (`413 typed_text_too_long`) and the NFKC Latin-letter English check (`422 not_english`), appends the `TYPED TEXT MODE` block with the separate typed reply schema allowing `unclear` (**Unclear Statement**), saves `input_kind: "typed"` inside `result_json` (no new database column), and returns `409 idempotency_conflict` when replayed with a different **Input Kind**. Link rows omit `input_kind` and reject `unclear`.
+
+## Text Check Evidence Check (Ticket T2) - 2026-12-28
+
+- `POST /api/evidence/check` reads `input_kind` from the saved Content (`saved.get("input_kind") == "typed"`), never from the check request.
+- For typed Content only: passes empty origin text (`""`) to `clean_and_select_passages` and `run_google_fallback` so passages matching saved Typed Text are kept, drops non-English passages using `is_english_typed_text` before ranking and selection (for both Tavily and fallback passages), and applies the six-row typed Verdict table (`Supported` requires `supports` from 2 or more different Sources). Link Check behavior is unchanged.

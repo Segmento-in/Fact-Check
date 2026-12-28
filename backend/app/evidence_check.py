@@ -23,6 +23,7 @@ from app.claim_extraction import (
     _fallback_query,
     checked_saved,
     fold_text,
+    is_english_typed_text,
     is_local_request,
     unique_object,
 )
@@ -698,6 +699,7 @@ def clean_and_select_passages(
     article_text: str,
     origin_url: str | None,
     extra_passages: list[dict] | None = None,
+    english_only: bool = False,
 ) -> tuple[list[dict], dict[str, int]]:
     low_relevance_dropped = 0
     social_skipped = 0
@@ -773,6 +775,10 @@ def clean_and_select_passages(
             origin_excluded += 1
             continue
         after_origin.append(cand)
+
+    if english_only:
+        # ponytail: reuses is_english_typed_text; limit: the letter test does not catch French or Spanish; trigger: add language detection if non-English Latin-script passages pollute typed checks.
+        after_origin = [cand for cand in after_origin if is_english_typed_text(cand["text"])]
 
     ranked = sorted(
         after_origin,
@@ -902,7 +908,11 @@ def apply_quote_check(judged_passages: list[dict], raw_items: list[dict]) -> tup
     return proofs, len(judged_passages) - len(proofs)
 
 
-def compute_verdict_and_confidence(proofs: list[EvidenceRecord]) -> tuple[str, str, CheckCounts]:
+def compute_verdict_and_confidence(
+    proofs: list[EvidenceRecord],
+    *,
+    typed: bool = False,
+) -> tuple[str, str, CheckCounts]:
     n_supports = sum(1 for p in proofs if p.stance == "supports")
     n_part = sum(1 for p in proofs if p.stance == "supports_only_part")
     n_opposes = sum(1 for p in proofs if p.stance == "opposes")
@@ -918,8 +928,10 @@ def compute_verdict_and_confidence(proofs: list[EvidenceRecord]) -> tuple[str, s
         verdict = "mixed"
     elif n_supports == 0 and n_part >= 1:
         verdict = "mixed"
-    elif n_supports >= 1:
+    elif (len(hosts_supports) >= 2) if typed else (n_supports >= 1):
         verdict = "supported"
+    elif typed and len(hosts_supports) == 1 and n_part >= 1:
+        verdict = "mixed"
     elif n_opposes >= 1 and len(hosts_opposes) >= 2:
         verdict = "refuted"
     else:
@@ -1093,14 +1105,17 @@ async def check_evidence(
                     reason, message, retry_after = limit_hit
                     return check_failure(reason, message, 429, retry_after=retry_after)
 
+            is_typed = saved.get("input_kind") == "typed"
+            origin_text = "" if is_typed else saved["text"]
             raw_queries = claim.get("search_queries")
             queries = list(raw_queries) if raw_queries else [_fallback_query(claim["claim_text"])]
 
             raw_results, queries_run, queries_failed, results_skipped, tavily_issue = await search_tavily(config, queries)
             selected, clean_notes = clean_and_select_passages(
                 raw_results,
-                article_text=saved["text"],
+                article_text=origin_text,
                 origin_url=body.origin_url,
+                english_only=is_typed,
             )
 
             fallback_used = False
@@ -1114,7 +1129,7 @@ async def check_evidence(
                         config,
                         claim,
                         queries,
-                        article_text=saved["text"],
+                        article_text=origin_text,
                         origin_url=body.origin_url,
                         capture_service=capture_service,
                     )
@@ -1122,9 +1137,10 @@ async def check_evidence(
                     if extra_passages or fb_social or fb_origin:
                         selected, clean_notes = clean_and_select_passages(
                             raw_results,
-                            article_text=saved["text"],
+                            article_text=origin_text,
                             origin_url=body.origin_url,
                             extra_passages=extra_passages,
+                            english_only=is_typed,
                         )
                         clean_notes["social_skipped"] += fb_social
                         clean_notes["origin_excluded"] += fb_origin
@@ -1177,7 +1193,7 @@ async def check_evidence(
                     judge_issue=error.judge_issue,
                 )
 
-            verdict, confidence, counts = compute_verdict_and_confidence(proofs)
+            verdict, confidence, counts = compute_verdict_and_confidence(proofs, typed=is_typed)
             notes = _search_notes(
                 queries_run,
                 queries_failed,
