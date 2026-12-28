@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateCheckInput } from './check-input';
+import { validateCheckInput, validateTextCheckInput } from './check-input';
 
 describe('validateCheckInput', () => {
   describe('claim_or_text (default)', () => {
@@ -251,6 +251,88 @@ describe('validateCheckInput', () => {
         ok: false,
         message: 'That is too long for a headline. Choose Claim or text for longer pieces.',
       });
+    });
+  });
+});
+
+describe('validateTextCheckInput', () => {
+  it('applies Unicode NFKC and trims the value', () => {
+    expect(validateTextCheckInput('  Ｈｅｌｌｏ ｗｏｒｌｄ ｎｅｗｓ  ')).toEqual({
+      ok: true,
+      mode: 'text',
+      value: 'Hello world news',
+    });
+  });
+
+  it('returns empty message when normalized input is empty', () => {
+    expect(validateTextCheckInput('')).toEqual({
+      ok: false,
+      message: 'Paste some text or a link first.',
+    });
+    expect(validateTextCheckInput('   \n\t  ')).toEqual({
+      ok: false,
+      message: 'Paste some text or a link first.',
+    });
+  });
+
+  it('detects a single http or https link as mode link and rejects malformed links', () => {
+    expect(validateTextCheckInput('https://example.org/story')).toEqual({
+      ok: true,
+      mode: 'link',
+      value: 'https://example.org/story',
+    });
+    expect(validateTextCheckInput('https://')).toEqual({
+      ok: false,
+      message: 'That link does not look right.',
+    });
+  });
+
+  it('enforces 10 code point minimum and 2,000 code point maximum', () => {
+    expect(validateTextCheckInput('123456789')).toEqual({
+      ok: false,
+      message: 'Add a little more text so we have something to check.',
+    });
+    expect(validateTextCheckInput('1234567890')).toEqual({
+      ok: true,
+      mode: 'text',
+      value: '1234567890',
+    });
+
+    const exact2000 = 'A' + '😀'.repeat(1999);
+    expect(Array.from(exact2000)).toHaveLength(2000);
+    expect(validateTextCheckInput(exact2000)).toEqual({
+      ok: true,
+      mode: 'text',
+      value: exact2000,
+    });
+
+    const over2001 = 'A' + '😀'.repeat(2000);
+    expect(Array.from(over2001)).toHaveLength(2001);
+    expect(validateTextCheckInput(over2001)).toEqual({
+      ok: false,
+      message: 'That is too long. Paste up to 2,000 characters: the main part, or use the article link.',
+    });
+  });
+
+  it('rejects non-English or mixed text (>10% non-Latin letters) and allows rupee, emoji, and 1 Greek letter', () => {
+    expect(validateTextCheckInput('తెలుగులో ఈ వార్త నిజమా కాదా')).toEqual({
+      ok: false,
+      message: 'Please type in English.',
+    });
+    expect(validateTextCheckInput('भारत सरकार सभी छात्रों को मुफ्त लैपटॉप दे रही है')).toEqual({
+      ok: false,
+      message: 'Please type in English.',
+    });
+    expect(validateTextCheckInput('Government announced नई योजना सभी लोगों के लिए today')).toEqual({
+      ok: false,
+      message: 'Please type in English.',
+    });
+
+    const allowed = 'RBI stopped ₹500 notes today 😀 α';
+    expect(validateTextCheckInput(allowed)).toEqual({
+      ok: true,
+      mode: 'text',
+      value: allowed,
     });
   });
 });

@@ -331,17 +331,23 @@ export function createEvidenceWorkflow(baseUrl: string): EvidenceWorkflow {
       if (raw.status !== 'ok' || !text(raw.text).trim()) throw new Error(text(raw.message));
       return { text: text(raw.text), finalUrl: link(raw.final_url, false), wordCount: integer(raw.word_count) };
     },
-    async extractClaims(articleText, key) {
-      const { raw } = await request('/api/claims/extract', { text: articleText }, 280_000, key);
+    async extractClaims(articleText, key, inputKind) {
+      const payload = inputKind === 'typed' ? { text: articleText, input_kind: 'typed' } : { text: articleText };
+      const { raw } = await request('/api/claims/extract', payload, 280_000, key);
       if (raw.status !== 'ok') throw new Error(text(raw.message));
       if (raw.content_id == null) {
         throw new Error('Claims were not saved. Please try again in a moment.');
       }
       const version = raw.schema_version === undefined ? 1 : raw.schema_version;
       if (version !== 1 && version !== 2 && version !== 3) return invalid();
+      if (raw.input_kind !== undefined && raw.input_kind !== 'typed' && raw.input_kind !== 'link') {
+        return invalid();
+      }
       const claims = array(raw.claims, 99).map(item => claim(item, version));
       if (new Set(claims.map(c => c.id)).size !== claims.length) return invalid();
-      const skippedCount = raw.skipped_statements === undefined ? 0 : array(raw.skipped_statements, 150).length;
+      const skippedStatements = raw.skipped_statements === undefined ? [] : array(raw.skipped_statements, 150);
+      const skippedCount = skippedStatements.length;
+      const hasUnclearSkipped = skippedStatements.some(item => object(item).reason === 'unclear');
       const removedClaimsCount = raw.removed_claims_count === undefined ? 0 : integer(raw.removed_claims_count);
       const removedClaimsByReason: Record<string, number> = {};
       if (raw.removed_claims_by_reason !== undefined) {
@@ -352,8 +358,10 @@ export function createEvidenceWorkflow(baseUrl: string): EvidenceWorkflow {
       }
       return {
         contentId: id(raw.content_id),
+        inputKind: raw.input_kind === 'typed' ? 'typed' : 'link',
         claims,
         skippedCount,
+        hasUnclearSkipped,
         removedClaimsCount,
         removedClaimsByReason,
       };

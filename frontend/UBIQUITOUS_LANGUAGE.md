@@ -50,6 +50,11 @@ Status: **v3.8** (2026-12-22). Split from the single v1 file and updated to the 
 | **Triage** | An internal priority (High, Medium, Low) that sorts the editor queue. The User never sees it. | Risk score, severity |
 | **Editor** | A person who reviews risky Claims. After they confirm or change one, the User sees "checked by a person". | Admin, moderator |
 | **Could Not Finish** | A broken step: a plain reason and Try again, never a Verdict. | Error state |
+| **Text Check** | The path that starts from Typed Text. | |
+| **Link Check** | The path that starts from an article link. | |
+| **Typed Text** | Text the User types or pastes. It is not Article Text in the UL sense, though code stores it in the same place. | |
+| **Input Kind** | `link` or `typed`, saved with typed Content. | |
+| **Unclear Statement** | A Skipped Statement with no name or thing to search for. | |
 
 ## Screens (routes)
 
@@ -220,3 +225,8 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 ## Check Page top block - 2026-12-15
 
 The Check Page top block shows the Content Kind Selector with Article link open and three Locked Kinds, the "I wrote this" Switch shown as locked, and the Mesh covering the top band only.
+
+## Text Check (Ticket T1) - 2026-12-28
+
+- **Claim or text** is unlocked in the **Content Kind Selector** while **Article link** stays the default; **Social post** and **Headline** remain **Locked Kinds**.
+- Choosing **Claim or text** shows the multi-line **Your text** box, **Find claims** button, and privacy help line; submitting a single link runs **Link Check**, while **Typed Text** runs **Text Check** (`input_kind: "typed"`), shows "This is what we understood", **Your text**, **Edit your text**, and empty-list messages (`unclear`, `removed_claims_count > 0`, or nothing checkable).

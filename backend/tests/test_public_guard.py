@@ -564,3 +564,40 @@ async def test_public_mode_never_logs_or_returns_visitor_address_or_keys(public_
     ):
         assert sensitive not in combined
 
+
+@pytest.mark.asyncio
+async def test_public_mode_typed_length_and_english_checks_spend_no_quota(public_env, monkeypatch):
+    monkeypatch.setenv("PUBLIC_DAILY_EXTRACTS", "1")
+    headers = {"Origin": ALLOWED_ORIGIN, "X-Forwarded-For": "203.0.113.99"}
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=main.app, client=(REMOTE_PEER, 1234)),
+        base_url=f"http://{REMOTE_HOST}",
+    ) as client:
+        too_long = await client.post(
+            "/api/claims/extract",
+            json={"text": "A" * 2001, "input_kind": "typed"},
+            headers={**headers, "Idempotency-Key": str(uuid4())},
+        )
+        assert too_long.status_code == 413
+        assert too_long.json()["reason"] == "typed_text_too_long"
+
+        non_english = await client.post(
+            "/api/claims/extract",
+            json={"text": "తెలుగులో ఈ వార్త నిజమా", "input_kind": "typed"},
+            headers={**headers, "Idempotency-Key": str(uuid4())},
+        )
+        assert non_english.status_code == 422
+        assert non_english.json()["reason"] == "not_english"
+
+        assert public_env["database"].groq_calls == 0
+
+        valid = await client.post(
+            "/api/claims/extract",
+            json={"text": "Delhi is in India. It has 20 labs. I like tea.", "input_kind": "typed"},
+            headers={**headers, "Idempotency-Key": str(uuid4())},
+        )
+        assert valid.status_code == 200
+        assert valid.json()["input_kind"] == "typed"
+
+

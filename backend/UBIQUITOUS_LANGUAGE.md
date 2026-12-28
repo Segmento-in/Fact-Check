@@ -51,6 +51,11 @@ Status: **v3.5** (2026-12-22). Split from the single v1 file and updated to the 
 | **Triage** | An internal priority (High, Medium, Low) that sorts the editor queue. The User never sees it. | Risk score, severity |
 | **Editor** | A person who reviews risky Claims. After they confirm or change one, the User sees "checked by a person". | Admin, moderator |
 | **Could Not Finish** | A broken step: a plain reason and Try again, never a Verdict. | Error state |
+| **Text Check** | The path that starts from Typed Text. | |
+| **Link Check** | The path that starts from an article link. | |
+| **Typed Text** | Text the User types or pastes. It is not Article Text in the UL sense, though code stores it in the same place. | |
+| **Input Kind** | `link` or `typed`, saved with typed Content. | |
+| **Unclear Statement** | A Skipped Statement with no name or thing to search for. | |
 
 ## The six stages (Verification Pipeline)
 
@@ -277,3 +282,8 @@ The author's separate biography component is excluded from Article Text; it is d
 - Claim Extraction always uses `GROQ_API_KEY` only and never reads `GROQ_EVIDENCE_API_KEY`.
 - Key values never appear in logs, responses, diagnostics, exception text, or test output.
 - If `GROQ_EVIDENCE_API_KEY` is unset or blank, the Judge falls back to `GROQ_API_KEY` so existing setups continue working unchanged.
+
+## Text Check extraction (Ticket T1) - 2026-12-28
+
+- `POST /api/claims/extract` accepts optional `input_kind`: `"link"` (default) or `"typed"`.
+- For `typed` only, after the saved-replay check and before quota or Groq calls, code enforces the 2,000-code-point cap (`413 typed_text_too_long`) and the NFKC Latin-letter English check (`422 not_english`), appends the `TYPED TEXT MODE` block with the separate typed reply schema allowing `unclear` (**Unclear Statement**), saves `input_kind: "typed"` inside `result_json` (no new database column), and returns `409 idempotency_conflict` when replayed with a different **Input Kind**. Link rows omit `input_kind` and reject `unclear`.

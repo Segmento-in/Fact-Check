@@ -876,3 +876,177 @@ async def test_t4b_c30_fold_normalizes_claim_text_and_queries_before_dedupe_and_
     assert replay_res.status_code == 200
     assert replay_res.json()["claims"] == [legacy_v3_claim]
     assert db.groq_calls == 0
+
+
+# --- Text Check (v1) Ticket T1 TDD Red tests ---
+
+EXPECTED_LINK_SCHEMA = {
+    "$defs": {
+        "ClaimReplyItem": {
+            "additionalProperties": False,
+            "properties": {
+                "kind": {
+                    "enum": ["claim", "opinion", "joke", "plan", "other"],
+                    "title": "Kind",
+                    "type": "string",
+                },
+                "source_sentence": {
+                    "maxLength": 1200,
+                    "minLength": 1,
+                    "title": "Source Sentence",
+                    "type": "string",
+                },
+                "claim_text": {
+                    "anyOf": [
+                        {"maxLength": 1000, "minLength": 1, "type": "string"},
+                        {"type": "null"},
+                    ],
+                    "default": None,
+                    "title": "Claim Text",
+                },
+                "sensitive_domain": {
+                    "anyOf": [
+                        {"enum": ["health", "elections", "money", "safety"], "type": "string"},
+                        {"type": "null"},
+                    ],
+                    "default": None,
+                    "title": "Sensitive Domain",
+                },
+                "search_queries": {
+                    "anyOf": [
+                        {"items": {"type": "string"}, "maxItems": 3, "minItems": 1, "type": "array"},
+                        {"type": "null"},
+                    ],
+                    "default": None,
+                    "title": "Search Queries",
+                },
+            },
+            "required": ["kind", "source_sentence"],
+            "title": "ClaimReplyItem",
+            "type": "object",
+        }
+    },
+    "additionalProperties": False,
+    "properties": {
+        "items": {
+            "items": {"$ref": "#/$defs/ClaimReplyItem"},
+            "maxItems": 150,
+            "title": "Items",
+            "type": "array",
+        }
+    },
+    "required": ["items"],
+    "title": "ClaimReply",
+    "type": "object",
+}
+
+
+@pytest.mark.asyncio
+async def test_text_check_t1_link_prompt_and_schema_are_pinned_byte_for_byte(groq):
+    from app.claim_extraction import ClaimReply, SYSTEM_PROMPT
+
+    assert SYSTEM_PROMPT == AM2_EXACT_PROMPT
+    assert ClaimReply.model_json_schema() == EXPECTED_LINK_SCHEMA
+    expected_system = AM2_EXACT_PROMPT + json.dumps(EXPECTED_LINK_SCHEMA)
+
+    replies, requests = groq
+    replies.extend([
+        v3_reply(v3_claim("Delhi is in India.")),
+        v3_reply(v3_claim("Delhi is in India.")),
+    ])
+
+    res_default = await post_text("Delhi is in India.")
+    res_link = await post_text("Delhi is in India.", input_kind="link")
+
+    assert res_default.status_code == 200
+    assert res_link.status_code == 200
+    assert "input_kind" not in res_default.json()
+    assert "input_kind" not in res_link.json()
+    assert requests[0]["messages"][0]["content"] == expected_system
+    assert requests[1]["messages"][0]["content"] == expected_system
+
+
+@pytest.mark.asyncio
+async def test_text_check_t1_typed_2000_accepted_and_2001_returns_413_before_groq(groq):
+    replies, requests = groq
+    exact_2000 = "A" + "😀" * 1999
+    assert len(exact_2000) == 2000
+    replies.append(v3_reply())
+
+    ok = await post_text(exact_2000, input_kind="typed")
+    assert ok.status_code == 200
+    assert ok.json()["input_kind"] == "typed"
+    assert len(requests) == 1
+
+    over_2001 = "A" + "😀" * 2000
+    assert len(over_2001) == 2001
+    too_long = await post_text(over_2001, input_kind="typed")
+    assert too_long.status_code == 413
+    assert too_long.json() == {
+        "status": "could_not_finish",
+        "reason": "typed_text_too_long",
+        "message": "That is too long. Paste up to 2,000 characters: the main part, or use the article link.",
+        "claims": [],
+        "skipped_statements": [],
+    }
+    assert len(requests) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text", [
+    "తెలుగులో ఈ వార్త నిజమా కాదా అని తనిఖీ చేయండి",
+    "भारत सरकार सभी छात्रों को मुफ्त लैपटॉप दे रही है",
+    "Government announced नई योजना सभी के लिए today",
+])
+async def test_text_check_t1_non_english_or_mixed_returns_422_before_groq(groq, text):
+    _, requests = groq
+    res = await post_text(text, input_kind="typed")
+    assert res.status_code == 422
+    assert res.json() == {
+        "status": "could_not_finish",
+        "reason": "not_english",
+        "message": "Please type in English.",
+        "claims": [],
+        "skipped_statements": [],
+    }
+    assert requests == []
+
+
+@pytest.mark.asyncio
+async def test_text_check_t1_rupee_emoji_and_one_greek_letter_pass_english_check(groq):
+    replies, requests = groq
+    text = "RBI stopped ₹500 notes today 😀 α"
+    replies.append(v3_reply(v3_claim(text, claim_text="RBI stopped 500 rupee notes today.")))
+
+    res = await post_text(text, input_kind="typed")
+    assert res.status_code == 200
+    assert res.json()["input_kind"] == "typed"
+    assert len(requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_text_check_t1_unclear_is_skipped_in_typed_and_invalid_in_link(groq):
+    replies, requests = groq
+    line = "Bro that big company fired everyone!"
+    reply = {"items": [{"kind": "unclear", "source_sentence": line}]}
+    replies.extend([reply, reply])
+
+    typed_res = await post_text(line, input_kind="typed")
+    assert typed_res.status_code == 200
+    typed_data = typed_res.json()
+    assert typed_data["input_kind"] == "typed"
+    assert typed_data["claims"] == []
+    assert typed_data["removed_claims_count"] == 0
+    assert [s["reason"] for s in typed_data["skipped_statements"]] == ["unclear"]
+    assert "TYPED TEXT MODE." in requests[0]["messages"][0]["content"]
+    assert '"unclear"' in requests[0]["messages"][0]["content"]
+
+    link_res = await post_text(line)
+    assert link_res.status_code == 200
+    link_data = link_res.json()
+    assert "input_kind" not in link_data
+    assert link_data["claims"] == []
+    assert link_data["skipped_statements"] == []
+    assert link_data["removed_claims_count"] == 1
+    assert link_data["removed_claims_by_reason"] == {"invalid_item": 1}
+

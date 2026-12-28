@@ -200,6 +200,7 @@ export async function installBackendFake(page: Page, options: BackendFakeOptions
       }
 
       if (url.pathname === '/api/claims/extract') {
+        const body = request.postDataJSON() as { input_kind?: string };
         return route.fulfill({
           status: 200,
           headers,
@@ -210,6 +211,7 @@ export async function installBackendFake(page: Page, options: BackendFakeOptions
             message: 'Saved.',
             content_id: 'a'.repeat(32),
             schema_version: 3,
+            ...(body?.input_kind === 'typed' ? { input_kind: 'typed' } : {}),
             claims,
             skipped_statements: [],
             removed_claims_count: 0,

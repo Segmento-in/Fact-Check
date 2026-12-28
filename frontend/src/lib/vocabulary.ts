@@ -24,8 +24,10 @@ export const CONTENT_KIND_LABEL: Record<ContentKind, string> = {
 };
 
 export const COMING_SOON = 'Coming soon';
-export const LIVE_LOCKED_KINDS: readonly ContentKind[] = ['claim_or_text', 'social_post', 'headline'] as const;
+export const LIVE_LOCKED_KINDS: readonly ContentKind[] = ['social_post', 'headline'] as const;
 export const LIVE_ARTICLE_LINK_HELP = 'Starts with http:// or https://. The other kinds are coming soon.';
+export const LIVE_TYPED_TEXT_HELP =
+  'English only for now. Your text is saved, so leave out phone numbers and private details.';
 
 export const VERDICT_LABEL: Record<Verdict, string> = {
   supported: 'Verified with evidence',

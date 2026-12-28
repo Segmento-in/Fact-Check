@@ -4,8 +4,17 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, CircleAlert, Link2, Lock } from 'lucide-react';
 import { getDataSource } from '@/lib/data-source';
-import { validateCheckInput } from '@/lib/check-input';
-import { COMING_SOON, ICON_SIZE_SM, ICON_STROKE, LIVE_ARTICLE_LINK_HELP, LIVE_LOCKED_KINDS, VERDICT_ICON } from '@/lib/vocabulary';
+import { validateCheckInput, validateTextCheckInput } from '@/lib/check-input';
+import type { ContentKind } from '@/lib/contract';
+import {
+  COMING_SOON,
+  ICON_SIZE_SM,
+  ICON_STROKE,
+  LIVE_ARTICLE_LINK_HELP,
+  LIVE_LOCKED_KINDS,
+  LIVE_TYPED_TEXT_HELP,
+  VERDICT_ICON,
+} from '@/lib/vocabulary';
 import {
   ARTICLE_CAP_CHARS,
   ARTICLE_CAP_MESSAGE,
@@ -83,7 +92,9 @@ const control = 'min-h-11 w-full rounded-md border border-hairline-input bg-canv
 
 export function EvidenceCheck() {
   const [workflow] = useState(() => getDataSource().evidence);
+  const [contentKind, setContentKind] = useState<ContentKind>('article_link');
   const [url, setUrl] = useState('');
+  const [typedText, setTypedText] = useState('');
   const userTyped = useRef(false);
   const handlePrefillUrl = useCallback((value: string) => {
     if (!userTyped.current) {
@@ -92,6 +103,9 @@ export function EvidenceCheck() {
   }, []);
   // ponytail: retry and selection state are in memory; revisit when resuming a check after page refresh is scoped.
   const [pending, setPending] = useState<{ article: ArticleText; key: string; pastedUrl: string } | null>(null);
+  const [pendingTyped, setPendingTyped] = useState<{ text: string; key: string } | null>(null);
+  const [submittedMode, setSubmittedMode] = useState<'link' | 'typed'>('link');
+  const [submittedTypedText, setSubmittedTypedText] = useState('');
   const [saved, setSaved] = useState<SavedExtraction | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [choosing, setChoosing] = useState(true);
@@ -115,29 +129,50 @@ export function EvidenceCheck() {
     if (selectedId) (choosing ? claimsHeading.current : selectedHeading.current)?.focus();
   }, [selectedId, choosing]);
 
-  function resetToFirstScreen() {
+  function resetToFirstScreen(keepTyped = false) {
     checkRunId.current += 1;
     checking.current = false;
-    userTyped.current = true;
-    setUrl('');
     setPending(null);
+    setPendingTyped(null);
     setSaved(null);
     setSelectedId('');
     setChoosing(true);
     setChecksByClaim({});
     setError(null);
     setBusy(null);
+    if (!keepTyped) {
+      userTyped.current = true;
+      setUrl('');
+      setTypedText('');
+      setSubmittedMode('link');
+      setSubmittedTypedText('');
+    }
   }
 
   async function extract(retry?: { article: ArticleText; key: string; pastedUrl: string }) {
     if (!workflow || busy) return;
+    if (!retry && contentKind === 'claim_or_text') {
+      const validation = validateTextCheckInput(typedText);
+      if (!validation.ok) { setError(validation.message); return; }
+      if (validation.mode === 'text') {
+        await runTypedExtract({ text: validation.value, key: crypto.randomUUID() });
+        return;
+      }
+      await runLinkExtract(validation.value);
+      return;
+    }
     const validation = validateCheckInput(url, 'article_link');
     if (!retry && !validation.ok) { setError(validation.message); return; }
+    await runLinkExtract(validation.ok ? validation.value : url, retry);
+  }
+
+  async function runLinkExtract(pastedUrl: string, retry?: { article: ArticleText; key: string; pastedUrl: string }) {
+    if (!workflow) return;
+    setSubmittedMode('link'); setSubmittedTypedText(''); setPendingTyped(null);
     setError(null); setChecksByClaim({}); setSaved(null); setSelectedId(''); setChoosing(true);
     try {
       let attempt = retry;
       if (!attempt) {
-        const pastedUrl = validation.ok ? validation.value : url;
         setPending(null); setBusy('article');
         const article = await workflow.extractArticle(pastedUrl);
         if (Array.from(article.text).length > ARTICLE_CAP_CHARS) {
@@ -156,8 +191,21 @@ export function EvidenceCheck() {
     finally { setBusy(null); }
   }
 
+  async function runTypedExtract(attempt: { text: string; key: string }) {
+    if (!workflow || busy) return;
+    setSubmittedMode('typed'); setSubmittedTypedText(attempt.text); setPending(null); setPendingTyped(attempt);
+    setError(null); setChecksByClaim({}); setSaved(null); setSelectedId(''); setChoosing(true);
+    try {
+      setBusy('claims');
+      setSaved(await workflow.extractClaims(attempt.text, attempt.key, 'typed'));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'This step could not finish. Try again when ready.');
+    }
+    finally { setBusy(null); }
+  }
+
   async function checkClaim(claim: SavedClaim) {
-    if (!workflow || !saved || !pending || !mounted.current || checking.current) return;
+    if (!workflow || !saved || (submittedMode === 'link' && !pending) || !mounted.current || checking.current) return;
     const runId = checkRunId.current;
     checking.current = true;
     setBusy('evidence'); setError(null);
@@ -167,7 +215,7 @@ export function EvidenceCheck() {
       const checked = await workflow.checkEvidence({
         contentId: saved.contentId,
         claimId: claim.id,
-        originUrl: pending.pastedUrl,
+        originUrl: submittedMode === 'typed' ? null : pending?.pastedUrl ?? null,
       });
       if (!mounted.current || runId !== checkRunId.current) return;
       if (checked.status === 'ok') {
@@ -219,20 +267,63 @@ export function EvidenceCheck() {
               </header>
               <div className="mt-8">
                 <form noValidate onSubmit={event => { event.preventDefault(); void extract(); }}>
-                  <ContentKindSelector value="article_link" onChange={() => {}} lockedKinds={LIVE_LOCKED_KINDS} />
-                  <label htmlFor="evidence-article" className="mb-2 block text-sm font-semibold text-ink">Article URL</label>
-                  <div className="flex flex-col gap-2.5 sm:flex-row">
-                    <input id="evidence-article" type="url" value={url} disabled={busy !== null}
-                      placeholder="https://publisher.com/article" aria-describedby="evidence-article-help" className={`${control} sm:flex-1`}
-                      onChange={event => { userTyped.current = true; setUrl(event.target.value); setPending(null); setSaved(null); setSelectedId(''); setChoosing(true); setChecksByClaim({}); setError(null); }} />
-                    <button type="submit" disabled={busy !== null} className={`${button} shrink-0 whitespace-nowrap`}>Extract article and Claims</button>
-                  </div>
+                  <ContentKindSelector
+                    value={contentKind}
+                    disabled={busy !== null}
+                    onChange={kind => {
+                      setContentKind(kind);
+                      setPending(null);
+                      setPendingTyped(null);
+                      setError(null);
+                    }}
+                    lockedKinds={LIVE_LOCKED_KINDS}
+                  />
+                  {contentKind === 'article_link' ? (
+                    <>
+                      <label htmlFor="evidence-article" className="mb-2 block text-sm font-semibold text-ink">Article URL</label>
+                      <div className="flex flex-col gap-2.5 sm:flex-row">
+                        <input id="evidence-article" type="url" value={url} disabled={busy !== null}
+                          placeholder="https://publisher.com/article" aria-describedby="evidence-article-help" className={`${control} sm:flex-1`}
+                          onChange={event => { userTyped.current = true; setUrl(event.target.value); setPending(null); setSaved(null); setSelectedId(''); setChoosing(true); setChecksByClaim({}); setError(null); }} />
+                        <button type="submit" disabled={busy !== null} className={`${button} shrink-0 whitespace-nowrap`}>Extract article and Claims</button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <label htmlFor="evidence-typed-text" className="mb-2 block text-sm font-semibold text-ink">Your text</label>
+                      <textarea
+                        id="evidence-typed-text"
+                        rows={4}
+                        value={typedText}
+                        disabled={busy !== null}
+                        placeholder="Paste a claim or short message to check..."
+                        aria-describedby="evidence-typed-help"
+                        className={`${control} resize-y`}
+                        onChange={event => {
+                          setTypedText(event.target.value);
+                          setPendingTyped(null);
+                          setSaved(null);
+                          setSelectedId('');
+                          setChoosing(true);
+                          setChecksByClaim({});
+                          setError(null);
+                        }}
+                      />
+                      <div className="mt-2.5">
+                        <button type="submit" disabled={busy !== null} className={`${button} shrink-0 whitespace-nowrap`}>Find claims</button>
+                      </div>
+                    </>
+                  )}
                   {(busy === 'article' || busy === 'claims') && (
                     <p role="status" className="mt-2.5 text-sm font-medium text-primary">
-                      {busy === 'article' ? 'Reading article...' : 'Extracting and saving Claims...'}
+                      {busy === 'article'
+                        ? 'Reading article...'
+                        : submittedMode === 'typed'
+                          ? 'Finding claims...'
+                          : 'Extracting and saving Claims...'}
                     </p>
                   )}
-                  {(error || (pending && !busy)) && (
+                  {(error || (pending && !busy) || (pendingTyped && !busy)) && (
                     <div className="mt-2.5 flex flex-wrap items-center gap-3">
                       {error && (
                         <p role="alert" className="flex items-center gap-1.5 text-sm font-medium text-ink">
@@ -245,9 +336,19 @@ export function EvidenceCheck() {
                           Retry Claims
                         </button>
                       )}
+                      {pendingTyped && !busy && (
+                        <button type="button" className={button} onClick={() => void runTypedExtract(pendingTyped)}>
+                          Retry Claims
+                        </button>
+                      )}
                     </div>
                   )}
-                  <p id="evidence-article-help" className="mt-2.5 text-xs text-ink-secondary">{LIVE_ARTICLE_LINK_HELP}</p>
+                  <p
+                    id={contentKind === 'article_link' ? 'evidence-article-help' : 'evidence-typed-help'}
+                    className="mt-2.5 text-xs text-ink-secondary"
+                  >
+                    {contentKind === 'article_link' ? LIVE_ARTICLE_LINK_HELP : LIVE_TYPED_TEXT_HELP}
+                  </p>
 
                   <div className="mt-5 flex items-center justify-between gap-4 border-t border-hairline pt-4">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -292,7 +393,7 @@ export function EvidenceCheck() {
           <div className={`order-2 lg:order-none lg:col-start-1 lg:row-start-1 bg-canvas-soft border-y lg:border-y-0 lg:border-r border-hairline px-4 py-6 sm:px-6 lg:py-8 ${selected && !choosing ? 'hidden lg:block' : ''}`}>
             <div className="space-y-4">
               <div>
-                {pending && (
+                {submittedMode === 'link' && pending && (
                   <p className="text-sm font-semibold text-ink">
                     {host ? `${host} · ` : ''}{pending.article.wordCount} words
                   </p>
@@ -309,7 +410,15 @@ export function EvidenceCheck() {
               </div>
 
               {saved.claims.length === 0 ? (
-                <p className="text-sm text-ink">No checkable Claims were found. Try another article.</p>
+                <p className="text-sm text-ink">
+                  {submittedMode === 'typed'
+                    ? saved.hasUnclearSkipped
+                      ? 'Tell us who, where and when, then try again.'
+                      : saved.removedClaimsCount > 0
+                        ? 'We could not turn your text into a claim. Try writing it another way.'
+                        : 'Nothing here to fact check.'
+                    : 'No checkable Claims were found. Try another article.'}
+                </p>
               ) : (
                 <ul className="space-y-1.5" aria-label="Claims list">
                   {saved.claims.map((claim, index) => {
@@ -356,14 +465,25 @@ export function EvidenceCheck() {
                 </ul>
               )}
 
-              <button
-                type="button"
-                onClick={resetToFirstScreen}
-                className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium text-primary hover:text-primary-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                <Link2 size={16} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
-                <span>Check another article</span>
-              </button>
+              {submittedMode === 'typed' ? (
+                <button
+                  type="button"
+                  onClick={() => resetToFirstScreen(true)}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium text-primary hover:text-primary-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <ArrowLeft size={16} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
+                  <span>Edit your text</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => resetToFirstScreen(false)}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium text-primary hover:text-primary-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <Link2 size={16} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
+                  <span>Check another article</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -377,18 +497,20 @@ export function EvidenceCheck() {
                     id="claims-heading"
                     className="rounded-sm text-[26px] font-medium leading-[1.3] tracking-[-0.015em] text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
                   >
-                    Choose one claim
+                    {submittedMode === 'typed' ? 'This is what we understood' : 'Choose one claim'}
                   </h2>
                   <p className="mt-2 text-sm text-ink-secondary">
                     The check starts as soon as you pick. Each claim is checked on its own.
                   </p>
                 </div>
 
-                {pending && (
+                {(submittedMode === 'typed' ? submittedTypedText : pending?.article.text) && (
                   <div className="order-3 mx-4 mt-2 border-t-2 border-ink pt-5 pb-10 lg:mx-0 lg:mt-6 lg:pb-0">
-                    <h3 className="text-sm font-semibold text-ink">Article text we read</h3>
+                    <h3 className="text-sm font-semibold text-ink">
+                      {submittedMode === 'typed' ? 'Your text' : 'Article text we read'}
+                    </h3>
                     <div className="mt-3 space-y-3 text-sm leading-relaxed text-ink">
-                      {pending.article.text
+                      {(submittedMode === 'typed' ? submittedTypedText : pending?.article.text ?? '')
                         .split(/\r?\n+/)
                         .filter(paragraph => paragraph.trim().length > 0)
                         .map((paragraph, index) => (

@@ -127,10 +127,13 @@ def storage(monkeypatch):
     return boundary
 
 
-async def post(text, key, *, application=None):
+async def post(text, key, *, application=None, input_kind=None):
+    payload = {"text": text}
+    if input_kind is not None:
+        payload["input_kind"] = input_kind
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=application or main.app),
                                  base_url="http://localhost") as client:
-        return await client.post("/api/claims/extract", json={"text": text},
+        return await client.post("/api/claims/extract", json=payload,
                                  headers={"Idempotency-Key": key})
 
 
@@ -638,4 +641,69 @@ async def test_t1_c15_c16_v3_saves_search_queries_and_removed_counts_and_replays
     conflict = await post("Different text.", key, application=fresh_app)
     assert conflict.status_code == 409
     assert conflict.json()["reason"] == "idempotency_conflict"
+
+
+@pytest.mark.asyncio
+async def test_text_check_t1_typed_saves_input_kind_replays_and_conflicts_on_different_kind(storage):
+    text = "Bro that big company fired everyone! Delhi is in India."
+    storage.proposal = {
+        "items": [
+            {"kind": "unclear", "source_sentence": "Bro that big company fired everyone!"},
+            {
+                "kind": "claim",
+                "source_sentence": "Delhi is in India.",
+                "claim_text": "Delhi is in India.",
+                "sensitive_domain": None,
+                "search_queries": ["Delhi India"],
+            },
+        ]
+    }
+    key = str(uuid4())
+    created = await post(text, key, input_kind="typed")
+    assert created.status_code == 200
+    saved = created.json()
+    assert saved["input_kind"] == "typed"
+    assert [s["reason"] for s in saved["skipped_statements"]] == ["unclear"]
+
+    content_row = storage.rows["fact_checker_content", saved["content_id"]]
+    assert json.loads(content_row["result_json"])["input_kind"] == "typed"
+
+    fresh_app = importlib.reload(main).app
+    read = await get(saved["content_id"], application=fresh_app)
+    assert read.status_code == 200
+    assert read.json()["input_kind"] == "typed"
+
+    replay = await post(text, key, application=fresh_app, input_kind="typed")
+    assert replay.status_code == 200
+    assert replay.json() == saved
+    assert storage.groq_calls == 1
+
+    wrong_kind_link = await post(text, key, application=fresh_app, input_kind="link")
+    assert wrong_kind_link.status_code == 409
+    assert wrong_kind_link.json()["reason"] == "idempotency_conflict"
+
+    wrong_kind_omitted = await post(text, key, application=fresh_app)
+    assert wrong_kind_omitted.status_code == 409
+    assert wrong_kind_omitted.json()["reason"] == "idempotency_conflict"
+
+
+@pytest.mark.asyncio
+async def test_text_check_t1_old_saved_rows_without_input_kind_load_and_replay_as_link(storage):
+    text = "Delhi is in India."
+    seeded = seed_v2_claim(storage, text)
+
+    fresh_app = importlib.reload(main).app
+    read = await get(seeded["content_id"], application=fresh_app)
+    assert read.status_code == 200
+    assert "input_kind" not in read.json()
+
+    replay_link = await post(text, seeded["key"], application=fresh_app)
+    assert replay_link.status_code == 200
+    assert "input_kind" not in replay_link.json()
+    assert storage.groq_calls == 0
+
+    replay_typed = await post(text, seeded["key"], application=fresh_app, input_kind="typed")
+    assert replay_typed.status_code == 409
+    assert replay_typed.json()["reason"] == "idempotency_conflict"
+
 

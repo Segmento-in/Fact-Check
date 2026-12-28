@@ -15,10 +15,14 @@ export interface ArticleText {
   wordCount: number;
 }
 
+export type InputKind = 'link' | 'typed';
+
 export interface SavedExtraction {
   contentId: string;
+  inputKind?: InputKind;
   claims: SavedClaim[];
   skippedCount: number;
+  hasUnclearSkipped?: boolean;
   removedClaimsCount: number;
   removedClaimsByReason: Record<string, number>;
 }
@@ -97,6 +101,6 @@ export type EvidenceCheckResult = EvidenceCheckOk | EvidenceCheckFailure;
 
 export interface EvidenceWorkflow {
   extractArticle(url: string): Promise<ArticleText>;
-  extractClaims(text: string, idempotencyKey: string): Promise<SavedExtraction>;
+  extractClaims(text: string, idempotencyKey: string, inputKind?: InputKind): Promise<SavedExtraction>;
   checkEvidence(input: EvidenceCheckRequest): Promise<EvidenceCheckResult>;
 }

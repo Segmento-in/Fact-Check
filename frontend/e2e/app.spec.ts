@@ -527,6 +527,39 @@ test.describe('App E2E', () => {
     await page.goto('/');
     expect(await page.locator('.mesh').count()).toBeGreaterThan(0);
   });
+
+  test('Text Check: Claim or text at 1280px and 360px passes axe, keyboard, and Edit your text', async ({ page, baseURL }) => {
+    verifyBackend = await installBackendFake(page, { baseURL, allowEvidence: true });
+
+    for (const vp of [
+      { width: 1280, height: 800 },
+      { width: 360, height: 740 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto('/');
+
+      await page.getByText('Claim or text').click();
+      const box = page.getByLabel('Your text');
+      await expect(box).toBeVisible();
+      await box.fill('I heard Riverford bridge opened in 2024.');
+      await page.getByRole('button', { name: 'Find claims' }).click();
+
+      await expect(page.getByRole('heading', { level: 2, name: 'This is what we understood' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Your text' })).toBeVisible();
+
+      const axeResults = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+        .analyze();
+      expect(axeResults.violations).toEqual([]);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        `Sideways scroll detected on Text Check Claim list at ${vp.width}px`
+      ).toBe(true);
+
+      await page.getByRole('button', { name: 'Edit your text' }).click();
+      await expect(page.getByLabel('Your text')).toHaveValue('I heard Riverford bridge opened in 2024.');
+    }
+  });
 });
 
 test.describe('Feed Row', () => {

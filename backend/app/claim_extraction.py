@@ -49,6 +49,7 @@ saved_claims_router = APIRouter(prefix="/api/content", tags=["Claims"], route_cl
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 ARTICLE_CAP_CHARS = 8_500  # Max Unicode code points accepted for Claim extraction (AM-1).
+TYPED_TEXT_CAP_CHARS = 2_000  # Max Unicode code points accepted for Text Check.
 MAX_CLAIMS_PER_CALL = 15  # Prompt cap for claim items per article (AM-2, AM-13).
 MAX_NON_CLAIMS_PER_CALL = 5  # Prompt cap for non-claim items per article (AM-2, AM-13).
 CLAIM_MAX_COMPLETION_TOKENS = 4_500  # Groq completion token budget for one Claim call (AM-2, AM-13).
@@ -62,10 +63,13 @@ MAX_RAW_QUERY_CHARS = 400  # Maximum length of an uncleaned Search Query (8.1).
 LEGACY_ARTICLE_MAX_CHARS = 20_000  # Historical Article Text cap for saved schema 1 and 2 records.
 
 Domain = Literal["health", "elections", "money", "safety"]
+InputKind = Literal["link", "typed"]
 ItemKind = Literal["claim", "opinion", "joke", "plan", "other"]
+TypedItemKind = Literal["claim", "opinion", "joke", "plan", "unclear", "other"]
 RemovedReason = Literal["source_sentence_not_found", "duplicate", "over_limit", "invalid_item"]
 ALLOWED_DOMAINS = frozenset({"health", "elections", "money", "safety"})
 NON_CLAIM_KINDS = frozenset({"opinion", "joke", "plan", "other"})
+TYPED_NON_CLAIM_KINDS = NON_CLAIM_KINDS | {"unclear"}
 YEAR_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9])\d{4}(?![A-Za-z0-9])")
 # ponytail: five concurrent requests per process; add a shared client quota if replicas or traffic allow one client to starve others.
 _claim_slots = asyncio.Semaphore(5)
@@ -84,12 +88,19 @@ class StrictModel(BaseModel):
 
 
 class ClaimExtractionRequest(StrictModel):
-    text: str = Field(min_length=1, max_length=ARTICLE_CAP_CHARS)
+    text: str = Field(min_length=1, max_length=LEGACY_ARTICLE_MAX_CHARS)
+    input_kind: InputKind = "link"
 
     @field_validator("text")
     @classmethod
     def readable_text(cls, value):
         return validate_readable_text(value)
+
+    @model_validator(mode="after")
+    def enforce_link_article_cap(self):
+        if self.input_kind == "link" and len(self.text) > ARTICLE_CAP_CHARS:
+            raise ValueError("Article Text exceeds Article Cap.")
+        return self
 
 
 class ClaimReplyItem(StrictModel):
@@ -102,6 +113,18 @@ class ClaimReplyItem(StrictModel):
 
 class ClaimReply(StrictModel):
     items: list[ClaimReplyItem] = Field(max_length=MAX_REPLY_ITEMS)
+
+
+class TypedClaimReplyItem(StrictModel):
+    kind: TypedItemKind
+    source_sentence: str = Field(min_length=1, max_length=MAX_SOURCE_SENTENCE_CHARS)
+    claim_text: str | None = Field(default=None, min_length=1, max_length=MAX_CLAIM_TEXT_CHARS)
+    sensitive_domain: Domain | None = None
+    search_queries: list[str] | None = Field(default=None, min_length=1, max_length=3)
+
+
+class TypedClaimReply(StrictModel):
+    items: list[TypedClaimReplyItem] = Field(max_length=MAX_REPLY_ITEMS)
 
 
 class ClaimReplyEnvelope(StrictModel):
@@ -141,7 +164,7 @@ class ClaimRecord(TextLocation):
 
 class SkippedStatement(TextLocation):
     text: str
-    reason: Literal["opinion", "joke", "plan", "other"]
+    reason: Literal["opinion", "joke", "plan", "unclear", "other"]
 
 
 class ClaimIssue(StrictModel):
@@ -159,6 +182,7 @@ class ClaimExtractionResponse(StrictModel):
     skipped_statements: list[SkippedStatement]
     content_id: str | None = None
     schema_version: Literal[2, 3] | None = Field(default=None, exclude_if=lambda value: value is None)
+    input_kind: Literal["typed"] | None = Field(default=None, exclude_if=lambda value: value is None)
     removed_claims_count: int | None = Field(default=None, ge=0, exclude_if=lambda value: value is None)
     removed_claims_by_reason: dict[RemovedReason, int] | None = Field(
         default=None, exclude_if=lambda value: value is None
@@ -255,11 +279,14 @@ def checked_saved(data):
         raise StorageError("storage_invalid_response", 502) from None
 
 
-def replay_claims(saved, text):
+def replay_claims(saved, text, input_kind: InputKind = "link"):
     # ponytail: replay committed requests only; add a durable in-progress lease if concurrent retries or crashes make duplicate model calls a measured quota problem.
     saved = checked_saved(saved)
     if saved["text"] != text:
         return failure("idempotency_conflict", "Idempotency-Key already belongs to different Article Text.", 409)
+    saved_kind = saved.get("input_kind") or "link"
+    if saved_kind != input_kind:
+        return failure("idempotency_conflict", "Idempotency-Key already belongs to a different input kind.", 409)
     excluded = {"text", "model_name"} | ({"schema_version"} if saved["schema_version"] == 1 else set())
     data = {k: v for k, v in saved.items() if k not in excluded}
     return JSONResponse(content=data, headers={"Cache-Control": "no-store"})
@@ -411,20 +438,21 @@ def clean_search_queries(raw_queries: list[str], claim_text: str, article_years:
     return cleaned or [_fallback_query(claim_text)]
 
 
-def _validate_reply_item(raw_item: Any) -> tuple[dict | None, str | None]:
+def _validate_reply_item(raw_item: Any, *, allow_unclear: bool = False) -> tuple[dict | None, str | None]:
     if not isinstance(raw_item, dict):
         return None, "invalid_item"
+    non_claim_kinds = TYPED_NON_CLAIM_KINDS if allow_unclear else NON_CLAIM_KINDS
     kind = raw_item.get("kind")
-    if kind not in {"claim", *NON_CLAIM_KINDS}:
+    if kind not in {"claim", *non_claim_kinds}:
         return None, "invalid_item"
     allowed_keys = {"kind", "source_sentence", "claim_text", "sensitive_domain", "search_queries"}
     if set(raw_item) - allowed_keys:
-        return None, None if kind in NON_CLAIM_KINDS else "invalid_item"
+        return None, None if kind in non_claim_kinds else "invalid_item"
     source_sentence = raw_item.get("source_sentence")
     if (not isinstance(source_sentence, str) or not source_sentence
             or len(source_sentence) > MAX_SOURCE_SENTENCE_CHARS or source_sentence != source_sentence.strip()):
-        return None, None if kind in NON_CLAIM_KINDS else "invalid_item"
-    if kind in NON_CLAIM_KINDS:
+        return None, None if kind in non_claim_kinds else "invalid_item"
+    if kind in non_claim_kinds:
         return {"kind": kind, "source_sentence": source_sentence}, None
     claim_text = raw_item.get("claim_text")
     # ponytail: limit: normalises only AM-3 fold characters (U+2010/U+2011 dashes and Zs/ASCII whitespace runs) on claim_text and queries; trigger: expand if live extractions leak en-dashes, em-dashes, or smart quotes into saved claims or queries.
@@ -454,15 +482,17 @@ def _locate_chunk(chunks: list[dict], start: int) -> dict:
     return max((c for c in chunks if c["start"] <= start), key=lambda c: c["start"], default=chunks[0])
 
 
-def build_v3_records(article_text: str, raw_items: list[Any]) -> dict:
+def build_v3_records(article_text: str, raw_items: list[Any], *, input_kind: InputKind = "link") -> dict:
     chunks = sentences(article_text)
     fold_index = build_fold_index(article_text)
     article_years = year_tokens(article_text)
+    allow_unclear = input_kind == "typed"
+    non_claim_kinds = TYPED_NON_CLAIM_KINDS if allow_unclear else NON_CLAIM_KINDS
     removed = {"source_sentence_not_found": 0, "duplicate": 0, "over_limit": 0, "invalid_item": 0}
     matched_claims, skipped = [], []
 
     for raw_item in raw_items:
-        item, err = _validate_reply_item(raw_item)
+        item, err = _validate_reply_item(raw_item, allow_unclear=allow_unclear)
         if err is not None:
             removed[err] += 1
             continue
@@ -492,7 +522,7 @@ def build_v3_records(article_text: str, raw_items: list[Any]) -> dict:
             "sentence_start": chunk["start"],
             "sentence_end": chunk["end"],
         }
-        if item["kind"] in NON_CLAIM_KINDS:
+        if item["kind"] in non_claim_kinds:
             skipped.append(SkippedStatement(**location, text=saved_source, reason=item["kind"]).model_dump())
         else:
             matched_claims.append((start, item, location))
@@ -525,6 +555,7 @@ def build_v3_records(article_text: str, raw_items: list[Any]) -> dict:
         "status": "ok",
         "reason": None,
         "schema_version": 3,
+        **({"input_kind": "typed"} if input_kind == "typed" else {}),
         "message": "Claims extracted. They have not been fact-checked.",
         "claims": claims,
         "skipped_statements": skipped,
@@ -607,6 +638,38 @@ RETRY_ADDENDUM = (
     "matches the schema. Copy every source_sentence exactly from the article text."
 )
 
+TYPED_TEXT_MODE_BLOCK = """TYPED TEXT MODE. The rules above were written for an article. This time
+article_text is a short message a person typed or pasted, often from a chat. Read
+"the article" above as "this message". Where these rules differ, these win:
+- Drop words that only say the person heard it from nobody in particular, such as
+  "I heard", "people say", "got a forward", "bro", "is it true that", "send this to
+  everyone". Write claim_text as the news itself.
+- If the message names who said it (a person, office or organisation), keep that:
+  "X said ...".
+- A question about a fact is a claim. Write it as a statement.
+- In claim_text you may fix spelling and short forms, such as "govt" to
+  "government".
+- Never guess a missing name, place, date, country or organisation.
+- kind "unclear": the message says something happened but gives no name or specific
+  thing that a web search could find, such as "that big company fired everyone".
+  Give only kind and source_sentence.
+- A general word that can still be searched is fine: "the government is giving free
+  laptops" is a claim.
+- source_sentence stays an exact copy of the message, including words you dropped,
+  spelling mistakes and emojis."""
+
+
+def is_english_typed_text(value: str) -> bool:
+    normalized = unicodedata.normalize("NFKC", value)
+    letters = 0
+    non_latin = 0
+    for char in normalized:
+        if unicodedata.category(char).startswith("L"):
+            letters += 1
+            if "LATIN" not in unicodedata.name(char, ""):
+                non_latin += 1
+    return non_latin * 10 <= letters
+
 
 def unique_object(pairs):
     obj = dict(pairs)
@@ -630,14 +693,19 @@ def token_reset_seconds(value):
     return None
 
 
-async def propose_claims(config, article_text: str):
+async def propose_claims(config, article_text: str, *, input_kind: InputKind = "link"):
+    system_content = (
+        SYSTEM_PROMPT + json.dumps(TypedClaimReply.model_json_schema()) + "\n\n" + TYPED_TEXT_MODE_BLOCK
+        if input_kind == "typed"
+        else SYSTEM_PROMPT + json.dumps(ClaimReply.model_json_schema())
+    )
     payload = {
         'model': config.GROQ_CLAIM_MODEL,
         'temperature': 0,
         'max_completion_tokens': CLAIM_MAX_COMPLETION_TOKENS,
         'response_format': {'type': 'json_object'},
         'messages': [
-            {'role': 'system', 'content': SYSTEM_PROMPT + json.dumps(ClaimReply.model_json_schema())},
+            {'role': 'system', 'content': system_content},
             {'role': 'user', 'content': json.dumps({'article_text': article_text}, ensure_ascii=False)},
         ],
     }
@@ -730,7 +798,7 @@ async def propose_claims(config, article_text: str):
                         raise ValueError('Invalid content type')
                     envelope = ClaimReplyEnvelope.model_validate(json.loads(content, object_pairs_hook=unique_object))
                     return ClaimExtractionResponse.model_validate(
-                        build_v3_records(article_text, envelope.items)
+                        build_v3_records(article_text, envelope.items, input_kind=input_kind)
                     ).model_dump(exclude={'content_id'})
                 except (ValueError, ValidationError, KeyError, IndexError, TypeError, RecursionError):
                     previous_reply_rule = reply_rule
@@ -763,9 +831,18 @@ async def extract_claims(body: ClaimExtractionRequest, request: Request,
         try:
             saved = await store.read(content_id.hex)
             if saved is not None:
-                return replay_claims(saved, body.text)
+                return replay_claims(saved, body.text, body.input_kind)
         except StorageError as error:
             return failure(error.reason, "Saved Claims could not be loaded. Try again.", error.status_code)
+    if body.input_kind == "typed":
+        if len(body.text) > TYPED_TEXT_CAP_CHARS:
+            return failure(
+                "typed_text_too_long",
+                "That is too long. Paste up to 2,000 characters: the main part, or use the article link.",
+                413,
+            )
+        if not is_english_typed_text(body.text):
+            return failure("not_english", "Please type in English.", 422)
     if not config.GROQ_API_KEY or not config.GROQ_API_KEY.get_secret_value().strip():
         return failure("not_configured", "Claim Extraction is not configured.", 503)
     if config.PUBLIC_MODE:
@@ -774,7 +851,7 @@ async def extract_claims(body: ClaimExtractionRequest, request: Request,
             reason, message, retry_after = limit_hit
             return failure(reason, message, 429, retry_after=retry_after)
     try:
-        data = await propose_claims(config, body.text)
+        data = await propose_claims(config, body.text, input_kind=body.input_kind)
         if isinstance(data, JSONResponse):
             return data
     except (TimeoutError, httpx.TimeoutException):
@@ -798,7 +875,7 @@ async def extract_claims(body: ClaimExtractionRequest, request: Request,
                 try:
                     saved = await store.read(content_id.hex)
                     if saved is not None:
-                        return replay_claims(saved, body.text)
+                        return replay_claims(saved, body.text, body.input_kind)
                 except StorageError as read_error:
                     return failure(read_error.reason, "Saved Claims could not be loaded. Retry with the same Idempotency-Key.", read_error.status_code)
             return failure(error.reason, "Claims could not be saved. Retry with the same Idempotency-Key.", error.status_code)

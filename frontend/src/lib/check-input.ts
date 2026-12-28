@@ -121,3 +121,51 @@ export function validateCheckInput(
   return { ok: true, mode: 'text', value: trimmed };
 }
 
+export function validateTextCheckInput(raw: string): CheckInputValidationResult {
+  const normalized = raw.normalize('NFKC').trim();
+  if (!normalized) {
+    return { ok: false, message: 'Paste some text or a link first.' };
+  }
+
+  const isHttpToken =
+    (normalized.startsWith('http://') || normalized.startsWith('https://')) &&
+    !/\s/.test(normalized);
+
+  if (isHttpToken) {
+    try {
+      new URL(normalized);
+      return { ok: true, mode: 'link', value: normalized };
+    } catch {
+      return { ok: false, message: 'That link does not look right.' };
+    }
+  }
+
+  const length = Array.from(normalized).length;
+  if (length < 10) {
+    return { ok: false, message: 'Add a little more text so we have something to check.' };
+  }
+
+  if (length > 2000) {
+    return {
+      ok: false,
+      message: 'That is too long. Paste up to 2,000 characters: the main part, or use the article link.',
+    };
+  }
+
+  let letters = 0;
+  let nonLatin = 0;
+  for (const ch of normalized) {
+    if (/\p{L}/u.test(ch)) {
+      letters += 1;
+      if (!/\p{Script=Latin}/u.test(ch)) {
+        nonLatin += 1;
+      }
+    }
+  }
+  if (nonLatin * 10 > letters) {
+    return { ok: false, message: 'Please type in English.' };
+  }
+
+  return { ok: true, mode: 'text', value: normalized };
+}
+

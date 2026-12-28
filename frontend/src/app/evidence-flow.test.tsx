@@ -8,7 +8,7 @@ import { STANCE_SENTENCE } from '@/components/LiveEvidenceResult';
 import g20Fixture from './__fixtures__/g20.json';
 import bbcFixture from './__fixtures__/bbc.json';
 import feedDrugFixture from './__fixtures__/feed-drug.json';
-import { CONTENT_KIND_LABEL, CONTENT_KIND_ORDER, LIVE_ARTICLE_LINK_HELP } from '@/lib/vocabulary';
+import { CONTENT_KIND_LABEL, CONTENT_KIND_ORDER, LIVE_ARTICLE_LINK_HELP, LIVE_TYPED_TEXT_HELP } from '@/lib/vocabulary';
 import { hasEmoji, hasPercent } from '@/test/text-rules';
 import { getContrastBetweenTokens } from '@/lib/contrast';
 
@@ -223,7 +223,7 @@ it('allows slower Claim extraction, bounds a stall and retries the same text and
   expect(new Headers(requests[2].init.headers).get('Idempotency-Key')).toBe(new Headers(requests[1].init.headers).get('Idempotency-Key'));
 });
 
-it('renders the Sample-style top block with Article link open and three Locked Kinds', () => {
+it('renders the Sample-style top block with Article link default, Claim or text open, and two Locked Kinds', () => {
   render(<CheckPage />);
   expect(screen.getByRole('heading', { level: 1, name: 'What do the sources say?' })).toBeInTheDocument();
   expect(screen.getByText('Choose one claim. We will find sources and check what they say about it.')).toBeInTheDocument();
@@ -236,6 +236,9 @@ it('renders the Sample-style top block with Article link open and three Locked K
     if (kind === 'article_link') {
       expect(radios[index]).toBeChecked();
       expect(radios[index]).not.toHaveAttribute('aria-disabled', 'true');
+    } else if (kind === 'claim_or_text') {
+      expect(radios[index]).not.toBeChecked();
+      expect(radios[index]).not.toHaveAttribute('aria-disabled', 'true');
     } else {
       expect(radios[index]).not.toBeChecked();
       expect(radios[index]).toHaveAttribute('aria-disabled', 'true');
@@ -243,9 +246,9 @@ it('renders the Sample-style top block with Article link open and three Locked K
   });
 });
 
-it('shows exactly four "Coming soon" labels for the three Locked Kinds and locked switch', () => {
+it('shows exactly three "Coming soon" labels for the two Locked Kinds and locked switch', () => {
   render(<CheckPage />);
-  expect(screen.getAllByText('Coming soon', { exact: true })).toHaveLength(4);
+  expect(screen.getAllByText('Coming soon', { exact: true })).toHaveLength(3);
 });
 
 it('ignores clicks on Locked Kinds and their labels without calling fetch or changing input', () => {
@@ -253,7 +256,7 @@ it('ignores clicks on Locked Kinds and their labels without calling fetch or cha
   const urlInput = screen.getByLabelText('Article URL') as HTMLInputElement;
   fireEvent.change(urlInput, { target: { value: articleUrl } });
 
-  for (const kind of ['claim_or_text', 'social_post', 'headline'] as const) {
+  for (const kind of ['social_post', 'headline'] as const) {
     const radio = screen.getByDisplayValue(kind);
     fireEvent.click(radio);
     const label = radio.closest('div')?.querySelector('label');
@@ -2018,5 +2021,192 @@ describe('T3 claim workspace', () => {
     });
     expect(evidenceSection.querySelector('[aria-live="polite"]')).toBe(liveRegion);
     expect(within(liveRegion as HTMLElement).getByText('Verified with evidence')).toBeInTheDocument();
+  });
+});
+
+describe('Text Check (T1)', () => {
+  function selectClaimOrText() {
+    render(<CheckPage />);
+    fireEvent.click(screen.getByLabelText('Claim or text'));
+  }
+
+  it('shows Your text box, Find claims button, and privacy help line when Claim or text is chosen', () => {
+    selectClaimOrText();
+
+    const box = screen.getByLabelText('Your text');
+    expect(box.tagName).toBe('TEXTAREA');
+    expect(screen.getByRole('button', { name: 'Find claims' })).toBeInTheDocument();
+    expect(screen.getByText(LIVE_TYPED_TEXT_HELP)).toHaveTextContent(
+      'English only for now. Your text is saved, so leave out phone numbers and private details.'
+    );
+    expect(requests).toHaveLength(0);
+  });
+
+  it.each([
+    { label: 'empty', input: '   ', expected: 'Paste some text or a link first.' },
+    { label: 'too short', input: 'Too short', expected: 'Add a little more text so we have something to check.' },
+    {
+      label: 'over 2000 code points',
+      input: 'A' + '😀'.repeat(2000),
+      expected: 'That is too long. Paste up to 2,000 characters: the main part, or use the article link.',
+    },
+    { label: 'not English', input: 'తెలుగులో ఈ వార్త నిజమా కాదా', expected: 'Please type in English.' },
+  ])('shows validation message ($label) without calling fetch', ({ input, expected }) => {
+    selectClaimOrText();
+    fireEvent.change(screen.getByLabelText('Your text'), { target: { value: input } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find claims' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(expected);
+    expect(requests).toHaveLength(0);
+  });
+
+  it('sends NFKC-normalized text with input_kind typed, renders This is what we understood, sends origin_url null, and Edit your text keeps draft', async () => {
+    const typedClaim = {
+      id: 'd'.repeat(32),
+      claim_text: 'RBI has stopped 500 rupee notes.',
+      original_sentence: 'I heard RBI has stopped 500 rupee notes.',
+      previous_sentence: null,
+      place_in_content: 0,
+      sensitive_domain: 'money',
+      search_queries: ['RBI stopped 500 rupee notes'],
+    };
+    claimsReply = () => ({
+      status: 'ok',
+      reason: null,
+      message: 'Claims extracted.',
+      content_id: contentId,
+      schema_version: 3,
+      input_kind: 'typed',
+      claims: [typedClaim],
+      skipped_statements: [],
+      removed_claims_count: 0,
+      removed_claims_by_reason: {},
+    });
+    evidenceReply = () => ({ ...found, claim_id: typedClaim.id });
+
+    selectClaimOrText();
+    const box = screen.getByLabelText('Your text');
+    fireEvent.change(box, { target: { value: '  Ｉ heard RBI has stopped 500 rupee notes.  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find claims' }));
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'This is what we understood' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Your text' })).toBeInTheDocument();
+    expect(screen.getByText('I heard RBI has stopped 500 rupee notes.')).toBeInTheDocument();
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].url).toMatch(/\/api\/claims\/extract$/);
+    expect(JSON.parse(requests[0].init.body as string)).toEqual({
+      text: 'I heard RBI has stopped 500 rupee notes.',
+      input_kind: 'typed',
+    });
+
+    // Tapping a single Claim starts Evidence Check immediately with origin_url: null
+    fireEvent.click(screen.getByRole('button', { name: typedClaim.claim_text }));
+    expect(await screen.findByText('Verified with evidence')).toBeInTheDocument();
+    expect(requests).toHaveLength(2);
+    expect(requests[1].url).toMatch(/\/api\/evidence\/check$/);
+    expect(JSON.parse(requests[1].init.body as string)).toEqual({
+      content_id: contentId,
+      claim_id: typedClaim.id,
+      origin_url: null,
+    });
+
+    // Edit your text goes back to the box with the typed text preserved
+    fireEvent.click(screen.getByRole('button', { name: 'Edit your text' }));
+    expect(screen.getByDisplayValue('claim_or_text')).toBeChecked();
+    expect(screen.getByLabelText('Your text')).toHaveValue('  Ｉ heard RBI has stopped 500 rupee notes.  ');
+  });
+
+  it('runs Link Check when a single link is pasted into Your text without changing Link Check bodies', async () => {
+    selectClaimOrText();
+    fireEvent.change(screen.getByLabelText('Your text'), { target: { value: articleUrl } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find claims' }));
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Choose one claim' })).toBeInTheDocument();
+    expect(requests).toHaveLength(2);
+    expect(requests[0].url).toMatch(/\/api\/content\/extract$/);
+    expect(JSON.parse(requests[0].init.body as string)).toEqual({ url: articleUrl });
+    expect(requests[1].url).toMatch(/\/api\/claims\/extract$/);
+    expect(JSON.parse(requests[1].init.body as string)).toEqual({ text: claim.claim_text });
+  });
+
+  it.each([
+    {
+      label: 'unclear statement',
+      reply: {
+        status: 'ok',
+        reason: null,
+        message: 'Done.',
+        content_id: contentId,
+        schema_version: 3,
+        input_kind: 'typed',
+        claims: [],
+        skipped_statements: [
+          {
+            original_sentence: 'Bro that big company fired everyone!',
+            place_in_content: 0,
+            previous_sentence: null,
+            start: 0,
+            end: 36,
+            sentence_start: 0,
+            sentence_end: 36,
+            text: 'Bro that big company fired everyone!',
+            reason: 'unclear',
+          },
+        ],
+        removed_claims_count: 1,
+      },
+      expected: 'Tell us who, where and when, then try again.',
+    },
+    {
+      label: 'removed_claims_count above zero without unclear',
+      reply: {
+        status: 'ok',
+        reason: null,
+        message: 'Done.',
+        content_id: contentId,
+        schema_version: 3,
+        input_kind: 'typed',
+        claims: [],
+        skipped_statements: [],
+        removed_claims_count: 1,
+      },
+      expected: 'We could not turn your text into a claim. Try writing it another way.',
+    },
+    {
+      label: 'opinion only or nothing checkable',
+      reply: {
+        status: 'ok',
+        reason: null,
+        message: 'Done.',
+        content_id: contentId,
+        schema_version: 3,
+        input_kind: 'typed',
+        claims: [],
+        skipped_statements: [
+          {
+            original_sentence: 'This movie is the best ever.',
+            place_in_content: 0,
+            previous_sentence: null,
+            start: 0,
+            end: 28,
+            sentence_start: 0,
+            sentence_end: 28,
+            text: 'This movie is the best ever.',
+            reason: 'opinion',
+          },
+        ],
+        removed_claims_count: 0,
+      },
+      expected: 'Nothing here to fact check.',
+    },
+  ])('shows empty-list message ($label) in Text Check', async ({ reply, expected }) => {
+    claimsReply = () => structuredClone(reply);
+    selectClaimOrText();
+    fireEvent.change(screen.getByLabelText('Your text'), { target: { value: 'Bro that big company fired everyone!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find claims' }));
+
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit your text' })).toBeInTheDocument();
   });
 });
