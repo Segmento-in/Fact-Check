@@ -560,6 +560,88 @@ test.describe('App E2E', () => {
       await expect(page.getByLabel('Your text')).toHaveValue('I heard Riverford bridge opened in 2024.');
     }
   });
+
+  test('Text Check result warning lines at 1280px and 360px pass axe and have no sideways scroll', async ({ page, baseURL }) => {
+    verifyBackend = await installBackendFake(page, {
+      baseURL,
+      allowEvidence: true,
+      onEvidenceCheck: (claimId) => ({
+        status: 200,
+        body: {
+          status: 'ok',
+          schema_version: 1,
+          outcome: 'checked',
+          message: 'Done.',
+          claim_id: claimId,
+          verdict: 'not_enough_evidence',
+          confidence: 'not_very_sure',
+          proofs: [
+            {
+              tag: 'E1',
+              stance: 'supports',
+              quote: 'The Riverford bridge opened in 2023.',
+              url: 'https://www.reuters.com/world/riverford-bridge',
+              host: 'reuters.com',
+              site_name: 'Reuters',
+              title: 'Riverford report',
+              published_date: '2023-06-01',
+              fetched_at: '2026-12-29T05:00:00Z',
+              provider: 'tavily',
+              preferred: true,
+              copy_group_id: 'G1',
+            },
+          ],
+          counts: {
+            supports: 1,
+            supports_only_part: 0,
+            opposes: 0,
+            says_nothing: 0,
+            sites: { supports: 1, supports_only_part: 0, opposes: 0 },
+          },
+          passages_removed: 0,
+          search_notes: {
+            queries_run: 1,
+            queries_failed: 0,
+            results_skipped: 0,
+            low_relevance_dropped: 0,
+            social_skipped: 0,
+            origin_excluded: 0,
+            duplicates_merged: 0,
+            passages_judged: 1,
+            passages_trimmed: 0,
+            fallback_used: false,
+            fallback_issue: null,
+            tavily_issue: null,
+          },
+        },
+      }),
+    });
+
+    for (const vp of [
+      { width: 1280, height: 800 },
+      { width: 360, height: 740 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto('/');
+      await page.getByText('Claim or text').click();
+      await page.getByLabel('Your text').fill('I heard Riverford bridge opened in 2023.');
+      await page.getByRole('button', { name: 'Find claims' }).click();
+      await page.getByRole('button', { name: 'Riverford bridge opened in 2024.' }).click();
+
+      await expect(page.getByText('Not enough evidence yet')).toBeVisible();
+      await expect(page.getByText('Only one site agrees. We need two to be sure.')).toBeVisible();
+      await expect(page.getByText('This looks like old news.')).toBeVisible();
+
+      const axeResults = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+        .analyze();
+      expect(axeResults.violations).toEqual([]);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        `Sideways scroll detected on Text Check warning lines at ${vp.width}px`
+      ).toBe(true);
+    }
+  });
 });
 
 test.describe('Feed Row', () => {

@@ -323,7 +323,7 @@ export function EvidenceCheck() {
                           : 'Extracting and saving Claims...'}
                     </p>
                   )}
-                  {(error || (pending && !busy) || (pendingTyped && !busy)) && (
+                  {(error || (!busy && (pending || pendingTyped))) && (
                     <div className="mt-2.5 flex flex-wrap items-center gap-3">
                       {error && (
                         <p role="alert" className="flex items-center gap-1.5 text-sm font-medium text-ink">
@@ -331,13 +331,15 @@ export function EvidenceCheck() {
                           <span>{error}</span>
                         </p>
                       )}
-                      {pending && !busy && (
-                        <button type="button" className={button} onClick={() => void extract(pending)}>
-                          Retry Claims
-                        </button>
-                      )}
-                      {pendingTyped && !busy && (
-                        <button type="button" className={button} onClick={() => void runTypedExtract(pendingTyped)}>
+                      {!busy && (pending || pendingTyped) && (
+                        <button
+                          type="button"
+                          className={button}
+                          onClick={() => {
+                            if (pending) void extract(pending);
+                            else if (pendingTyped) void runTypedExtract(pendingTyped);
+                          }}
+                        >
                           Retry Claims
                         </button>
                       )}
@@ -594,6 +596,7 @@ export function EvidenceCheck() {
                           : <LiveEvidenceResult
                               data={currentCheck.data}
                               busy={busy !== null}
+                              inputKind={submittedMode}
                               onCheckAgain={() => void checkClaim(selected)}
                               onChangeClaim={() => setChoosing(true)}
                             />}

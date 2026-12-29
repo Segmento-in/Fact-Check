@@ -2210,3 +2210,270 @@ describe('Text Check (T1)', () => {
     expect(screen.getByRole('button', { name: 'Edit your text' })).toBeInTheDocument();
   });
 });
+
+describe('Text Check warning lines (T3)', () => {
+  const OLD_NEWS_LINE = 'This looks like old news.';
+  const ONE_SITE_AGREES_LINE = 'Only one site agrees. We need two to be sure.';
+  const ONE_SITE_DISAGREES_LINE = 'Only one site disagrees. We need two to be sure.';
+
+  const typedClaim = {
+    id: 'e'.repeat(32),
+    claim_text: 'RBI withdrew 2000 rupee notes from circulation in 2023.',
+    original_sentence: 'RBI withdrew 2000 rupee notes from circulation in 2023.',
+    previous_sentence: null,
+    place_in_content: 0,
+    sensitive_domain: 'money',
+    search_queries: ['RBI withdrew 2000 rupee notes 2023'],
+  };
+
+  function makeProof(
+    index: number,
+    stance: 'supports' | 'supports_only_part' | 'opposes' | 'says_nothing',
+    publishedDate: string | null,
+    host = `site${index}.example.org`
+  ) {
+    return {
+      tag: `E${index}`,
+      stance,
+      quote: `Passage ${index} about the currency policy.`,
+      url: `https://${host}/story-${index}`,
+      host,
+      site_name: `Site ${index}`,
+      title: `Story ${index}`,
+      published_date: publishedDate,
+      fetched_at: '2026-12-29T05:00:00Z',
+      provider: 'tavily',
+      preferred: false,
+      copy_group_id: `G${index}`,
+    };
+  }
+
+  function makeEvidenceReply(
+    claimId: string,
+    verdict: 'supported' | 'refuted' | 'mixed' | 'not_enough_evidence',
+    proofs: ReturnType<typeof makeProof>[]
+  ) {
+    const count = (stance: string) => proofs.filter(p => p.stance === stance).length;
+    const sites = (stance: string) => new Set(proofs.filter(p => p.stance === stance).map(p => p.host)).size;
+    return {
+      status: 'ok',
+      schema_version: 1,
+      outcome: proofs.length === 0 ? 'no_usable_evidence' : 'checked',
+      message: 'Done.',
+      claim_id: claimId,
+      verdict,
+      confidence: verdict === 'supported' || verdict === 'refuted' ? 'very_sure' : 'not_very_sure',
+      proofs,
+      counts: {
+        supports: count('supports'),
+        supports_only_part: count('supports_only_part'),
+        opposes: count('opposes'),
+        says_nothing: count('says_nothing'),
+        sites: {
+          supports: sites('supports'),
+          supports_only_part: sites('supports_only_part'),
+          opposes: sites('opposes'),
+        },
+      },
+      passages_removed: 0,
+      search_notes: {
+        queries_run: 1,
+        queries_failed: 0,
+        results_skipped: 0,
+        low_relevance_dropped: 0,
+        social_skipped: 0,
+        origin_excluded: 0,
+        duplicates_merged: 0,
+        passages_judged: proofs.length,
+        passages_trimmed: 0,
+        fallback_used: false,
+        fallback_issue: null,
+        tavily_issue: null,
+      },
+    };
+  }
+
+  async function runTypedCheck() {
+    claimsReply = () => ({
+      status: 'ok',
+      reason: null,
+      message: 'Saved.',
+      content_id: contentId,
+      schema_version: 3,
+      input_kind: 'typed',
+      claims: [typedClaim],
+      skipped_statements: [],
+      removed_claims_count: 0,
+      removed_claims_by_reason: {},
+    });
+    render(<CheckPage />);
+    fireEvent.click(screen.getByLabelText('Claim or text'));
+    fireEvent.change(screen.getByLabelText('Your text'), { target: { value: typedClaim.original_sentence } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find claims' }));
+    fireEvent.click(await screen.findByRole('button', { name: typedClaim.claim_text }));
+  }
+
+  it('shows Old News Line under the Verdict when more than half (4 of 5) dated agreeing cards are older', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-29T12:00:00Z'));
+
+    const proofs = [
+      makeProof(1, 'supports', '2024-05-19'),
+      makeProof(2, 'supports', '2024-06-01'),
+      makeProof(3, 'supports', '2025-12-28'),
+      makeProof(4, 'supports_only_part', '2023-05-20'),
+      makeProof(5, 'supports', '2026-12-01'),
+    ];
+    evidenceReply = () => makeEvidenceReply(typedClaim.id, 'mixed', proofs);
+
+    await runTypedCheck();
+
+    const line = await screen.findByText(OLD_NEWS_LINE);
+    expect(line).toBeInTheDocument();
+    const verdict = screen.getByText('Evidence shows only part of this is true');
+    const agreesHeading = screen.getByRole('heading', { name: 'Agrees (4)' });
+    expect(verdict.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.compareDocumentPosition(agreesHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('hides Old News Line when exactly half (2 of 4) dated agreeing cards are older', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-29T12:00:00Z'));
+
+    const proofs = [
+      makeProof(1, 'supports', '2024-01-10'),
+      makeProof(2, 'supports', '2024-02-10'),
+      makeProof(3, 'supports', '2026-11-10'),
+      makeProof(4, 'supports', '2025-12-29'),
+    ];
+    evidenceReply = () => makeEvidenceReply(typedClaim.id, 'supported', proofs);
+
+    await runTypedCheck();
+    await screen.findByText('Verified with evidence');
+
+    expect(screen.queryByText(OLD_NEWS_LINE)).not.toBeInTheDocument();
+  });
+
+  it('hides Old News Line when all dated agreeing cards are new', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-29T12:00:00Z'));
+
+    const proofs = [
+      makeProof(1, 'supports', '2026-10-01'),
+      makeProof(2, 'supports', '2026-12-15'),
+    ];
+    evidenceReply = () => makeEvidenceReply(typedClaim.id, 'supported', proofs);
+
+    await runTypedCheck();
+    await screen.findByText('Verified with evidence');
+
+    expect(screen.queryByText(OLD_NEWS_LINE)).not.toBeInTheDocument();
+  });
+
+  it('hides Old News Line when agreeing cards have no published dates', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-29T12:00:00Z'));
+
+    const proofs = [
+      makeProof(1, 'supports', null),
+      makeProof(2, 'supports', null),
+    ];
+    evidenceReply = () => makeEvidenceReply(typedClaim.id, 'supported', proofs);
+
+    await runTypedCheck();
+    await screen.findByText('Verified with evidence');
+
+    expect(screen.queryByText(OLD_NEWS_LINE)).not.toBeInTheDocument();
+  });
+
+  it('hides Old News Line when only disagreeing pages are old', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-29T12:00:00Z'));
+
+    const proofs = [
+      makeProof(1, 'opposes', '2022-01-01'),
+      makeProof(2, 'opposes', '2023-03-01'),
+      makeProof(3, 'supports', '2026-12-15'),
+    ];
+    evidenceReply = () => makeEvidenceReply(typedClaim.id, 'mixed', proofs);
+
+    await runTypedCheck();
+    await screen.findByText('Evidence shows only part of this is true');
+
+    expect(screen.queryByText(OLD_NEWS_LINE)).not.toBeInTheDocument();
+  });
+
+  it('shows One-Site Line under the Verdict when Verdict is not_enough_evidence and one site agrees', async () => {
+    const proofs = [makeProof(1, 'supports', '2026-12-15', 'bbc.com')];
+    evidenceReply = () => makeEvidenceReply(typedClaim.id, 'not_enough_evidence', proofs);
+
+    await runTypedCheck();
+
+    const line = await screen.findByText(ONE_SITE_AGREES_LINE);
+    expect(line).toBeInTheDocument();
+    expect(screen.queryByText(ONE_SITE_DISAGREES_LINE)).not.toBeInTheDocument();
+    const verdict = screen.getByText('Not enough evidence yet');
+    const agreesHeading = screen.getByRole('heading', { name: 'Agrees (1)' });
+    expect(verdict.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.compareDocumentPosition(agreesHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows One-Site Line under the Verdict when Verdict is not_enough_evidence and one site disagrees', async () => {
+    const proofs = [makeProof(1, 'opposes', '2026-12-15', 'bbc.com')];
+    evidenceReply = () => makeEvidenceReply(typedClaim.id, 'not_enough_evidence', proofs);
+
+    await runTypedCheck();
+
+    const line = await screen.findByText(ONE_SITE_DISAGREES_LINE);
+    expect(line).toBeInTheDocument();
+    expect(screen.queryByText(ONE_SITE_AGREES_LINE)).not.toBeInTheDocument();
+    const verdict = screen.getByText('Not enough evidence yet');
+    const disagreesHeading = screen.getByRole('heading', { name: 'Disagrees (1)' });
+    expect(verdict.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.compareDocumentPosition(disagreesHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('hides One-Site Line when two sites disagree', async () => {
+    const proofs = [
+      makeProof(1, 'opposes', '2026-12-15', 'bbc.com'),
+      makeProof(2, 'opposes', '2026-12-16', 'apnews.com'),
+    ];
+    evidenceReply = () => makeEvidenceReply(typedClaim.id, 'refuted', proofs);
+
+    await runTypedCheck();
+    await screen.findByText('Evidence says this is false');
+
+    expect(screen.queryByText(ONE_SITE_AGREES_LINE)).not.toBeInTheDocument();
+    expect(screen.queryByText(ONE_SITE_DISAGREES_LINE)).not.toBeInTheDocument();
+  });
+
+  it('shows neither Old News Line nor One-Site Line in Link Check', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-29T12:00:00Z'));
+
+    // Link Check with 4 of 5 old agreeing cards -> Old News Line must stay hidden
+    evidenceReply = () =>
+      makeEvidenceReply(claim.id, 'supported', [
+        makeProof(1, 'supports', '2023-01-01'),
+        makeProof(2, 'supports', '2023-02-01'),
+        makeProof(3, 'supports', '2023-03-01'),
+        makeProof(4, 'supports', '2023-04-01'),
+        makeProof(5, 'supports', '2026-12-15'),
+      ]);
+
+    await extractAndChoose();
+    await screen.findByText('Verified with evidence');
+    expect(screen.queryByText(OLD_NEWS_LINE)).not.toBeInTheDocument();
+    expect(screen.queryByText(ONE_SITE_AGREES_LINE)).not.toBeInTheDocument();
+    expect(screen.queryByText(ONE_SITE_DISAGREES_LINE)).not.toBeInTheDocument();
+
+    // Link Check with not_enough_evidence and 1 opposing site -> One-Site Line must stay hidden
+    evidenceReply = () =>
+      makeEvidenceReply(claim.id, 'not_enough_evidence', [makeProof(1, 'opposes', '2026-12-15', 'bbc.com')]);
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    await screen.findByText('Not enough evidence yet');
+    expect(screen.queryByText(OLD_NEWS_LINE)).not.toBeInTheDocument();
+    expect(screen.queryByText(ONE_SITE_AGREES_LINE)).not.toBeInTheDocument();
+    expect(screen.queryByText(ONE_SITE_DISAGREES_LINE)).not.toBeInTheDocument();
+  });
+});

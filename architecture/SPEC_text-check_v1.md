@@ -23,7 +23,7 @@ Unlock "Claim or text". Call this path **Text Check**. Today's link path is **Li
 3. The screen says "This is what we understood". The User taps a Claim.
 4. The same Evidence Check runs: same search, same Judge.
 5. "Verified with evidence" needs two different sites that fully agree.
-6. A line warns when all the proof is old.
+6. A line warns when most agreeing proof is old.
 
 Link Check must behave exactly as it does today.
 
@@ -145,7 +145,7 @@ Known limit, unchanged: one page can still give "Evidence shows only part of thi
   3. Otherwise: "Nothing here to fact check."
 
 **Result for Text Check.** Two new lines under the Verdict. Link Check does not show them.
-- **Old News Line:** "This looks like old news." Show it when at least one shown Proof Card has a date, and every dated shown card is an "Older page" by the existing rule. Says-nothing passages do not count. Confirm the existing rule means over 12 months. If it does not, stop and report.
+- **Old News Line:** "This looks like old news." Look only at shown Proof Cards with stance `supports` or `supports_only_part` that have a published date. Show the line when more than half of them are an "Older page" by the existing rule (over 12 months). Exactly half or no dated agreeing card: no line.
 - **One-Site Line:** when the Verdict is `not_enough_evidence` and exactly one site agrees, or exactly one disagrees: "Only one site agrees. We need two to be sure." or "Only one site disagrees. We need two to be sure."
 
 No dev words on screen. Keyboard, contrast and reduced-motion rules apply as today.
@@ -227,5 +227,5 @@ Run each line 3 times. **Pass** when, on lines 1 to 9, 11 and 12: no run adds a 
 | Typed Text | Text the User types or pastes. It is not Article Text in the UL sense, though code stores it in the same place. |
 | Input Kind | `link` or `typed`, saved with typed Content. |
 | Unclear Statement | A Skipped Statement with no name or thing to search for. |
-| Old News Line | The warning that all dated proof is old. |
+| Old News Line | The warning that more than half of the dated agreeing proof is old. |
 | One-Site Line | The note that only one site agrees or disagrees. |

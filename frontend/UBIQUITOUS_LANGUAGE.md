@@ -84,6 +84,8 @@ Status: **v3.8** (2026-12-22). Split from the single v1 file and updated to the 
 | **Proof Row** | One Passage row on screen: site name, Stance sentence, exact quote in CSS curly quotes, link, and dates. | Publisher Card, Source Card, Proof Card |
 | **Proof Group** | Agrees, Agrees with only part, or Disagrees (empty group says "None found"); says-nothing Passages are only a count. | Publisher group |
 | **Older page** | Red note shown above the publication date when a page was published more than 12 months before today (UTC dates only; no note if no date). | Old article, stale source |
+| **Old News Line** | Text Check warning shown under the Verdict ("This looks like old news.") when more than half of dated agreeing Proof Rows (`supports` or `supports_only_part`) are Older pages. | Stale warning |
+| **One-Site Line** | Text Check note shown under the Verdict when Verdict is Not enough evidence yet and exactly one Site agrees or disagrees ("Only one site agrees. We need two to be sure." or "Only one site disagrees. We need two to be sure."). | Single-source note |
 | **Next Steps** | Planned "what to do next" text in a Report (not shown on screen today). | Recommendation |
 | **How We Checked** | One line saying how the check was done. | Methodology, analysis |
 | **Checked by a Person** | A planned label shown after an Editor confirms or changes a Claim (not shown on screen today). | Verified by human, moderated |
@@ -230,3 +232,7 @@ The Check Page top block shows the Content Kind Selector with Article link open 
 
 - **Claim or text** is unlocked in the **Content Kind Selector** while **Article link** stays the default; **Social post** and **Headline** remain **Locked Kinds**.
 - Choosing **Claim or text** shows the multi-line **Your text** box, **Find claims** button, and privacy help line; submitting a single link runs **Link Check**, while **Typed Text** runs **Text Check** (`input_kind: "typed"`), shows "This is what we understood", **Your text**, **Edit your text**, and empty-list messages (`unclear`, `removed_claims_count > 0`, or nothing checkable).
+
+## Text Check (Ticket T3) - 2026-12-29
+
+- On **Text Check** results only, **One-Site Line** and **Old News Line** appear under the **Verdict**; **Link Check** shows neither line.

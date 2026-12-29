@@ -3,7 +3,7 @@
 import { useId, useState } from 'react';
 import { ExternalLink, RotateCw } from 'lucide-react';
 import type { Stance } from '@/lib/contract';
-import type { EvidenceCheckOk, EvidenceCheckProof } from '@/lib/evidence-contract';
+import type { EvidenceCheckOk, EvidenceCheckProof, InputKind } from '@/lib/evidence-contract';
 import { formatDate, isOlderPage } from '@/lib/format';
 import { ICON_SIZE, ICON_SIZE_SM, ICON_STROKE, TALLY_BAR_CLASS } from '@/lib/vocabulary';
 import { VerdictChip } from './VerdictChip';
@@ -106,17 +106,35 @@ function ProofRow({ proof }: { proof: EvidenceCheckProof }) {
 export function LiveEvidenceResult({
   data,
   busy,
+  inputKind = 'link',
   onCheckAgain,
   onChangeClaim,
 }: {
   data: EvidenceCheckOk;
   busy: boolean;
+  inputKind?: InputKind;
   onCheckAgain: () => void;
   onChangeClaim: () => void;
 }) {
   const agrees = data.proofs.filter(proof => proof.stance === 'supports');
   const agreesWithPart = data.proofs.filter(proof => proof.stance === 'supports_only_part');
   const disagrees = data.proofs.filter(proof => proof.stance === 'opposes');
+
+  const isTyped = inputKind === 'typed';
+  const oneSiteLine =
+    isTyped && data.verdict === 'not_enough_evidence'
+      ? data.counts.sites.supports === 1 && data.counts.sites.opposes === 0
+        ? 'Only one site agrees. We need two to be sure.'
+        : data.counts.sites.opposes === 1 && data.counts.sites.supports === 0
+          ? 'Only one site disagrees. We need two to be sure.'
+          : null
+      : null;
+
+  const datedAgreeing = isTyped
+    ? [...agrees, ...agreesWithPart].filter(proof => Boolean(proof.publishedDate))
+    : [];
+  const olderAgreeing = datedAgreeing.filter(proof => isOlderPage(proof.publishedDate)).length;
+  const showOldNewsLine = datedAgreeing.length > 0 && olderAgreeing * 2 > datedAgreeing.length;
 
   const barGroups = [
     { key: 'supports', count: agrees.length, barClass: TALLY_BAR_CLASS.supports },
@@ -133,9 +151,17 @@ export function LiveEvidenceResult({
 
   return (
     <div className="@container mt-6 space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <VerdictChip verdict={data.verdict} />
-        <ConfidenceLine confidence={data.confidence} />
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <VerdictChip verdict={data.verdict} />
+          <ConfidenceLine confidence={data.confidence} />
+        </div>
+        {(oneSiteLine || showOldNewsLine) && (
+          <div className="space-y-1 text-sm leading-relaxed text-ink-secondary">
+            {oneSiteLine && <p>{oneSiteLine}</p>}
+            {showOldNewsLine && <p>This looks like old news.</p>}
+          </div>
+        )}
       </div>
 
       {tallyTotal > 0 && (
