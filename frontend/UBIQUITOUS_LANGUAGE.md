@@ -71,6 +71,7 @@ Status: **v3.8** (2026-12-22). Split from the single v1 file and updated to the 
 | **Cover Image** | The decorative image in a Feed Row. Live image links use HTTPS only. It is never Evidence. | Thumbnail, proof image |
 | **Cover Tile** | The icon-only replacement for a missing or broken Cover Image. It has no text and is hidden from assistive technology. | Placeholder image |
 | **Check Box** | The one input on the Check Page. Today it takes an Article link; the other Content Kinds are Locked Kinds ("Coming soon"). | Chat box, textarea, search bar |
+| **Follow-up Form** | The box under the text on the Check Page that holds the Follow-up Questions. | |
 | **"I wrote this" Switch** | Planned switch on the Check Page telling the app the User wrote the Content (for a Fix List). Shown locked ("Coming soon") today. | Author mode |
 | **Locked Kind** | A Content Kind shown in the Content Kind Selector but not usable yet: greyed, with a lock icon and the words "Coming soon". It never submits and never changes the Check Box. | Disabled tab, greyed option, hidden mode |
 | **Fix List** | Planned Report section for the User's own writing showing places where the writing disagrees with Evidence (not shown on screen today). | Corrections, suggestions |

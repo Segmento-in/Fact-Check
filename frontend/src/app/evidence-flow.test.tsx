@@ -2200,14 +2200,186 @@ describe('Text Check (T1)', () => {
       },
       expected: 'Nothing here to fact check.',
     },
-  ])('shows empty-list message ($label) in Text Check', async ({ reply, expected }) => {
+  ])('shows zero-Claim message ($label) under the box in Text Check and keeps focus in box', async ({ reply, expected }) => {
     claimsReply = () => structuredClone(reply);
     selectClaimOrText();
-    fireEvent.change(screen.getByLabelText('Your text'), { target: { value: 'Bro that big company fired everyone!' } });
+    const box = screen.getByLabelText('Your text');
+    fireEvent.change(box, { target: { value: 'Bro that big company fired everyone!' } });
     fireEvent.click(screen.getByRole('button', { name: 'Find claims' }));
 
-    expect(await screen.findByText(expected)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Edit your text' })).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(expected);
+    expect(screen.queryByRole('heading', { name: 'This is what we understood' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit your text' })).not.toBeInTheDocument();
+    expect(box).toHaveValue('Bro that big company fired everyone!');
+    expect(box).toHaveFocus();
+  });
+});
+
+describe('Follow-up Questions (F3)', () => {
+  const unclearText = 'that company is planning to hire more people this year';
+  const unclearReplyWithForm = {
+    status: 'ok',
+    reason: null,
+    message: 'Done.',
+    content_id: contentId,
+    schema_version: 3,
+    input_kind: 'typed',
+    claims: [],
+    skipped_statements: [
+      {
+        original_sentence: unclearText,
+        place_in_content: 0,
+        previous_sentence: null,
+        start: 0,
+        end: unclearText.length,
+        sentence_start: 0,
+        sentence_end: unclearText.length,
+        text: unclearText,
+        reason: 'unclear',
+      },
+    ],
+    follow_up_questions: [
+      { text: 'Which company?', required: true },
+      { text: 'Which year?', required: false },
+    ],
+    removed_claims_count: 0,
+    removed_claims_by_reason: {},
+  };
+
+  function openFollowUp() {
+    render(<CheckPage />);
+    fireEvent.click(screen.getByLabelText('Claim or text'));
+    fireEvent.change(screen.getByLabelText('Your text'), { target: { value: unclearText } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find claims' }));
+  }
+
+  it('shows Follow-up Form under the box with labels, maxLength 100, and stays on first screen', async () => {
+    claimsReply = () => structuredClone(unclearReplyWithForm);
+    openFollowUp();
+
+    const heading = await screen.findByRole('heading', { name: 'We need a bit more' });
+    expect(heading).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'This is what we understood' })).not.toBeInTheDocument();
+
+    const q1 = screen.getByLabelText('Which company? (needed)') as HTMLInputElement;
+    const q2 = screen.getByLabelText('Which year? (optional)') as HTMLInputElement;
+    expect(q1).toHaveAttribute('maxLength', '100');
+    expect(q2).toHaveAttribute('maxLength', '100');
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'We need a bit more' })).toBeInTheDocument();
+  });
+
+  it('blocks Continue with empty required field and shows Please fill this in. without calling fetch', async () => {
+    claimsReply = () => structuredClone(unclearReplyWithForm);
+    openFollowUp();
+
+    await screen.findByRole('heading', { name: 'We need a bit more' });
+    expect(requests).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('Please fill this in.')).toBeInTheDocument();
+    expect(requests).toHaveLength(1);
+  });
+
+  it('removes Follow-up Form when the main text is changed', async () => {
+    claimsReply = () => structuredClone(unclearReplyWithForm);
+    openFollowUp();
+
+    await screen.findByRole('heading', { name: 'We need a bit more' });
+    fireEvent.change(screen.getByLabelText('Your text'), {
+      target: { value: 'Infosys is planning to hire more people this year.' },
+    });
+
+    expect(screen.queryByRole('heading', { name: 'We need a bit more' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
+  });
+
+  it('Continue joins Extra details, omits empty optional answers, sends new Idempotency-Key, and shows Claims', async () => {
+    const resolvedClaim = {
+      id: 'f'.repeat(32),
+      claim_text: 'Infosys is planning to hire more people this year.',
+      original_sentence: unclearText,
+      previous_sentence: null,
+      place_in_content: 0,
+      sensitive_domain: null,
+      search_queries: ['Infosys planning to hire more people'],
+    };
+    let call = 0;
+    claimsReply = () => {
+      call += 1;
+      if (call === 1) return structuredClone(unclearReplyWithForm);
+      return {
+        status: 'ok',
+        reason: null,
+        message: 'Done.',
+        content_id: 'c'.repeat(32),
+        schema_version: 3,
+        input_kind: 'typed',
+        claims: [resolvedClaim],
+        skipped_statements: [],
+        removed_claims_count: 0,
+        removed_claims_by_reason: {},
+      };
+    };
+
+    openFollowUp();
+    await screen.findByRole('heading', { name: 'We need a bit more' });
+    fireEvent.change(screen.getByLabelText('Which company? (needed)'), { target: { value: 'Infosys' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'This is what we understood' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: resolvedClaim.claim_text })).toBeInTheDocument();
+    expect(requests).toHaveLength(2);
+
+    const firstKey = new Headers(requests[0].init.headers).get('Idempotency-Key');
+    const secondKey = new Headers(requests[1].init.headers).get('Idempotency-Key');
+    expect(secondKey).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    expect(secondKey).not.toBe(firstKey);
+    expect(JSON.parse(requests[1].init.body as string)).toEqual({
+      text: `${unclearText}\n\nExtra details:\nWhich company? Infosys`,
+      input_kind: 'typed',
+    });
+  });
+
+  it('Continue validates joined text length and English before calling fetch', async () => {
+    claimsReply = () => structuredClone(unclearReplyWithForm);
+    openFollowUp();
+
+    await screen.findByRole('heading', { name: 'We need a bit more' });
+    // Hindi answer fails English check on joined text if >10% non-Latin, or make original long + answer push >2000
+    // Here test non-Latin answer with short original text? No, original text has ~46 Latin letters so 100 Telugu letters > 10%
+    fireEvent.change(screen.getByLabelText('Which company? (needed)'), {
+      target: { value: 'తెలుగులో ఈ వార్త నిజమా కాదా అని తనిఖీ చేయండి కంపెనీ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Please type in English.');
+    expect(requests).toHaveLength(1);
+  });
+
+  it('never shows Follow-up Form a second time and shows second failure message under the box with focus in box', async () => {
+    claimsReply = () => structuredClone(unclearReplyWithForm);
+    openFollowUp();
+
+    await screen.findByRole('heading', { name: 'We need a bit more' });
+    fireEvent.change(screen.getByLabelText('Which company? (needed)'), { target: { value: 'a big IT company' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("We still can't check this. Add more detail to your text.");
+    expect(screen.queryByRole('heading', { name: 'We need a bit more' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'This is what we understood' })).not.toBeInTheDocument();
+    const box = screen.getByLabelText('Your text');
+    expect(box).toHaveValue(unclearText);
+    expect(box).toHaveFocus();
+  });
+
+  it('leaves Link Check zero-Claim flow unchanged', async () => {
+    claimsReply = () => ({ ...saved, claims: [] });
+    startArticle();
+    expect(await screen.findByText('No checkable Claims were found. Try another article.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check another article' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'We need a bit more' })).not.toBeInTheDocument();
   });
 });
 

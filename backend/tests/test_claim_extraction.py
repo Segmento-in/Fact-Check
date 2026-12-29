@@ -1271,3 +1271,82 @@ async def test_follow_up_f2_claim_with_questions_null_accepted_in_typed_and_reje
     assert link_res.json()["removed_claims_by_reason"] == {"invalid_item": 1}
 
 
+@pytest.mark.asyncio
+async def test_follow_up_f3_only_one_required_question_first_who_else_what_put_first(groq):
+    replies, _ = groq
+    line = "He said it will happen tomorrow"
+    replies.extend([
+        {
+            "items": [{
+                "kind": "unclear",
+                "source_sentence": line,
+                "questions": [
+                    {"about": "what", "text": "What will happen?"},
+                    {"about": "who", "text": "Who is he?"},
+                    {"about": "where", "text": "Where will it happen?"},
+                ],
+            }]
+        },
+        {
+            "items": [{
+                "kind": "unclear",
+                "source_sentence": line,
+                "questions": [
+                    {"about": "who", "text": "Who is he?"},
+                    {"about": "who", "text": "Which office?"},
+                    {"about": "what", "text": "What will happen?"},
+                ],
+            }]
+        },
+        {
+            "items": [{
+                "kind": "unclear",
+                "source_sentence": line,
+                "questions": [
+                    {"about": "where", "text": "Where will it happen?"},
+                    {"about": "what", "text": "What will happen?"},
+                    {"about": "what", "text": "Which event?"},
+                ],
+            }]
+        },
+        {
+            "items": [{
+                "kind": "unclear",
+                "source_sentence": line,
+                "questions": [
+                    {"about": "where", "text": "Where?"},
+                    {"about": "when", "text": "When?"},
+                ],
+            }]
+        },
+    ])
+
+    r1 = (await post_text(line, input_kind="typed")).json()
+    assert r1["follow_up_questions"] == [
+        {"text": "Who is he?", "required": True},
+        {"text": "What will happen?", "required": False},
+        {"text": "Where will it happen?", "required": False},
+    ]
+
+    r2 = (await post_text(line, input_kind="typed")).json()
+    assert r2["follow_up_questions"] == [
+        {"text": "Who is he?", "required": True},
+        {"text": "Which office?", "required": False},
+        {"text": "What will happen?", "required": False},
+    ]
+
+    r3 = (await post_text(line, input_kind="typed")).json()
+    assert r3["follow_up_questions"] == [
+        {"text": "What will happen?", "required": True},
+        {"text": "Where will it happen?", "required": False},
+        {"text": "Which event?", "required": False},
+    ]
+
+    r4 = (await post_text(line, input_kind="typed")).json()
+    assert r4["follow_up_questions"] == [
+        {"text": "Who or what is this about?", "required": True},
+        {"text": "Where?", "required": False},
+        {"text": "When?", "required": False},
+    ]
+
+

@@ -72,8 +72,6 @@ TypedItemKind = Literal["claim", "opinion", "joke", "plan", "unclear", "other"]
 QuestionAbout = Literal["who", "what", "where", "when"]
 RemovedReason = Literal["source_sentence_not_found", "duplicate", "over_limit", "invalid_item"]
 ALLOWED_DOMAINS = frozenset({"health", "elections", "money", "safety"})
-ALLOWED_QUESTION_ABOUT = frozenset({"who", "what", "where", "when"})
-REQUIRED_QUESTION_ABOUT = frozenset({"who", "what"})
 NON_CLAIM_KINDS = frozenset({"opinion", "joke", "plan", "other"})
 TYPED_NON_CLAIM_KINDS = NON_CLAIM_KINDS | {"unclear"}
 YEAR_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9])\d{4}(?![A-Za-z0-9])")
@@ -467,36 +465,34 @@ def clean_search_queries(raw_queries: list[str], claim_text: str, article_years:
     return cleaned or [_fallback_query(claim_text)]
 
 
-def _clean_questions(raw_questions: Any) -> list[dict[str, Any]]:
-    if not isinstance(raw_questions, list):
-        return []
-    cleaned, seen = [], set()
-    for q in raw_questions:
-        if not isinstance(q, dict) or set(q) != {"about", "text"}:
-            continue
-        about, raw_text = q.get("about"), q.get("text")
-        if about not in ALLOWED_QUESTION_ABOUT or not isinstance(raw_text, str):
-            continue
-        if any(unicodedata.category(c) in {"Cc", "Cs"} for c in raw_text):
-            continue
-        text = fold_text(raw_text).strip()
-        if not 1 <= len(text) <= MAX_FOLLOW_UP_QUESTION_CHARS:
-            continue
-        key = text.casefold()
-        if key in seen:
-            continue
-        seen.add(key)
-        cleaned.append({"text": text, "required": about in REQUIRED_QUESTION_ABOUT})
-        if len(cleaned) == MAX_FOLLOW_UP_QUESTIONS:
-            break
-    return cleaned
-
-
 def _build_follow_up_questions(raw_questions: Any) -> list[dict[str, Any]]:
-    cleaned = _clean_questions(raw_questions)
-    if not any(q["required"] for q in cleaned):
-        cleaned = [{"text": DEFAULT_FOLLOW_UP_QUESTION, "required": True}, *cleaned][:MAX_FOLLOW_UP_QUESTIONS]
-    return cleaned
+    valid, seen = [], set()
+    if isinstance(raw_questions, list):
+        for q in raw_questions:
+            if not isinstance(q, dict) or set(q) != {"about", "text"}:
+                continue
+            about, raw_text = q.get("about"), q.get("text")
+            if about not in {"who", "what", "where", "when"} or not isinstance(raw_text, str):
+                continue
+            if any(unicodedata.category(c) in {"Cc", "Cs"} for c in raw_text):
+                continue
+            text = fold_text(raw_text).strip()
+            if not 1 <= len(text) <= MAX_FOLLOW_UP_QUESTION_CHARS or text.casefold() in seen:
+                continue
+            seen.add(text.casefold())
+            valid.append((about, text))
+            if len(valid) == MAX_FOLLOW_UP_QUESTIONS:
+                break
+    req_idx = next((i for i, (about, _) in enumerate(valid) if about == "who"), None)
+    if req_idx is None:
+        req_idx = next((i for i, (about, _) in enumerate(valid) if about == "what"), None)
+    if req_idx is None:
+        ordered = [{"text": DEFAULT_FOLLOW_UP_QUESTION, "required": True}]
+        rest = valid
+    else:
+        ordered = [{"text": valid[req_idx][1], "required": True}]
+        rest = [item for i, item in enumerate(valid) if i != req_idx]
+    return (ordered + [{"text": text, "required": False} for _, text in rest])[:MAX_FOLLOW_UP_QUESTIONS]
 
 
 def _validate_reply_item(raw_item: Any, *, allow_unclear: bool = False) -> tuple[dict | None, str | None]:

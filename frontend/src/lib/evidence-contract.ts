@@ -17,12 +17,18 @@ export interface ArticleText {
 
 export type InputKind = 'link' | 'typed';
 
+export interface FollowUpQuestion {
+  text: string;
+  required: boolean;
+}
+
 export interface SavedExtraction {
   contentId: string;
   inputKind?: InputKind;
   claims: SavedClaim[];
   skippedCount: number;
   hasUnclearSkipped?: boolean;
+  followUpQuestions?: FollowUpQuestion[];
   removedClaimsCount: number;
   removedClaimsByReason: Record<string, number>;
 }

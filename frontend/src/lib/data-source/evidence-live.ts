@@ -5,6 +5,7 @@ import {
   type EvidenceCheckResult,
   type EvidenceWorkflow,
   type FallbackIssue,
+  type FollowUpQuestion,
   type SavedClaim,
 } from '../evidence-contract';
 
@@ -348,6 +349,15 @@ export function createEvidenceWorkflow(baseUrl: string): EvidenceWorkflow {
       const skippedStatements = raw.skipped_statements === undefined ? [] : array(raw.skipped_statements, 150);
       const skippedCount = skippedStatements.length;
       const hasUnclearSkipped = skippedStatements.some(item => object(item).reason === 'unclear');
+      let followUpQuestions: FollowUpQuestion[] | undefined;
+      if (raw.follow_up_questions !== undefined) {
+        const parsedQuestions = array(raw.follow_up_questions, 3).map(q => {
+          const item = object(q);
+          return { text: nonEmptyText(item.text), required: bool(item.required) };
+        });
+        if (parsedQuestions.length < 1) return invalid();
+        followUpQuestions = parsedQuestions;
+      }
       const removedClaimsCount = raw.removed_claims_count === undefined ? 0 : integer(raw.removed_claims_count);
       const removedClaimsByReason: Record<string, number> = {};
       if (raw.removed_claims_by_reason !== undefined) {
@@ -362,6 +372,7 @@ export function createEvidenceWorkflow(baseUrl: string): EvidenceWorkflow {
         claims,
         skippedCount,
         hasUnclearSkipped,
+        ...(followUpQuestions ? { followUpQuestions } : {}),
         removedClaimsCount,
         removedClaimsByReason,
       };

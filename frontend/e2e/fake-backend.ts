@@ -115,6 +115,7 @@ export interface BackendFakeOptions {
   onFeedArticles?: () => typeof FEED_FIXTURE_ARTICLES;
   allowCovers?: boolean;
   allowEvidence?: boolean;
+  onClaimsExtract?: (body: { text: string; input_kind?: string }) => { status: number; body: Record<string, unknown> } | undefined;
   onEvidenceCheck?: (claimId?: string) => { status: number; body: Record<string, unknown> } | undefined;
 }
 
@@ -200,7 +201,16 @@ export async function installBackendFake(page: Page, options: BackendFakeOptions
       }
 
       if (url.pathname === '/api/claims/extract') {
-        const body = request.postDataJSON() as { input_kind?: string };
+        const body = request.postDataJSON() as { text: string; input_kind?: string };
+        const override = options.onClaimsExtract?.(body);
+        if (override) {
+          return route.fulfill({
+            status: override.status,
+            headers,
+            contentType: 'application/json',
+            body: JSON.stringify(override.body),
+          });
+        }
         return route.fulfill({
           status: 200,
           headers,

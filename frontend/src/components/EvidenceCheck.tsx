@@ -20,6 +20,7 @@ import {
   ARTICLE_CAP_MESSAGE,
   type ArticleText,
   type EvidenceCheckOk,
+  type FollowUpQuestion,
   type SavedExtraction,
   type SavedClaim,
 } from '@/lib/evidence-contract';
@@ -103,12 +104,19 @@ export function EvidenceCheck() {
   }, []);
   // ponytail: retry and selection state are in memory; revisit when resuming a check after page refresh is scoped.
   const [pending, setPending] = useState<{ article: ArticleText; key: string; pastedUrl: string } | null>(null);
-  const [pendingTyped, setPendingTyped] = useState<{ text: string; key: string } | null>(null);
+  const [pendingTyped, setPendingTyped] = useState<{ text: string; key: string; fromFollowUp?: boolean } | null>(null);
   const [submittedMode, setSubmittedMode] = useState<'link' | 'typed'>('link');
   const [submittedTypedText, setSubmittedTypedText] = useState('');
+  const [followUpQuestions, setFollowUpQuestions] = useState<FollowUpQuestion[] | null>(null);
+  const [followUpAnswers, setFollowUpAnswers] = useState<string[]>([]);
+  const [followUpErrors, setFollowUpErrors] = useState<(string | null)[]>([]);
   const [saved, setSaved] = useState<SavedExtraction | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [choosing, setChoosing] = useState(true);
+  const typedTextRef = useRef<HTMLTextAreaElement>(null);
+  const [focusTypedSeq, setFocusTypedSeq] = useState(0);
+  const followUpHeadingRef = useRef<HTMLHeadingElement>(null);
+  const followUpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const claimsHeading = useRef<HTMLHeadingElement>(null);
   const selectedHeading = useRef<HTMLHeadingElement>(null);
   const [busy, setBusy] = useState<'article' | 'claims' | 'evidence' | null>(null);
@@ -129,11 +137,28 @@ export function EvidenceCheck() {
     if (selectedId) (choosing ? claimsHeading.current : selectedHeading.current)?.focus();
   }, [selectedId, choosing]);
 
+  useEffect(() => {
+    if (followUpQuestions) followUpHeadingRef.current?.focus();
+  }, [followUpQuestions]);
+
+  useEffect(() => {
+    if (focusTypedSeq > 0 && busy === null && !saved && contentKind === 'claim_or_text') {
+      typedTextRef.current?.focus();
+    }
+  }, [focusTypedSeq, busy, saved, contentKind]);
+
+  function clearFollowUp() {
+    setFollowUpQuestions(null);
+    setFollowUpAnswers([]);
+    setFollowUpErrors([]);
+  }
+
   function resetToFirstScreen(keepTyped = false) {
     checkRunId.current += 1;
     checking.current = false;
     setPending(null);
     setPendingTyped(null);
+    clearFollowUp();
     setSaved(null);
     setSelectedId('');
     setChoosing(true);
@@ -168,7 +193,7 @@ export function EvidenceCheck() {
 
   async function runLinkExtract(pastedUrl: string, retry?: { article: ArticleText; key: string; pastedUrl: string }) {
     if (!workflow) return;
-    setSubmittedMode('link'); setSubmittedTypedText(''); setPendingTyped(null);
+    setSubmittedMode('link'); setSubmittedTypedText(''); setPendingTyped(null); clearFollowUp();
     setError(null); setChecksByClaim({}); setSaved(null); setSelectedId(''); setChoosing(true);
     try {
       let attempt = retry;
@@ -191,17 +216,78 @@ export function EvidenceCheck() {
     finally { setBusy(null); }
   }
 
-  async function runTypedExtract(attempt: { text: string; key: string }) {
+  async function runTypedExtract(attempt: { text: string; key: string; fromFollowUp?: boolean }) {
     if (!workflow || busy) return;
-    setSubmittedMode('typed'); setSubmittedTypedText(attempt.text); setPending(null); setPendingTyped(attempt);
+    setSubmittedMode('typed');
+    if (!attempt.fromFollowUp) {
+      setSubmittedTypedText(attempt.text);
+      clearFollowUp();
+    }
+    setPending(null); setPendingTyped(attempt);
     setError(null); setChecksByClaim({}); setSaved(null); setSelectedId(''); setChoosing(true);
+    let nextError: string | null = null;
+    let shouldFocusTyped = false;
     try {
       setBusy('claims');
-      setSaved(await workflow.extractClaims(attempt.text, attempt.key, 'typed'));
+      const result = await workflow.extractClaims(attempt.text, attempt.key, 'typed');
+      if (result.claims.length > 0) {
+        clearFollowUp();
+        setSubmittedTypedText(attempt.text);
+        setPendingTyped(null);
+        setSaved(result);
+      } else if (!attempt.fromFollowUp && result.followUpQuestions && result.followUpQuestions.length > 0) {
+        setPendingTyped(null);
+        setFollowUpQuestions(result.followUpQuestions);
+        setFollowUpAnswers(result.followUpQuestions.map(() => ''));
+        setFollowUpErrors(result.followUpQuestions.map(() => null));
+      } else {
+        setPendingTyped(null);
+        clearFollowUp();
+        nextError =
+          attempt.fromFollowUp && result.hasUnclearSkipped
+            ? "We still can't check this. Add more detail to your text."
+            : result.hasUnclearSkipped
+              ? 'Tell us who, where and when, then try again.'
+              : result.removedClaimsCount > 0
+                ? 'We could not turn your text into a claim. Try writing it another way.'
+                : 'Nothing here to fact check.';
+        shouldFocusTyped = true;
+      }
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'This step could not finish. Try again when ready.');
+      nextError = error instanceof Error ? error.message : 'This step could not finish. Try again when ready.';
     }
-    finally { setBusy(null); }
+    finally {
+      setBusy(null);
+      if (nextError !== null) setError(nextError);
+      if (shouldFocusTyped) setFocusTypedSeq(n => n + 1);
+    }
+  }
+
+  async function handleFollowUpContinue() {
+    if (!workflow || busy || !followUpQuestions) return;
+    const nextErrors = followUpQuestions.map((q, i) =>
+      q.required && !(followUpAnswers[i] ?? '').trim() ? 'Please fill this in.' : null
+    );
+    const firstMissing = nextErrors.findIndex(msg => msg !== null);
+    if (firstMissing >= 0) {
+      setFollowUpErrors(nextErrors);
+      followUpInputRefs.current[firstMissing]?.focus();
+      return;
+    }
+    const detailLines = followUpQuestions
+      .map((q, i) => ({ question: q.text, answer: (followUpAnswers[i] ?? '').trim() }))
+      .filter(pair => pair.answer.length > 0)
+      .map(pair => `${pair.question} ${pair.answer}`);
+    const baseText = submittedTypedText || typedText.normalize('NFKC').trim();
+    const joined = detailLines.length > 0
+      ? `${baseText}\n\nExtra details:\n${detailLines.join('\n')}`
+      : baseText;
+    const validation = validateTextCheckInput(joined);
+    if (!validation.ok) {
+      setError(validation.message);
+      return;
+    }
+    await runTypedExtract({ text: validation.value, key: crypto.randomUUID(), fromFollowUp: true });
   }
 
   async function checkClaim(claim: SavedClaim) {
@@ -274,6 +360,7 @@ export function EvidenceCheck() {
                       setContentKind(kind);
                       setPending(null);
                       setPendingTyped(null);
+                      clearFollowUp();
                       setError(null);
                     }}
                     lockedKinds={LIVE_LOCKED_KINDS}
@@ -292,6 +379,7 @@ export function EvidenceCheck() {
                     <>
                       <label htmlFor="evidence-typed-text" className="mb-2 block text-sm font-semibold text-ink">Your text</label>
                       <textarea
+                        ref={typedTextRef}
                         id="evidence-typed-text"
                         rows={4}
                         value={typedText}
@@ -302,6 +390,7 @@ export function EvidenceCheck() {
                         onChange={event => {
                           setTypedText(event.target.value);
                           setPendingTyped(null);
+                          clearFollowUp();
                           setSaved(null);
                           setSelectedId('');
                           setChoosing(true);
@@ -351,33 +440,105 @@ export function EvidenceCheck() {
                   >
                     {contentKind === 'article_link' ? LIVE_ARTICLE_LINK_HELP : LIVE_TYPED_TEXT_HELP}
                   </p>
-
-                  <div className="mt-5 flex items-center justify-between gap-4 border-t border-hairline pt-4">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span id="live-author-switch-label" className="text-sm font-medium text-ink">I wrote this</span>
-                      <span className="inline-flex items-center gap-1 text-xs text-ink-secondary">
-                        <Lock size={ICON_SIZE_SM} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
-                        <span>{COMING_SOON}</span>
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked="false"
-                      aria-disabled="true"
-                      aria-labelledby="live-author-switch-label"
-                      onClick={event => event.preventDefault()}
-                      className="relative inline-flex h-6 w-11 shrink-0 cursor-not-allowed rounded-pill border-2 border-transparent bg-ink-mute transition-colors duration-200 ease-in-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none inline-block h-5 w-5 translate-x-0 transform rounded-pill bg-canvas shadow ring-0 transition duration-200 ease-in-out motion-reduce:transition-none"
-                      />
-                    </button>
-                  </div>
-
-                  <p className="mt-5 text-xs text-ink-secondary">Evidence comes from public web pages. Sources that are on our preferred list are shown first.</p>
                 </form>
+
+                {contentKind === 'claim_or_text' && followUpQuestions && (
+                  <section
+                    aria-labelledby="followup-heading"
+                    className="mt-5 rounded-xl border border-hairline bg-canvas p-4 shadow-float sm:p-5"
+                  >
+                    <p role="status" className="sr-only">
+                      We need a bit more detail before checking this.
+                    </p>
+                    <h2
+                      ref={followUpHeadingRef}
+                      id="followup-heading"
+                      tabIndex={-1}
+                      className="rounded-sm text-base font-semibold tracking-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      We need a bit more
+                    </h2>
+                    <form
+                      noValidate
+                      className="mt-3 space-y-3"
+                      onSubmit={event => {
+                        event.preventDefault();
+                        void handleFollowUpContinue();
+                      }}
+                    >
+                      {followUpQuestions.map((question, index) => {
+                        const fieldId = `followup-q-${index}`;
+                        const errorId = `${fieldId}-error`;
+                        const fieldError = followUpErrors[index];
+                        return (
+                          <div key={`${index}-${question.text}`}>
+                            <label htmlFor={fieldId} className="mb-1.5 block text-sm font-medium text-ink">
+                              {question.text}{' '}
+                              <span className="font-normal text-ink-secondary">
+                                {question.required ? '(needed)' : '(optional)'}
+                              </span>
+                            </label>
+                            <input
+                              ref={el => { followUpInputRefs.current[index] = el; }}
+                              id={fieldId}
+                              type="text"
+                              maxLength={100}
+                              value={followUpAnswers[index] ?? ''}
+                              disabled={busy !== null}
+                              aria-required={question.required || undefined}
+                              aria-invalid={fieldError ? 'true' : undefined}
+                              aria-describedby={fieldError ? errorId : undefined}
+                              className={control}
+                              onChange={event => {
+                                const nextVal = event.target.value;
+                                setFollowUpAnswers(prev => prev.map((v, idx) => (idx === index ? nextVal : v)));
+                                if (followUpErrors[index]) {
+                                  setFollowUpErrors(prev => prev.map((err, idx) => (idx === index ? null : err)));
+                                }
+                              }}
+                            />
+                            {fieldError && (
+                              <p id={errorId} role="alert" className="mt-1 text-sm font-medium text-ink">
+                                {fieldError}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                      <div>
+                        <button type="submit" disabled={busy !== null} className={button}>
+                          Continue
+                        </button>
+                      </div>
+                    </form>
+                  </section>
+                )}
+
+                <div className="mt-5 flex items-center justify-between gap-4 border-t border-hairline pt-4">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span id="live-author-switch-label" className="text-sm font-medium text-ink">I wrote this</span>
+                    <span className="inline-flex items-center gap-1 text-xs text-ink-secondary">
+                      <Lock size={ICON_SIZE_SM} strokeWidth={ICON_STROKE} aria-hidden="true" className="shrink-0" />
+                      <span>{COMING_SOON}</span>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked="false"
+                    aria-disabled="true"
+                    aria-labelledby="live-author-switch-label"
+                    onClick={event => event.preventDefault()}
+                    className="relative inline-flex h-6 w-11 shrink-0 cursor-not-allowed rounded-pill border-2 border-transparent bg-ink-mute transition-colors duration-200 ease-in-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none inline-block h-5 w-5 translate-x-0 transform rounded-pill bg-canvas shadow ring-0 transition duration-200 ease-in-out motion-reduce:transition-none"
+                    />
+                  </button>
+                </div>
+
+                <p className="mt-5 text-xs text-ink-secondary">Evidence comes from public web pages. Sources that are on our preferred list are shown first.</p>
                 {pending && (
                   <details className="mt-4 text-sm text-ink-secondary">
                     <summary className="cursor-pointer rounded-sm hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">Read extracted Article Text ({pending.article.wordCount} words)</summary>

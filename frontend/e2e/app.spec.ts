@@ -642,6 +642,108 @@ test.describe('App E2E', () => {
       ).toBe(true);
     }
   });
+
+  test('Text Check Follow-up Form at 1280px and 360px passes axe, keyboard, and Continue', async ({ page, baseURL }) => {
+    const unclearText = 'that company is planning to hire more people this year';
+    verifyBackend = await installBackendFake(page, {
+      baseURL,
+      allowEvidence: true,
+      onClaimsExtract: (body) => {
+        if (!body.text.includes('Extra details:')) {
+          return {
+            status: 200,
+            body: {
+              status: 'ok',
+              reason: null,
+              message: 'Done.',
+              content_id: 'a'.repeat(32),
+              schema_version: 3,
+              input_kind: 'typed',
+              claims: [],
+              skipped_statements: [
+                {
+                  original_sentence: unclearText,
+                  place_in_content: 0,
+                  previous_sentence: null,
+                  start: 0,
+                  end: unclearText.length,
+                  sentence_start: 0,
+                  sentence_end: unclearText.length,
+                  text: unclearText,
+                  reason: 'unclear',
+                },
+              ],
+              follow_up_questions: [
+                { text: 'Which company?', required: true },
+                { text: 'Which year?', required: false },
+              ],
+              removed_claims_count: 0,
+              removed_claims_by_reason: {},
+            },
+          };
+        }
+        return {
+          status: 200,
+          body: {
+            status: 'ok',
+            reason: null,
+            message: 'Done.',
+            content_id: 'c'.repeat(32),
+            schema_version: 3,
+            input_kind: 'typed',
+            claims: [
+              {
+                id: '1'.repeat(32),
+                claim_text: 'Infosys is planning to hire more people this year.',
+                original_sentence: unclearText,
+                previous_sentence: null,
+                place_in_content: 0,
+                sensitive_domain: null,
+                search_queries: ['Infosys hiring more people this year'],
+              },
+            ],
+            skipped_statements: [],
+            removed_claims_count: 0,
+            removed_claims_by_reason: {},
+          },
+        };
+      },
+    });
+
+    for (const vp of [
+      { width: 1280, height: 800 },
+      { width: 360, height: 740 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto('/');
+      await page.getByText('Claim or text').click();
+      await page.getByLabel('Your text').fill(unclearText);
+      await page.getByRole('button', { name: 'Find claims' }).click();
+
+      const followUpHeading = page.getByRole('heading', { name: 'We need a bit more' });
+      await expect(followUpHeading).toBeVisible();
+      await expect(followUpHeading).toBeFocused();
+      await expect(page.getByLabel('Which company? (needed)')).toBeVisible();
+      await expect(page.getByLabel('Which year? (optional)')).toBeVisible();
+
+      const axeResults = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+        .analyze();
+      expect(axeResults.violations).toEqual([]);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        `Sideways scroll detected on Follow-up Form at ${vp.width}px`
+      ).toBe(true);
+
+      await page.keyboard.press('Tab');
+      await expect(page.getByLabel('Which company? (needed)')).toBeFocused();
+      await page.keyboard.type('Infosys');
+      await page.keyboard.press('Enter');
+
+      await expect(page.getByRole('heading', { level: 2, name: 'This is what we understood' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Infosys is planning to hire more people this year.' })).toBeVisible();
+    }
+  });
 });
 
 test.describe('Feed Row', () => {
