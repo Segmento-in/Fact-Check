@@ -1050,3 +1050,224 @@ async def test_text_check_t1_unclear_is_skipped_in_typed_and_invalid_in_link(gro
     assert link_data["removed_claims_count"] == 1
     assert link_data["removed_claims_by_reason"] == {"invalid_item": 1}
 
+
+# --- Follow-up Questions (v1) Ticket F2 TDD Red tests ---
+
+EXPECTED_F1B_TYPED_MODE_BLOCK = """TYPED TEXT MODE. The rules above were written for an article. This time
+article_text is a short message a person typed or pasted, often from a chat. Read
+"the article" above as "this message". Where these rules differ, these win:
+- Drop words that only say the person heard it from nobody in particular, such as
+  "I heard", "people say", "got a forward", "bro", "is it true that", "send this to
+  everyone". Write claim_text as the news itself.
+- If the message names who said it (a person, office or organisation), keep that:
+  "X said ...".
+- A question about a fact is a claim. Write it as a statement.
+- In claim_text you may fix spelling and short forms, such as "govt" to
+  "government".
+- Never guess a missing name, place, date, country or organisation.
+- kind "unclear": the message says something happened, is happening or is planned,
+  but does not name who or what it is about, so a web search could not find it. Words
+  such as he, she, they, it or "that company", with nothing in the message that says
+  who or what they are, are not names. This holds even when the message says someone
+  "said" or "announced" it, such as "He confirmed it last night". Give only kind,
+  source_sentence and questions.
+- A plan or prediction about a company, person or organisation is never kind "plan".
+  It is "claim" when the name is given and "unclear" when it is not. Use "plan" only
+  for the writer's own intention, such as "I will start a diet".
+- A general word that can still be searched is fine: "the government is giving free
+  laptops" is a claim.
+- source_sentence stays an exact copy of the message, including words you dropped,
+  spelling mistakes and emojis.
+- questions: only for "unclear" items. 1 to 3 short questions in plain English that
+  ask only for what is missing. Each has "about" ("who", "what", "where" or "when")
+  and "text" (at most 80 characters), such as "Which company?". Ask "who" or "what"
+  first. Add "where" or "when" only if it would help the search. Never put a guess
+  or an example name in a question.
+- The message may end with a line "Extra details:" followed by lines of question and
+  answer. Those are the person's own answers. Use them to complete the claim. Do not
+  make separate items from those lines. Copy source_sentence from the part above
+  "Extra details:". If the answers still give no name or specific thing, the item is
+  "unclear".
+- When an answer gives a year or a place, write it into claim_text in place of words
+  such as "this year" or "there"."""
+
+
+@pytest.mark.asyncio
+async def test_follow_up_f2_typed_prompt_and_schema_are_pinned(groq):
+    from app.claim_extraction import SYSTEM_PROMPT, TYPED_TEXT_MODE_BLOCK, TypedClaimReply
+
+    assert TYPED_TEXT_MODE_BLOCK == EXPECTED_F1B_TYPED_MODE_BLOCK
+    schema = TypedClaimReply.model_json_schema()
+    item_props = schema["$defs"]["TypedClaimReplyItem"]["properties"]
+    assert "questions" in item_props
+    assert "questions" not in EXPECTED_LINK_SCHEMA["$defs"]["ClaimReplyItem"]["properties"]
+    q_def = schema["$defs"]["FollowUpQuestionItem"]
+    assert q_def["properties"]["about"]["enum"] == ["who", "what", "where", "when"]
+    assert q_def["properties"]["text"]["maxLength"] == 80
+
+    replies, requests = groq
+    replies.append(v3_reply(v3_claim("Delhi is in India.")))
+    res = await post_text("Delhi is in India.", input_kind="typed")
+    assert res.status_code == 200
+    expected_typed_system = SYSTEM_PROMPT + json.dumps(schema) + "\n\n" + EXPECTED_F1B_TYPED_MODE_BLOCK
+    assert requests[0]["messages"][0]["content"] == expected_typed_system
+
+
+@pytest.mark.asyncio
+async def test_follow_up_f2_present_with_required_flags_and_max_three(groq):
+    replies, _ = groq
+    line = "He said it will happen tomorrow"
+    replies.append({
+        "items": [{
+            "kind": "unclear",
+            "source_sentence": line,
+            "questions": [
+                {"about": "who", "text": "Who is he?"},
+                {"about": "where", "text": "Where will it happen?"},
+                {"about": "when", "text": "When will it happen?"},
+                {"about": "what", "text": "What will happen?"},
+            ],
+        }]
+    })
+
+    res = await post_text(line, input_kind="typed")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["claims"] == []
+    assert [s["reason"] for s in data["skipped_statements"]] == ["unclear"]
+    assert data["follow_up_questions"] == [
+        {"text": "Who is he?", "required": True},
+        {"text": "Where will it happen?", "required": False},
+        {"text": "When will it happen?", "required": False},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_follow_up_f2_absent_with_claim_or_no_unclear_or_link(groq):
+    replies, _ = groq
+    mixed_text = "RBI stopped 500 rupee notes. That company fired everyone."
+    replies.extend([
+        {
+            "items": [
+                {
+                    "kind": "claim",
+                    "source_sentence": "RBI stopped 500 rupee notes.",
+                    "claim_text": "RBI stopped 500 rupee notes.",
+                    "sensitive_domain": "money",
+                    "search_queries": ["RBI stopped 500 rupee notes"],
+                    "questions": None,
+                },
+                {
+                    "kind": "unclear",
+                    "source_sentence": "That company fired everyone.",
+                    "questions": [{"about": "who", "text": "Which company?"}],
+                },
+            ]
+        },
+        {"items": [{"kind": "opinion", "source_sentence": "This movie is the best ever."}]},
+        {
+            "items": [{
+                "kind": "unclear",
+                "source_sentence": "That company fired everyone.",
+                "questions": [{"about": "who", "text": "Which company?"}],
+            }]
+        },
+    ])
+
+    with_claim = await post_text(mixed_text, input_kind="typed")
+    assert with_claim.status_code == 200
+    assert len(with_claim.json()["claims"]) == 1
+    assert "follow_up_questions" not in with_claim.json()
+
+    opinion_only = await post_text("This movie is the best ever.", input_kind="typed")
+    assert opinion_only.status_code == 200
+    assert opinion_only.json()["claims"] == []
+    assert "follow_up_questions" not in opinion_only.json()
+
+    link_res = await post_text("That company fired everyone.", input_kind="link")
+    assert link_res.status_code == 200
+    assert "follow_up_questions" not in link_res.json()
+    assert link_res.json()["removed_claims_by_reason"] == {"invalid_item": 1}
+
+
+@pytest.mark.asyncio
+async def test_follow_up_f2_bad_questions_ignored_and_default_question_added(groq):
+    replies, _ = groq
+    first_only_where = "It opened there yesterday."
+    second_all_bad = "He said it will happen. She announced something else."
+    replies.extend([
+        {
+            "items": [{
+                "kind": "unclear",
+                "source_sentence": first_only_where,
+                "questions": [
+                    {"about": "who", "text": "A" * 81},
+                    {"about": "why", "text": "Why?"},
+                    {"about": "where", "text": "Where did it open?"},
+                    {"about": "when", "text": "When did it open?"},
+                    {"about": "where", "text": "Which city?", "extra": 1},
+                    "not a dict",
+                ],
+            }]
+        },
+        {
+            "items": [
+                {
+                    "kind": "unclear",
+                    "source_sentence": "She announced something else.",
+                    "questions": [{"about": "who", "text": "Who is she?"}],
+                },
+                {
+                    "kind": "unclear",
+                    "source_sentence": "He said it will happen.",
+                    "questions": [{"about": "who", "text": "   "}],
+                },
+            ]
+        },
+    ])
+
+    res1 = await post_text(first_only_where, input_kind="typed")
+    assert res1.status_code == 200
+    assert [s["reason"] for s in res1.json()["skipped_statements"]] == ["unclear"]
+    assert res1.json()["follow_up_questions"] == [
+        {"text": "Who or what is this about?", "required": True},
+        {"text": "Where did it open?", "required": False},
+        {"text": "When did it open?", "required": False},
+    ]
+
+    res2 = await post_text(second_all_bad, input_kind="typed")
+    assert res2.status_code == 200
+    assert [s["reason"] for s in res2.json()["skipped_statements"]] == ["unclear", "unclear"]
+    assert res2.json()["follow_up_questions"] == [
+        {"text": "Who or what is this about?", "required": True},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_follow_up_f2_claim_with_questions_null_accepted_in_typed_and_rejected_in_link(groq):
+    replies, _ = groq
+    line = "I heard RBI has stopped 500 rupee notes."
+    claim_with_q_null = {
+        "items": [{
+            "kind": "claim",
+            "source_sentence": line,
+            "claim_text": "RBI has stopped 500 rupee notes.",
+            "sensitive_domain": "money",
+            "search_queries": ["RBI stopped 500 rupee notes"],
+            "questions": None,
+        }]
+    }
+    replies.extend([claim_with_q_null, claim_with_q_null])
+
+    typed_res = await post_text(line, input_kind="typed")
+    assert typed_res.status_code == 200
+    assert len(typed_res.json()["claims"]) == 1
+    assert typed_res.json()["removed_claims_count"] == 0
+    assert "follow_up_questions" not in typed_res.json()
+
+    link_res = await post_text(line, input_kind="link")
+    assert link_res.status_code == 200
+    assert link_res.json()["claims"] == []
+    assert link_res.json()["removed_claims_by_reason"] == {"invalid_item": 1}
+
+

@@ -56,6 +56,8 @@ Status: **v3.5** (2026-12-22). Split from the single v1 file and updated to the 
 | **Typed Text** | Text the User types or pastes. It is not Article Text in the UL sense, though code stores it in the same place. | |
 | **Input Kind** | `link` or `typed`, saved with typed Content. | |
 | **Unclear Statement** | A Skipped Statement with no name or thing to search for. | |
+| **Follow-up Question** | A question about who, what, where or when that the text does not say. | |
+| **Extra details** | The User's answers, joined under their text and saved with it. | |
 
 ## The six stages (Verification Pipeline)
 
@@ -292,3 +294,8 @@ The author's separate biography component is excluded from Article Text; it is d
 
 - `POST /api/evidence/check` reads `input_kind` from the saved Content (`saved.get("input_kind") == "typed"`), never from the check request.
 - For typed Content only: passes empty origin text (`""`) to `clean_and_select_passages` and `run_google_fallback` so passages matching saved Typed Text are kept, drops non-English passages using `is_english_typed_text` before ranking and selection (for both Tavily and fallback passages), and applies the six-row typed Verdict table (`Supported` requires `supports` from 2 or more different Sources). Link Check behavior is unchanged.
+
+## Follow-up Questions (Ticket F2) - 2026-12-29
+
+- In `typed` mode only, the prompt and typed schema allow up to 3 **Follow-up Questions** (`{about, text}`) on `unclear` items and accept `questions` (including `null`) on every item kind; badly formed questions are ignored without dropping the item.
+- `POST /api/claims/extract` returns `follow_up_questions` (`{text, required}`, `required: true` for `who`/`what`, `false` for `where`/`when`, prepending `"Who or what is this about?"` if no `who`/`what` question survives, capped at 3) only for `typed` input with zero Claims and at least one **Unclear Statement**, saved in `result_json` for replay and omitted otherwise. Link Check prompt, schema, and validation remain unchanged.

@@ -55,6 +55,8 @@ Status: **v3.8** (2026-12-22). Split from the single v1 file and updated to the 
 | **Typed Text** | Text the User types or pastes. It is not Article Text in the UL sense, though code stores it in the same place. | |
 | **Input Kind** | `link` or `typed`, saved with typed Content. | |
 | **Unclear Statement** | A Skipped Statement with no name or thing to search for. | |
+| **Follow-up Question** | A question about who, what, where or when that the text does not say. | |
+| **Extra details** | The User's answers, joined under their text and saved with it. | |
 
 ## Screens (routes)
 

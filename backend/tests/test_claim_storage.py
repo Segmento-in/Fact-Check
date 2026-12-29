@@ -707,3 +707,59 @@ async def test_text_check_t1_old_saved_rows_without_input_kind_load_and_replay_a
     assert replay_typed.json()["reason"] == "idempotency_conflict"
 
 
+@pytest.mark.asyncio
+async def test_follow_up_f2_saves_and_replays_follow_up_questions_and_omits_when_claim_present(storage):
+    unclear_text = "That company is planning to hire more people this year."
+    storage.proposal = {
+        "items": [{
+            "kind": "unclear",
+            "source_sentence": unclear_text,
+            "questions": [
+                {"about": "who", "text": "Which company?"},
+                {"about": "when", "text": "Which year?"},
+            ],
+        }]
+    }
+    key = str(uuid4())
+    created = await post(unclear_text, key, input_kind="typed")
+    assert created.status_code == 200
+    saved = created.json()
+    expected_questions = [
+        {"text": "Which company?", "required": True},
+        {"text": "Which year?", "required": False},
+    ]
+    assert saved["follow_up_questions"] == expected_questions
+
+    content_row = storage.rows["fact_checker_content", saved["content_id"]]
+    assert json.loads(content_row["result_json"])["follow_up_questions"] == expected_questions
+
+    fresh_app = importlib.reload(main).app
+    read = await get(saved["content_id"], application=fresh_app)
+    assert read.status_code == 200
+    assert read.json()["follow_up_questions"] == expected_questions
+
+    replay = await post(unclear_text, key, application=fresh_app, input_kind="typed")
+    assert replay.status_code == 200
+    assert replay.json() == saved
+    assert replay.json()["follow_up_questions"] == expected_questions
+    assert storage.groq_calls == 1
+
+    clear_text = "RBI has stopped 500 rupee notes."
+    storage.proposal = {
+        "items": [{
+            "kind": "claim",
+            "source_sentence": clear_text,
+            "claim_text": clear_text,
+            "sensitive_domain": "money",
+            "search_queries": ["RBI stopped 500 rupee notes"],
+            "questions": None,
+        }]
+    }
+    clear_res = await post(clear_text, str(uuid4()), application=fresh_app, input_kind="typed")
+    assert clear_res.status_code == 200
+    assert "follow_up_questions" not in clear_res.json()
+    clear_row = storage.rows["fact_checker_content", clear_res.json()["content_id"]]
+    assert "follow_up_questions" not in json.loads(clear_row["result_json"])
+
+
+

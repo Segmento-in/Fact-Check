@@ -61,13 +61,19 @@ MIN_QUERY_CHARS = 3  # Minimum length of a cleaned Search Query (C-4).
 MAX_QUERY_CHARS = 200  # Maximum length of a cleaned Search Query (C-4).
 MAX_RAW_QUERY_CHARS = 400  # Maximum length of an uncleaned Search Query (8.1).
 LEGACY_ARTICLE_MAX_CHARS = 20_000  # Historical Article Text cap for saved schema 1 and 2 records.
+MAX_FOLLOW_UP_QUESTION_CHARS = 80
+MAX_FOLLOW_UP_QUESTIONS = 3
+DEFAULT_FOLLOW_UP_QUESTION = "Who or what is this about?"
 
 Domain = Literal["health", "elections", "money", "safety"]
 InputKind = Literal["link", "typed"]
 ItemKind = Literal["claim", "opinion", "joke", "plan", "other"]
 TypedItemKind = Literal["claim", "opinion", "joke", "plan", "unclear", "other"]
+QuestionAbout = Literal["who", "what", "where", "when"]
 RemovedReason = Literal["source_sentence_not_found", "duplicate", "over_limit", "invalid_item"]
 ALLOWED_DOMAINS = frozenset({"health", "elections", "money", "safety"})
+ALLOWED_QUESTION_ABOUT = frozenset({"who", "what", "where", "when"})
+REQUIRED_QUESTION_ABOUT = frozenset({"who", "what"})
 NON_CLAIM_KINDS = frozenset({"opinion", "joke", "plan", "other"})
 TYPED_NON_CLAIM_KINDS = NON_CLAIM_KINDS | {"unclear"}
 YEAR_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9])\d{4}(?![A-Za-z0-9])")
@@ -115,12 +121,20 @@ class ClaimReply(StrictModel):
     items: list[ClaimReplyItem] = Field(max_length=MAX_REPLY_ITEMS)
 
 
+class FollowUpQuestionItem(StrictModel):
+    about: QuestionAbout
+    text: str = Field(min_length=1, max_length=MAX_FOLLOW_UP_QUESTION_CHARS)
+
+
 class TypedClaimReplyItem(StrictModel):
     kind: TypedItemKind
     source_sentence: str = Field(min_length=1, max_length=MAX_SOURCE_SENTENCE_CHARS)
     claim_text: str | None = Field(default=None, min_length=1, max_length=MAX_CLAIM_TEXT_CHARS)
     sensitive_domain: Domain | None = None
     search_queries: list[str] | None = Field(default=None, min_length=1, max_length=3)
+    questions: list[FollowUpQuestionItem] | None = Field(
+        default=None, min_length=0, max_length=MAX_FOLLOW_UP_QUESTIONS
+    )
 
 
 class TypedClaimReply(StrictModel):
@@ -174,6 +188,11 @@ class ClaimIssue(StrictModel):
     previous_reply_rule: Literal['truncated_reply', 'invalid_response'] | None = None
 
 
+class FollowUpQuestion(StrictModel):
+    text: str = Field(min_length=1, max_length=MAX_FOLLOW_UP_QUESTION_CHARS)
+    required: bool
+
+
 class ClaimExtractionResponse(StrictModel):
     status: Literal["ok", "could_not_finish"]
     reason: str | None
@@ -183,6 +202,10 @@ class ClaimExtractionResponse(StrictModel):
     content_id: str | None = None
     schema_version: Literal[2, 3] | None = Field(default=None, exclude_if=lambda value: value is None)
     input_kind: Literal["typed"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    follow_up_questions: list[FollowUpQuestion] | None = Field(
+        default=None, min_length=1, max_length=MAX_FOLLOW_UP_QUESTIONS,
+        exclude_if=lambda value: value is None,
+    )
     removed_claims_count: int | None = Field(default=None, ge=0, exclude_if=lambda value: value is None)
     removed_claims_by_reason: dict[RemovedReason, int] | None = Field(
         default=None, exclude_if=lambda value: value is None
@@ -269,6 +292,12 @@ class SavedClaimsResponse(ClaimExtractionResponse):
                     raise ValueError("Invalid v3 Claim fields")
             elif record.text != record.original_sentence:
                 raise ValueError("Saved skipped statement is not grounded")
+        if self.follow_up_questions is not None and (
+            self.input_kind != "typed"
+            or self.claims
+            or not any(s.reason == "unclear" for s in self.skipped_statements)
+        ):
+            raise ValueError("Invalid follow_up_questions metadata")
         return self
 
 
@@ -438,6 +467,38 @@ def clean_search_queries(raw_queries: list[str], claim_text: str, article_years:
     return cleaned or [_fallback_query(claim_text)]
 
 
+def _clean_questions(raw_questions: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw_questions, list):
+        return []
+    cleaned, seen = [], set()
+    for q in raw_questions:
+        if not isinstance(q, dict) or set(q) != {"about", "text"}:
+            continue
+        about, raw_text = q.get("about"), q.get("text")
+        if about not in ALLOWED_QUESTION_ABOUT or not isinstance(raw_text, str):
+            continue
+        if any(unicodedata.category(c) in {"Cc", "Cs"} for c in raw_text):
+            continue
+        text = fold_text(raw_text).strip()
+        if not 1 <= len(text) <= MAX_FOLLOW_UP_QUESTION_CHARS:
+            continue
+        key = text.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        cleaned.append({"text": text, "required": about in REQUIRED_QUESTION_ABOUT})
+        if len(cleaned) == MAX_FOLLOW_UP_QUESTIONS:
+            break
+    return cleaned
+
+
+def _build_follow_up_questions(raw_questions: Any) -> list[dict[str, Any]]:
+    cleaned = _clean_questions(raw_questions)
+    if not any(q["required"] for q in cleaned):
+        cleaned = [{"text": DEFAULT_FOLLOW_UP_QUESTION, "required": True}, *cleaned][:MAX_FOLLOW_UP_QUESTIONS]
+    return cleaned
+
+
 def _validate_reply_item(raw_item: Any, *, allow_unclear: bool = False) -> tuple[dict | None, str | None]:
     if not isinstance(raw_item, dict):
         return None, "invalid_item"
@@ -446,6 +507,8 @@ def _validate_reply_item(raw_item: Any, *, allow_unclear: bool = False) -> tuple
     if kind not in {"claim", *non_claim_kinds}:
         return None, "invalid_item"
     allowed_keys = {"kind", "source_sentence", "claim_text", "sensitive_domain", "search_queries"}
+    if allow_unclear:
+        allowed_keys = allowed_keys | {"questions"}
     if set(raw_item) - allowed_keys:
         return None, None if kind in non_claim_kinds else "invalid_item"
     source_sentence = raw_item.get("source_sentence")
@@ -453,6 +516,8 @@ def _validate_reply_item(raw_item: Any, *, allow_unclear: bool = False) -> tuple
             or len(source_sentence) > MAX_SOURCE_SENTENCE_CHARS or source_sentence != source_sentence.strip()):
         return None, None if kind in non_claim_kinds else "invalid_item"
     if kind in non_claim_kinds:
+        if allow_unclear and kind == "unclear":
+            return {"kind": kind, "source_sentence": source_sentence, "questions": raw_item.get("questions")}, None
         return {"kind": kind, "source_sentence": source_sentence}, None
     claim_text = raw_item.get("claim_text")
     # ponytail: limit: normalises only AM-3 fold characters (U+2010/U+2011 dashes and Zs/ASCII whitespace runs) on claim_text and queries; trigger: expand if live extractions leak en-dashes, em-dashes, or smart quotes into saved claims or queries.
@@ -489,7 +554,7 @@ def build_v3_records(article_text: str, raw_items: list[Any], *, input_kind: Inp
     allow_unclear = input_kind == "typed"
     non_claim_kinds = TYPED_NON_CLAIM_KINDS if allow_unclear else NON_CLAIM_KINDS
     removed = {"source_sentence_not_found": 0, "duplicate": 0, "over_limit": 0, "invalid_item": 0}
-    matched_claims, skipped = [], []
+    matched_claims, skipped, unclear_questions = [], [], []
 
     for raw_item in raw_items:
         item, err = _validate_reply_item(raw_item, allow_unclear=allow_unclear)
@@ -524,6 +589,8 @@ def build_v3_records(article_text: str, raw_items: list[Any], *, input_kind: Inp
         }
         if item["kind"] in non_claim_kinds:
             skipped.append(SkippedStatement(**location, text=saved_source, reason=item["kind"]).model_dump())
+            if allow_unclear and item["kind"] == "unclear":
+                unclear_questions.append((start, item.get("questions")))
         else:
             matched_claims.append((start, item, location))
 
@@ -550,6 +617,11 @@ def build_v3_records(article_text: str, raw_items: list[Any], *, input_kind: Inp
             **location,
         ).model_dump())
 
+    follow_up_questions = None
+    if allow_unclear and not claims and unclear_questions:
+        first_unclear_raw_questions = min(unclear_questions, key=lambda entry: entry[0])[1]
+        follow_up_questions = _build_follow_up_questions(first_unclear_raw_questions)
+
     by_reason = {reason: count for reason, count in removed.items() if count > 0}
     return {
         "status": "ok",
@@ -559,6 +631,7 @@ def build_v3_records(article_text: str, raw_items: list[Any], *, input_kind: Inp
         "message": "Claims extracted. They have not been fact-checked.",
         "claims": claims,
         "skipped_statements": skipped,
+        **({"follow_up_questions": follow_up_questions} if follow_up_questions is not None else {}),
         "removed_claims_count": sum(by_reason.values()),
         "removed_claims_by_reason": by_reason,
     }
@@ -650,13 +723,31 @@ article_text is a short message a person typed or pasted, often from a chat. Rea
 - In claim_text you may fix spelling and short forms, such as "govt" to
   "government".
 - Never guess a missing name, place, date, country or organisation.
-- kind "unclear": the message says something happened but gives no name or specific
-  thing that a web search could find, such as "that big company fired everyone".
-  Give only kind and source_sentence.
+- kind "unclear": the message says something happened, is happening or is planned,
+  but does not name who or what it is about, so a web search could not find it. Words
+  such as he, she, they, it or "that company", with nothing in the message that says
+  who or what they are, are not names. This holds even when the message says someone
+  "said" or "announced" it, such as "He confirmed it last night". Give only kind,
+  source_sentence and questions.
+- A plan or prediction about a company, person or organisation is never kind "plan".
+  It is "claim" when the name is given and "unclear" when it is not. Use "plan" only
+  for the writer's own intention, such as "I will start a diet".
 - A general word that can still be searched is fine: "the government is giving free
   laptops" is a claim.
 - source_sentence stays an exact copy of the message, including words you dropped,
-  spelling mistakes and emojis."""
+  spelling mistakes and emojis.
+- questions: only for "unclear" items. 1 to 3 short questions in plain English that
+  ask only for what is missing. Each has "about" ("who", "what", "where" or "when")
+  and "text" (at most 80 characters), such as "Which company?". Ask "who" or "what"
+  first. Add "where" or "when" only if it would help the search. Never put a guess
+  or an example name in a question.
+- The message may end with a line "Extra details:" followed by lines of question and
+  answer. Those are the person's own answers. Use them to complete the claim. Do not
+  make separate items from those lines. Copy source_sentence from the part above
+  "Extra details:". If the answers still give no name or specific thing, the item is
+  "unclear".
+- When an answer gives a year or a place, write it into claim_text in place of words
+  such as "this year" or "there"."""
 
 
 def is_english_typed_text(value: str) -> bool:
