@@ -2374,6 +2374,84 @@ describe('Follow-up Questions (F3)', () => {
     expect(box).toHaveFocus();
   });
 
+  it('blocks Continue if either of two required fields is empty and submits once both are filled', async () => {
+    const twoReqText = 'He said it will happen tomorrow';
+    const twoReqReply = {
+      ...unclearReplyWithForm,
+      skipped_statements: [{
+        ...unclearReplyWithForm.skipped_statements[0],
+        original_sentence: twoReqText,
+        end: twoReqText.length,
+        sentence_end: twoReqText.length,
+        text: twoReqText,
+      }],
+      follow_up_questions: [
+        { text: 'Who is he?', required: true },
+        { text: 'What will happen?', required: true },
+      ],
+    };
+    const resolvedClaim = {
+      id: 'f'.repeat(32),
+      claim_text: 'The Chief Minister of Kerala said schools will close tomorrow.',
+      original_sentence: twoReqText,
+      previous_sentence: null,
+      place_in_content: 0,
+      sensitive_domain: null,
+      search_queries: ['Chief Minister of Kerala schools close tomorrow'],
+    };
+    let call = 0;
+    claimsReply = () => {
+      call += 1;
+      if (call === 1) return structuredClone(twoReqReply);
+      return {
+        status: 'ok',
+        reason: null,
+        message: 'Done.',
+        content_id: 'c'.repeat(32),
+        schema_version: 3,
+        input_kind: 'typed',
+        claims: [resolvedClaim],
+        skipped_statements: [],
+        removed_claims_count: 0,
+        removed_claims_by_reason: {},
+      };
+    };
+
+    render(<CheckPage />);
+    fireEvent.click(screen.getByLabelText('Claim or text'));
+    fireEvent.change(screen.getByLabelText('Your text'), { target: { value: twoReqText } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find claims' }));
+
+    const whoInput = await screen.findByLabelText('Who is he? (needed)');
+    const whatInput = screen.getByLabelText('What will happen? (needed)');
+    expect(requests).toHaveLength(1);
+
+    // Only first filled -> blocked
+    fireEvent.change(whoInput, { target: { value: 'the Chief Minister of Kerala' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('Please fill this in.')).toBeInTheDocument();
+    expect(whatInput).toHaveFocus();
+    expect(requests).toHaveLength(1);
+
+    // Clear first, fill only second -> blocked
+    fireEvent.change(whoInput, { target: { value: '' } });
+    fireEvent.change(whatInput, { target: { value: 'schools will close' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('Please fill this in.')).toBeInTheDocument();
+    expect(whoInput).toHaveFocus();
+    expect(requests).toHaveLength(1);
+
+    // Both filled -> submits
+    fireEvent.change(whoInput, { target: { value: 'the Chief Minister of Kerala' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'This is what we understood' })).toBeInTheDocument();
+    expect(requests).toHaveLength(2);
+    expect(JSON.parse(requests[1].init.body as string)).toEqual({
+      text: `${twoReqText}\n\nExtra details:\nWho is he? the Chief Minister of Kerala\nWhat will happen? schools will close`,
+      input_kind: 'typed',
+    });
+  });
+
   it('leaves Link Check zero-Claim flow unchanged', async () => {
     claimsReply = () => ({ ...saved, claims: [] });
     startArticle();

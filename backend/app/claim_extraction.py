@@ -75,6 +75,8 @@ ALLOWED_DOMAINS = frozenset({"health", "elections", "money", "safety"})
 NON_CLAIM_KINDS = frozenset({"opinion", "joke", "plan", "other"})
 TYPED_NON_CLAIM_KINDS = NON_CLAIM_KINDS | {"unclear"}
 YEAR_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9])\d{4}(?![A-Za-z0-9])")
+# ponytail: the word test misses "that" (as in "he did that"); revisit if such lines turn into Claims.
+VAGUE_WHAT_WORD_RE = re.compile(r"\b(?:it|It|something|Something)\b")
 # ponytail: five concurrent requests per process; add a shared client quota if replicas or traffic allow one client to starve others.
 _claim_slots = asyncio.Semaphore(5)
 
@@ -465,8 +467,8 @@ def clean_search_queries(raw_queries: list[str], claim_text: str, article_years:
     return cleaned or [_fallback_query(claim_text)]
 
 
-def _build_follow_up_questions(raw_questions: Any) -> list[dict[str, Any]]:
-    valid, seen = [], set()
+def _build_follow_up_questions(raw_questions: Any, article_text: str) -> list[dict[str, Any]]:
+    who_or_what, where_or_when, seen = [], [], set()
     if isinstance(raw_questions, list):
         for q in raw_questions:
             if not isinstance(q, dict) or set(q) != {"about", "text"}:
@@ -480,19 +482,19 @@ def _build_follow_up_questions(raw_questions: Any) -> list[dict[str, Any]]:
             if not 1 <= len(text) <= MAX_FOLLOW_UP_QUESTION_CHARS or text.casefold() in seen:
                 continue
             seen.add(text.casefold())
-            valid.append((about, text))
-            if len(valid) == MAX_FOLLOW_UP_QUESTIONS:
-                break
-    req_idx = next((i for i, (about, _) in enumerate(valid) if about == "who"), None)
-    if req_idx is None:
-        req_idx = next((i for i, (about, _) in enumerate(valid) if about == "what"), None)
-    if req_idx is None:
-        ordered = [{"text": DEFAULT_FOLLOW_UP_QUESTION, "required": True}]
-        rest = valid
-    else:
-        ordered = [{"text": valid[req_idx][1], "required": True}]
-        rest = [item for i, item in enumerate(valid) if i != req_idx]
-    return (ordered + [{"text": text, "required": False} for _, text in rest])[:MAX_FOLLOW_UP_QUESTIONS]
+            if about in {"who", "what"}:
+                who_or_what.append((about, text))
+            else:
+                where_or_when.append({"text": text, "required": False})
+    if not who_or_what:
+        return ([{"text": DEFAULT_FOLLOW_UP_QUESTION, "required": True}] + where_or_when)[:MAX_FOLLOW_UP_QUESTIONS]
+    has_who = any(about == "who" for about, _ in who_or_what)
+    what_required = bool(VAGUE_WHAT_WORD_RE.search(article_text)) or not has_who
+    required_items = [
+        {"text": text, "required": True if about == "who" else what_required}
+        for about, text in who_or_what
+    ]
+    return (required_items + where_or_when)[:MAX_FOLLOW_UP_QUESTIONS]
 
 
 def _validate_reply_item(raw_item: Any, *, allow_unclear: bool = False) -> tuple[dict | None, str | None]:
@@ -616,7 +618,7 @@ def build_v3_records(article_text: str, raw_items: list[Any], *, input_kind: Inp
     follow_up_questions = None
     if allow_unclear and not claims and unclear_questions:
         first_unclear_raw_questions = min(unclear_questions, key=lambda entry: entry[0])[1]
-        follow_up_questions = _build_follow_up_questions(first_unclear_raw_questions)
+        follow_up_questions = _build_follow_up_questions(first_unclear_raw_questions, article_text)
 
     by_reason = {reason: count for reason, count in removed.items() if count > 0}
     return {

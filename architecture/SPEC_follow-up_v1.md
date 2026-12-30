@@ -14,7 +14,7 @@ Rohit types "that company is planning to hire more people this year". Today the 
 
 1. Clear text: same as today. One AI call.
 2. No Claim because **who or what** is missing: a **Follow-up Form** shows under the text box.
-3. Only one question is required: the first `who` question, or if there is none, the first `what` question (including the default). It goes first; all others are optional. At most 3 questions.
+3. Every `who` question is required. A `what` question is required if the submitted text matches whole word `it`, `It`, `something` or `Something` (not upper-case `IT`), or if there is no `who` question. `where` and `when` are optional. `who` and `what` come first. At most 3 questions.
 4. "Continue" joins the text and the answers and runs claim extraction again. Then the normal "This is what we understood" list.
 5. Ask once only. Still no Claim: "We still can't check this. Add more detail to your text."
 6. Some lines clear and some vague: show the clear Claims. No form.
@@ -60,7 +60,8 @@ The typed schema adds `questions` (0 to 3 of `{about, text}`) to the typed item 
 - Typed item validation must accept the `questions` key. Today an unknown key drops a non-claim item silently.
 - A badly formed question is ignored. The `unclear` item stays.
 - New response key `follow_up_questions`: a list of `{text, required}`. Present only for typed input with **zero Claims** and at least one `unclear` item. Take the first `unclear` item's questions, at most 3.
-- Code sets `required`: true on only ONE question — the first `who` question, or if there is none, the first `what` question — puts it first, sets `required`: false on all others, and keeps at most 3.
+- Code sets `required`: true on every `who` question, and on `what` when the submitted text matches the whole word `it`, `It`, `something` or `Something` (not `IT`) or when no `who` question is present; `where` and `when` get `required`: false.
+- `who` and `what` questions come before `where` and `when`, keeping at most 3.
 - If no `who` or `what` question survives, code puts "Who or what is this about?" (`required`: true) first and keeps at most 3.
 - Save it in `result_json` so a replay returns it. Omit the key otherwise. Old saved rows must still load.
 
