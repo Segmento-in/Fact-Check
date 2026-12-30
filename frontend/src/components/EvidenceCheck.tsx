@@ -574,13 +574,7 @@ export function EvidenceCheck() {
 
               {saved.claims.length === 0 ? (
                 <p className="text-sm text-ink">
-                  {submittedMode === 'typed'
-                    ? saved.hasUnclearSkipped
-                      ? 'Tell us who, where and when, then try again.'
-                      : saved.removedClaimsCount > 0
-                        ? 'We could not turn your text into a claim. Try writing it another way.'
-                        : 'Nothing here to fact check.'
-                    : 'No checkable Claims were found. Try another article.'}
+                  No checkable Claims were found. Try another article.
                 </p>
               ) : (
                 <ul className="space-y-1.5" aria-label="Claims list">

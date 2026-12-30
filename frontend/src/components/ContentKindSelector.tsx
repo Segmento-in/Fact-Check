@@ -34,7 +34,7 @@ export function ContentKindSelector({
   return (
     <fieldset className="mb-5">
       <legend className="sr-only">What are you checking?</legend>
-      <div className="grid grid-cols-2 sm:grid-cols-4 sm:border-b sm:border-hairline">
+      <div className="grid grid-cols-3 border-b border-hairline">
         {CONTENT_KIND_ORDER.map((kind) => {
           const Icon = KIND_ICONS[kind];
           const isSelected = value === kind;
@@ -60,7 +60,7 @@ export function ContentKindSelector({
               {isLocked ? (
                 <label
                   htmlFor={inputId}
-                  className="flex min-h-11 h-full flex-col justify-start gap-0.5 border-b border-hairline sm:border-b-2 sm:border-transparent -mb-px px-2 py-2 text-ink-secondary cursor-not-allowed select-none transition-colors motion-reduce:transition-none peer-focus-visible:ring-2 peer-focus-visible:ring-primary-soft peer-focus-visible:outline-none rounded-t-xs"
+                  className="flex min-h-11 h-full flex-col justify-start gap-0.5 border-b-2 border-transparent -mb-px px-1.5 sm:px-2 py-2 text-ink-secondary cursor-not-allowed select-none transition-colors motion-reduce:transition-none peer-focus-visible:ring-2 peer-focus-visible:ring-primary-soft peer-focus-visible:outline-none rounded-t-xs"
                 >
                   <span className="flex items-center gap-1.5 min-w-0 text-xs sm:text-[13px] leading-5">
                     <Lock
@@ -78,12 +78,12 @@ export function ContentKindSelector({
               ) : (
                 <label
                   htmlFor={inputId}
-                  className={`flex min-h-11 h-full flex-col justify-start gap-0.5 -mb-px px-2 py-2 cursor-pointer select-none transition-colors motion-reduce:transition-none peer-focus-visible:ring-2 peer-focus-visible:ring-primary-soft peer-focus-visible:outline-none rounded-t-xs ${
+                  className={`flex min-h-11 h-full flex-col justify-start gap-0.5 -mb-px px-1.5 sm:px-2 py-2 cursor-pointer select-none transition-colors motion-reduce:transition-none peer-focus-visible:ring-2 peer-focus-visible:ring-primary-soft peer-focus-visible:outline-none rounded-t-xs ${
                     disabled ? 'cursor-not-allowed opacity-60' : ''
                   } ${
                     isSelected
                       ? 'border-b-2 border-primary text-ink font-semibold'
-                      : 'border-b border-hairline sm:border-b-2 sm:border-transparent text-ink-secondary hover:text-ink'
+                      : 'border-b-2 border-transparent text-ink-secondary hover:text-ink'
                   }`}
                 >
                   <span className="flex items-center gap-1.5 min-w-0 text-xs sm:text-[13px] leading-5">

@@ -223,14 +223,16 @@ it('allows slower Claim extraction, bounds a stall and retries the same text and
   expect(new Headers(requests[2].init.headers).get('Idempotency-Key')).toBe(new Headers(requests[1].init.headers).get('Idempotency-Key'));
 });
 
-it('renders the Sample-style top block with Article link default, Claim or text open, and two Locked Kinds', () => {
+it('renders the Sample-style top block with Article link default, Claim or text open, one Locked Kind, and no Headline tab', () => {
   render(<CheckPage />);
   expect(screen.getByRole('heading', { level: 1, name: 'What do the sources say?' })).toBeInTheDocument();
   expect(screen.getByText('Choose one claim. We will find sources and check what they say about it.')).toBeInTheDocument();
   expect(screen.getByText('What are you checking?')).toBeInTheDocument();
 
   const radios = screen.getAllByRole('radio');
-  expect(radios).toHaveLength(4);
+  expect(radios).toHaveLength(3);
+  expect(screen.queryByText('Headline')).not.toBeInTheDocument();
+  expect(screen.queryByDisplayValue('headline')).not.toBeInTheDocument();
   CONTENT_KIND_ORDER.forEach((kind, index) => {
     expect(radios[index]).toHaveAttribute('value', kind);
     if (kind === 'article_link') {
@@ -246,9 +248,9 @@ it('renders the Sample-style top block with Article link default, Claim or text 
   });
 });
 
-it('shows exactly three "Coming soon" labels for the two Locked Kinds and locked switch', () => {
+it('shows exactly two "Coming soon" labels for the Locked Kind and locked switch', () => {
   render(<CheckPage />);
-  expect(screen.getAllByText('Coming soon', { exact: true })).toHaveLength(3);
+  expect(screen.getAllByText('Coming soon', { exact: true })).toHaveLength(2);
 });
 
 it('ignores clicks on Locked Kinds and their labels without calling fetch or changing input', () => {
@@ -256,7 +258,7 @@ it('ignores clicks on Locked Kinds and their labels without calling fetch or cha
   const urlInput = screen.getByLabelText('Article URL') as HTMLInputElement;
   fireEvent.change(urlInput, { target: { value: articleUrl } });
 
-  for (const kind of ['social_post', 'headline'] as const) {
+  for (const kind of ['social_post'] as const) {
     const radio = screen.getByDisplayValue(kind);
     fireEvent.click(radio);
     const label = radio.closest('div')?.querySelector('label');
@@ -280,7 +282,8 @@ it('renders the "I wrote this" Switch as locked and non-interactive', () => {
 
 it('shows live help and footer copy with no percent sign or emoji on the whole page', () => {
   const { container } = render(<CheckPage />);
-  expect(document.getElementById('evidence-article-help')).toHaveTextContent(LIVE_ARTICLE_LINK_HELP);
+  expect(LIVE_ARTICLE_LINK_HELP).toBe('Starts with http:// or https://.');
+  expect(document.getElementById('evidence-article-help')).toHaveTextContent('Starts with http:// or https://.');
   expect(screen.getByText('Evidence comes from public web pages. Sources that are on our preferred list are shown first.')).toBeInTheDocument();
   const mesh = container.querySelector('.mesh');
   const topText = mesh?.textContent ?? '';

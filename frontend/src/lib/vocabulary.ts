@@ -8,12 +8,10 @@ export const CONTENT_KIND_ORDER: readonly [
   'claim_or_text',
   'article_link',
   'social_post',
-  'headline',
 ] = [
   'claim_or_text',
   'article_link',
   'social_post',
-  'headline',
 ] as const;
 
 export const CONTENT_KIND_LABEL: Record<ContentKind, string> = {
@@ -24,8 +22,8 @@ export const CONTENT_KIND_LABEL: Record<ContentKind, string> = {
 };
 
 export const COMING_SOON = 'Coming soon';
-export const LIVE_LOCKED_KINDS: readonly ContentKind[] = ['social_post', 'headline'] as const;
-export const LIVE_ARTICLE_LINK_HELP = 'Starts with http:// or https://. The other kinds are coming soon.';
+export const LIVE_LOCKED_KINDS: readonly ContentKind[] = ['social_post'] as const;
+export const LIVE_ARTICLE_LINK_HELP = 'Starts with http:// or https://.';
 export const LIVE_TYPED_TEXT_HELP =
   'English only for now. Your text is saved, so leave out phone numbers and private details.';
 

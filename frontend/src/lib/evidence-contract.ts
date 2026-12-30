@@ -24,7 +24,6 @@ export interface FollowUpQuestion {
 
 export interface SavedExtraction {
   contentId: string;
-  inputKind?: InputKind;
   claims: SavedClaim[];
   skippedCount: number;
   hasUnclearSkipped?: boolean;

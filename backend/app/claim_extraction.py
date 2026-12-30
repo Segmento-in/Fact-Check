@@ -474,7 +474,7 @@ def _build_follow_up_questions(raw_questions: Any, article_text: str) -> list[di
             if not isinstance(q, dict) or set(q) != {"about", "text"}:
                 continue
             about, raw_text = q.get("about"), q.get("text")
-            if about not in {"who", "what", "where", "when"} or not isinstance(raw_text, str):
+            if not isinstance(about, str) or about not in {"who", "what", "where", "when"} or not isinstance(raw_text, str):
                 continue
             if any(unicodedata.category(c) in {"Cc", "Cs"} for c in raw_text):
                 continue

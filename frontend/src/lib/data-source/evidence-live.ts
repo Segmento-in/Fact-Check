@@ -341,9 +341,6 @@ export function createEvidenceWorkflow(baseUrl: string): EvidenceWorkflow {
       }
       const version = raw.schema_version === undefined ? 1 : raw.schema_version;
       if (version !== 1 && version !== 2 && version !== 3) return invalid();
-      if (raw.input_kind !== undefined && raw.input_kind !== 'typed' && raw.input_kind !== 'link') {
-        return invalid();
-      }
       const claims = array(raw.claims, 99).map(item => claim(item, version));
       if (new Set(claims.map(c => c.id)).size !== claims.length) return invalid();
       const skippedStatements = raw.skipped_statements === undefined ? [] : array(raw.skipped_statements, 150);
@@ -368,7 +365,6 @@ export function createEvidenceWorkflow(baseUrl: string): EvidenceWorkflow {
       }
       return {
         contentId: id(raw.content_id),
-        inputKind: raw.input_kind === 'typed' ? 'typed' : 'link',
         claims,
         skippedCount,
         hasUnclearSkipped,

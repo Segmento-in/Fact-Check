@@ -1342,3 +1342,25 @@ async def test_follow_up_f3c_only_what_is_required_and_empty_gives_default_requi
     ]
 
 
+@pytest.mark.asyncio
+async def test_follow_up_t4a_non_string_about_skips_question_only_without_retry(groq):
+    replies, requests = groq
+    line = "that company is planning to hire more people this year"
+    replies.append({
+        "items": [{
+            "kind": "unclear",
+            "source_sentence": line,
+            "questions": [{"about": ["who"], "text": "Which company?"}],
+        }]
+    })
+
+    res = await post_text(line, input_kind="typed")
+    assert res.status_code == 200
+    data = res.json()
+    assert [s["reason"] for s in data["skipped_statements"]] == ["unclear"]
+    assert data["follow_up_questions"] == [
+        {"text": "Who or what is this about?", "required": True},
+    ]
+    assert len(requests) == 1
+
+

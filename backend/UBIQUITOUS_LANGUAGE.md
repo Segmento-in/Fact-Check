@@ -14,7 +14,7 @@ Status: **v3.5** (2026-12-22). Split from the single v1 file and updated to the 
 | **Content** | The article (or text) the User gave, saved with its Claims. | Document, input |
 | **Article Text** | The cleaned text taken from the article link. | Body, page text |
 | **Article Cap** | The longest Article Text, 8,500 characters, that the Claim step accepts. | Length limit, threshold |
-| **Content Kind** | What sort of Content the User says they are giving: Claim or text, Article link, Social post, or Headline. A hint that helps the pipeline. It never changes a Verdict, and the pipeline still checks the Content itself. | Tab, Mode, Tool, Type |
+| **Content Kind** | What sort of Content the User says they are giving: Claim or text, Article link, or Social post. A hint that helps the pipeline. It never changes a Verdict, and the pipeline still checks the Content itself. | Tab, Mode, Tool, Type |
 | **Claim** | One checkable statement, rewritten as one sentence that makes sense alone. | Fact, assertion, proposal |
 | **Claim Rewrite** | The model writes a Claim with names instead of pronouns while the Source Sentence stays beside it. | Normalisation |
 | **Claim Record** | A saved Claim with its Source Sentence, offsets, place, sentence before, Sensitive Domain and Search Queries. | Claim row |
@@ -298,4 +298,4 @@ The author's separate biography component is excluded from Article Text; it is d
 ## Follow-up Questions (Ticket F2) - 2026-12-29
 
 - In `typed` mode only, the prompt and typed schema allow up to 3 **Follow-up Questions** (`{about, text}`) on `unclear` items and accept `questions` (including `null`) on every item kind; badly formed questions are ignored without dropping the item.
-- `POST /api/claims/extract` returns `follow_up_questions` (`{text, required}`, `required: true` for `who`/`what`, `false` for `where`/`when`, prepending `"Who or what is this about?"` if no `who`/`what` question survives, capped at 3) only for `typed` input with zero Claims and at least one **Unclear Statement**, saved in `result_json` for replay and omitted otherwise. Link Check prompt, schema, and validation remain unchanged.
+- `POST /api/claims/extract` returns `follow_up_questions` (`{text, required}`, `"who"` is always required, `"what"` is required only if the submitted text matches the whole word `it`, `It`, `something` or `Something`, or if there is no `"who"` question, `"where"` and `"when"` are optional, `who`/`what` come first, prepending `"Who or what is this about?"` if no `who`/`what` question survives, capped at 3) only for `typed` input with zero Claims and at least one **Unclear Statement**, saved in `result_json` for replay and omitted otherwise. Link Check prompt, schema, and validation remain unchanged.
