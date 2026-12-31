@@ -14,7 +14,7 @@ Status: **v3.5** (2026-12-22). Split from the single v1 file and updated to the 
 | **Content** | The article (or text) the User gave, saved with its Claims. | Document, input |
 | **Article Text** | The cleaned text taken from the article link. | Body, page text |
 | **Article Cap** | The longest Article Text, 8,500 characters, that the Claim step accepts. | Length limit, threshold |
-| **Content Kind** | What sort of Content the User says they are giving: Claim or text, Article link, or Social post. A hint that helps the pipeline. It never changes a Verdict, and the pipeline still checks the Content itself. | Tab, Mode, Tool, Type |
+| **Content Kind** | What sort of Content the User says they are giving: Claim or text, or Article link. A hint that helps the pipeline. It never changes a Verdict, and the pipeline still checks the Content itself. | Tab, Mode, Tool, Type |
 | **Claim** | One checkable statement, rewritten as one sentence that makes sense alone. | Fact, assertion, proposal |
 | **Claim Rewrite** | The model writes a Claim with names instead of pronouns while the Source Sentence stays beside it. | Normalisation |
 | **Claim Record** | A saved Claim with its Source Sentence, offsets, place, sentence before, Sensitive Domain and Search Queries. | Claim row |

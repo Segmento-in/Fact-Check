@@ -8,7 +8,7 @@ import { STANCE_SENTENCE } from '@/components/LiveEvidenceResult';
 import g20Fixture from './__fixtures__/g20.json';
 import bbcFixture from './__fixtures__/bbc.json';
 import feedDrugFixture from './__fixtures__/feed-drug.json';
-import { CONTENT_KIND_LABEL, CONTENT_KIND_ORDER, LIVE_ARTICLE_LINK_HELP, LIVE_TYPED_TEXT_HELP } from '@/lib/vocabulary';
+import { CONTENT_KIND_ORDER, LIVE_ARTICLE_LINK_HELP, LIVE_TYPED_TEXT_HELP } from '@/lib/vocabulary';
 import { hasEmoji, hasPercent } from '@/test/text-rules';
 import { getContrastBetweenTokens } from '@/lib/contrast';
 
@@ -223,51 +223,33 @@ it('allows slower Claim extraction, bounds a stall and retries the same text and
   expect(new Headers(requests[2].init.headers).get('Idempotency-Key')).toBe(new Headers(requests[1].init.headers).get('Idempotency-Key'));
 });
 
-it('renders the Sample-style top block with Article link default, Claim or text open, one Locked Kind, and no Headline tab', () => {
+it('renders the Sample-style top block with Article link default, Claim or text open, and omits Headline and Social post', () => {
   render(<CheckPage />);
   expect(screen.getByRole('heading', { level: 1, name: 'What do the sources say?' })).toBeInTheDocument();
   expect(screen.getByText('Choose one claim. We will find sources and check what they say about it.')).toBeInTheDocument();
   expect(screen.getByText('What are you checking?')).toBeInTheDocument();
 
   const radios = screen.getAllByRole('radio');
-  expect(radios).toHaveLength(3);
+  expect(radios).toHaveLength(2);
   expect(screen.queryByText('Headline')).not.toBeInTheDocument();
   expect(screen.queryByDisplayValue('headline')).not.toBeInTheDocument();
+  expect(screen.queryByText('Social post')).not.toBeInTheDocument();
+  expect(screen.queryByDisplayValue('social_post')).not.toBeInTheDocument();
   CONTENT_KIND_ORDER.forEach((kind, index) => {
     expect(radios[index]).toHaveAttribute('value', kind);
     if (kind === 'article_link') {
       expect(radios[index]).toBeChecked();
       expect(radios[index]).not.toHaveAttribute('aria-disabled', 'true');
-    } else if (kind === 'claim_or_text') {
-      expect(radios[index]).not.toBeChecked();
-      expect(radios[index]).not.toHaveAttribute('aria-disabled', 'true');
     } else {
       expect(radios[index]).not.toBeChecked();
-      expect(radios[index]).toHaveAttribute('aria-disabled', 'true');
+      expect(radios[index]).not.toHaveAttribute('aria-disabled', 'true');
     }
   });
 });
 
-it('shows exactly two "Coming soon" labels for the Locked Kind and locked switch', () => {
+it('shows one "Coming soon" label for the locked switch', () => {
   render(<CheckPage />);
-  expect(screen.getAllByText('Coming soon', { exact: true })).toHaveLength(2);
-});
-
-it('ignores clicks on Locked Kinds and their labels without calling fetch or changing input', () => {
-  render(<CheckPage />);
-  const urlInput = screen.getByLabelText('Article URL') as HTMLInputElement;
-  fireEvent.change(urlInput, { target: { value: articleUrl } });
-
-  for (const kind of ['social_post'] as const) {
-    const radio = screen.getByDisplayValue(kind);
-    fireEvent.click(radio);
-    const label = radio.closest('div')?.querySelector('label');
-    if (label) fireEvent.click(label);
-    expect(screen.getByDisplayValue('article_link')).toBeChecked();
-    expect(urlInput.value).toBe(articleUrl);
-    expect(CONTENT_KIND_LABEL[kind]).toBeTruthy();
-  }
-  expect(requests).toHaveLength(0);
+  expect(screen.getAllByText('Coming soon', { exact: true })).toHaveLength(1);
 });
 
 it('renders the "I wrote this" Switch as locked and non-interactive', () => {

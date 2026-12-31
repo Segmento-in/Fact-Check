@@ -11,10 +11,10 @@ describe('ContentKindSelector component', () => {
     expect(legend).toBeInTheDocument();
   });
 
-  it('renders all three radio options in exact required order and omits Headline', () => {
+  it('renders both radio options in exact required order and omits Headline and Social post', () => {
     render(<ContentKindSelector value="claim_or_text" onChange={vi.fn()} />);
     const radios = screen.getAllByRole('radio');
-    expect(radios.length).toBe(3);
+    expect(radios.length).toBe(2);
 
     CONTENT_KIND_ORDER.forEach((kind, idx) => {
       expect(radios[idx]).toHaveAttribute('value', kind);
@@ -22,6 +22,8 @@ describe('ContentKindSelector component', () => {
     });
     expect(screen.queryByText('Headline')).not.toBeInTheDocument();
     expect(screen.queryByDisplayValue('headline')).not.toBeInTheDocument();
+    expect(screen.queryByText('Social post')).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('social_post')).not.toBeInTheDocument();
   });
 
   it('selects the default Claim or text option', () => {
@@ -29,7 +31,6 @@ describe('ContentKindSelector component', () => {
     const radios = screen.getAllByRole('radio');
     expect(radios[0]).toBeChecked();
     expect(radios[1]).not.toBeChecked();
-    expect(radios[2]).not.toBeChecked();
   });
 
   it('calls onChange with selected kind when an option is clicked', () => {
@@ -55,7 +56,7 @@ describe('ContentKindSelector component', () => {
       <ContentKindSelector value="claim_or_text" onChange={vi.fn()} />
     );
     const svgs = container.querySelectorAll('svg');
-    expect(svgs.length).toBe(3);
+    expect(svgs.length).toBe(2);
   });
 });
 

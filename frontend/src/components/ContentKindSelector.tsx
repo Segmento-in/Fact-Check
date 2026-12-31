@@ -34,7 +34,7 @@ export function ContentKindSelector({
   return (
     <fieldset className="mb-5">
       <legend className="sr-only">What are you checking?</legend>
-      <div className="grid grid-cols-3 border-b border-hairline">
+      <div className="grid grid-cols-2 border-b border-hairline">
         {CONTENT_KIND_ORDER.map((kind) => {
           const Icon = KIND_ICONS[kind];
           const isSelected = value === kind;

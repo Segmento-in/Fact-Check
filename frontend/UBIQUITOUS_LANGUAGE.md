@@ -13,7 +13,7 @@ Status: **v3.8** (2026-12-22). Split from the single v1 file and updated to the 
 | **Content** | The article (or text) the User gave, saved with its Claims. | Document, input |
 | **Article Text** | The cleaned text taken from the article link. | Body, page text |
 | **Article Cap** | The longest Article Text, 8,500 characters, that the Claim step accepts. | Length limit, threshold |
-| **Content Kind** | What sort of Content the User says they are giving: Claim or text, Article link, or Social post. A hint that helps the pipeline. It never changes a Verdict, and the pipeline still checks the Content itself. | Tab, Mode, Tool, Type |
+| **Content Kind** | What sort of Content the User says they are giving: Claim or text, or Article link. A hint that helps the pipeline. It never changes a Verdict, and the pipeline still checks the Content itself. | Tab, Mode, Tool, Type |
 | **Claim** | One checkable statement, rewritten as one sentence that makes sense alone. | Fact, assertion, proposal |
 | **Claim Rewrite** | The model writes a Claim with names instead of pronouns while the Source Sentence stays beside it. | Normalisation |
 | **Claim Record** | A saved Claim with its Source Sentence, offsets, place, sentence before, Sensitive Domain and Search Queries. | Claim row |
@@ -62,7 +62,7 @@ Status: **v3.8** (2026-12-22). Split from the single v1 file and updated to the 
 
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
-| **Content Kind Selector** | The group of three options above the Check Box: Claim or text and Article link are open, and Social post is a Locked Kind ("Coming soon"). | Tabs, Tool picker |
+| **Content Kind Selector** | The group of two options above the Check Box: Claim or text and Article link are open. | Tabs, Tool picker |
 | **Check Page** | The `/` screen: a Content Kind Selector, the Check Box (Article URL or Your text), the locked "I wrote this" Switch and one submit button, followed by the extracted Claims and on-screen Evidence Check results. | Home, chatbot, analyzer |
 | **Report Dashboard** | The planned `/report/[id]` screen for one saved Verification Report. Live reports remain pending; today `/report/[id]` shows only the Loading Skeleton and the not-found Empty State ("We could not find this report"). | Result page, results panel |
 | **Live Feed Page** | The `/feed` screen: Articles from configured Feeds showing Not checked yet and a `Check this` link to the Check Page. | News page, ticker |
@@ -70,7 +70,7 @@ Status: **v3.8** (2026-12-22). Split from the single v1 file and updated to the 
 | **Feed Score** | The Feed's own popularity number for an Article, shown only for a Feed that has one. It says nothing about truth. | Score (alone), truth score, rank |
 | **Cover Image** | The decorative image in a Feed Row. Live image links use HTTPS only. It is never Evidence. | Thumbnail, proof image |
 | **Cover Tile** | The icon-only replacement for a missing or broken Cover Image. It has no text and is hidden from assistive technology. | Placeholder image |
-| **Check Box** | The one input on the Check Page. It takes an Article link or Typed Text; Social post is a Locked Kind ("Coming soon"). | Chat box, textarea, search bar |
+| **Check Box** | The one input on the Check Page. It takes an Article link or Typed Text. | Chat box, textarea, search bar |
 | **Follow-up Form** | The box under the text on the Check Page that holds the Follow-up Questions. | |
 | **"I wrote this" Switch** | Planned switch on the Check Page telling the app the User wrote the Content (for a Fix List). Shown locked ("Coming soon") today. | Author mode |
 | **Locked Kind** | A Content Kind shown in the Content Kind Selector but not usable yet: greyed, with a lock icon and the words "Coming soon". It never submits and never changes the Check Box. | Disabled tab, greyed option, hidden mode |
@@ -151,7 +151,7 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 ## Relationships
 
 - The app has two routes for getting Content in: the **Check Page** (the User submits) and the **Live Feed Page** (the platform submits).
-- The Check Page accepts an Article link (for Content Extraction) or Typed Text (under Claim or text); Social post is a Locked Kind.
+- The Check Page accepts an Article link (for Content Extraction) or Typed Text (under Claim or text).
 - Saved **Verification Reports** on the **Report Dashboard** (`/report/[id]`) remain pending; today `/report/[id]` shows the not-found screen.
 - A **Verification Report** lists one **Verdict** per **Claim**, never one per Article.
 - On the Check Page, a checked **Claim** shows one **Verdict Chip**, one **Confidence Line** and zero or more **Proof Rows**, in three **Proof Groups** (Agrees, Agrees with only part, Disagrees).
@@ -178,7 +178,7 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 
 - **Feed name** is the Feed name, not the Publisher and not a category.
 - **Locked Kind vs "disabled tab"**: say **Locked Kind**, never "disabled tab".
-- **Content Kind Selector vs tabs**: the old "five tabs" idea is replaced by the Content Kind Selector with three kinds (Claim or text, Article link, Social post); AI Text Detector and Compare Stories stay dropped (opinions without Evidence).
+- **Content Kind Selector vs tabs**: the old "five tabs" idea is replaced by the Content Kind Selector with two kinds (Claim or text, Article link); AI Text Detector and Compare Stories stay dropped (opinions without Evidence).
 - **"Article link" vs Article**: "Article link" is a Content Kind label for a link to a news page. The Content is not an Article (an Article is a Feed item).
 - **"result page" / "results"**: use **Verification Report** for the content and **Report Dashboard** for the screen.
 - **"Score"**: the Hacker News number on a Feed Card is the **Feed Score**. Never call it a truth score, never put it next to a Verdict as if related.
@@ -229,11 +229,11 @@ Rules: say "false", never "fake". Colour is never the only signal: always icon p
 
 ## Check Page top block - 2026-12-15
 
-The Check Page top block shows the Content Kind Selector with Claim or text and Article link open and one Locked Kind (Social post), the "I wrote this" Switch shown as locked, and the Mesh covering the top band only.
+The Check Page top block shows the Content Kind Selector with Claim or text and Article link open, the "I wrote this" Switch shown as locked, and the Mesh covering the top band only.
 
 ## Text Check (Ticket T1) - 2026-12-28
 
-- **Claim or text** is unlocked in the **Content Kind Selector** while **Article link** stays the default; **Social post** remains a **Locked Kind**.
+- **Claim or text** and **Article link** are unlocked in the **Content Kind Selector** while **Article link** stays the default.
 - Choosing **Claim or text** shows the multi-line **Your text** box, **Find claims** button, and privacy help line; submitting a single link runs **Link Check**, while **Typed Text** runs **Text Check** (`input_kind: "typed"`), shows "This is what we understood", **Your text**, **Edit your text**, and empty-list messages (`unclear`, `removed_claims_count > 0`, or nothing checkable).
 
 ## Text Check (Ticket T3) - 2026-12-29
